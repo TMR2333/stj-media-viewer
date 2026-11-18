@@ -1,0 +1,284 @@
+using StjMediaViewer.Core.Geo;
+using StjMediaViewer.GeoLab;
+
+//地理分组键逻辑的试验台
+//用法： dotnet run --project tools/GeoLab -c Release
+//退出码 0 表示全过，1 表示有失败
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+var passed = 0;
+var failed = 0;
+
+//太和电子城在 L5 的分组键前缀，\u001f 是不可见分隔符，打印时看不见
+//提成常量为了两处复用：检验 KeyAt 拼接、检验 JSON 往返
+const string TaiheKey5 = "中国\u001f河北省\u001f石家庄市\u001f桥西区\u001f湾里庙步行街\u001f太和电子城";
+
+//断言函数
+void Check(string name, Func<object?> actual, object? expected)
+{
+    string got;
+    try
+    {
+        got = actual()?.ToString() ?? "(null)";
+    }
+    catch (Exception ex)
+    {
+        failed++;
+        Console.WriteLine($"  FAIL  {name,-34} 抛异常 {ex.GetType().Name}: {ex.Message}");
+        return;
+    }
+
+    var want = expected?.ToString() ?? "(null)";
+    if (got == want)
+    {
+        passed++;
+        Console.WriteLine($"  ok    {name,-34} = {got}");
+    }
+    else
+    {
+        failed++;
+        Console.WriteLine($"  FAIL  {name,-34} 期望 [{want}] 实际 [{got}]");
+    }
+}
+
+//测试参数
+var taihe = GeoPath.FromSegments("中国", "河北省", "石家庄市", "桥西区", "湾里庙步行街", "太和电子城");
+var tianyuan = GeoPath.FromSegments("中国", "河北省", "石家庄市", "桥西区", "湾里庙步行街", "天元名品");
+var pinhui = GeoPath.FromSegments("中国", "河北省", "石家庄市", "桥西区", "湾里庙步行街", "品汇大厦");
+
+Console.WriteLine("== GeoPath：基本读写 ==");
+Check("深度 Depth", () => taihe.Depth, 6);
+Check("L0 国", () => taihe.NameAt(0), "中国");
+Check("L2 市", () => taihe.NameAt(2), "石家庄市");
+Check("L5 点位", () => taihe.NameAt(5), "太和电子城");
+Check("越界 L6 → null", () => taihe.NameAt(6), null);
+Check("越界 L-1 → null", () => taihe.NameAt(-1), null);
+Check("ToString", () => taihe.ToString(), "中国 / 河北省 / 石家庄市 / 桥西区 / 湾里庙步行街 / 太和电子城");
+
+Console.WriteLine("== GeoPath：分组键前缀（核心）==");
+Check("L2 键", () => taihe.KeyAt(2), "中国\u001f河北省\u001f石家庄市");
+Check("L4 键", () => taihe.KeyAt(4), "中国\u001f河北省\u001f石家庄市\u001f桥西区\u001f湾里庙步行街");
+Check("L5 键带上点位", () => taihe.KeyAt(5), TaiheKey5);
+Check("越界键 → null", () => taihe.KeyAt(6), null);
+
+Console.WriteLine("== 同样的分组键前缀 → 同一级合并 / 不同级拆开 ==");
+Check("L5：太和 ≠ 天元名品", () => taihe.KeyAt(5) != tianyuan.KeyAt(5), true);
+Check("L5：天元 ≠ 品汇大厦", () => tianyuan.KeyAt(5) != pinhui.KeyAt(5), true);
+Check("L4：三家同属湾里庙", () => taihe.KeyAt(4) == tianyuan.KeyAt(4), true);
+Check("L4：湾里庙 ≠ 万象城", () => taihe.KeyAt(4) != GeoPath.FromSegments("中国", "河北省", "石家庄市", "桥西区", "万象城商圈", "某楼").KeyAt(4), true);
+
+Console.WriteLine("== GeoPath：缺级与容错 ==");
+var gap = GeoPath.FromSegments("中国", "河北省", "石家庄市", null, "某某街");
+Check("断档时 Depth", () => gap.Depth, 5);
+Check("断档的 L4 键 → null", () => gap.KeyAt(4), null);
+Check("断档时 L2 键仍然可用", () => gap.KeyAt(2), "中国\u001f河北省\u001f石家庄市");
+Check("空 JSON → Empty", () => GeoPath.Parse(null).Depth, 0);
+Check("坏 JSON → Empty（不抛）", () => GeoPath.Parse("{这不是 json").Depth, 0);
+Check("JSON 往返", () => GeoPath.Parse(taihe.ToJson()).KeyAt(5), TaiheKey5);
+
+Console.WriteLine("== GeoPath：改名（区域覆盖那步要用）==");
+var renamed = taihe.WithNameAt(4, "万象城商圈");
+Check("改名后 L4", () => renamed.NameAt(4), "万象城商圈");
+Check("原对象没被改", () => taihe.NameAt(4), "湾里庙步行街");
+Check("改名后 L5 键跟着变", () => renamed.KeyAt(5) != taihe.KeyAt(5), true);
+
+Console.WriteLine("== GeoZoom：米/像素 ==");
+const double ShijiazhuangLat = 38.0428;
+Check("z13.6 ≈ 9.9 米/像素", () => Math.Round(GeoZoom.MetersPerPixel(ShijiazhuangLat, 13.6), 1), 9.9);
+Check("z16.0 ≈ 1.9 米/像素", () => Math.Round(GeoZoom.MetersPerPixel(ShijiazhuangLat, 16.0), 1), 1.9);
+Check("纬度越高 米/像素越小", () => GeoZoom.MetersPerPixel(50, 14) < GeoZoom.MetersPerPixel(20, 14), true);
+
+Console.WriteLine("== GeoZoom：缩放落到哪一级 ==");
+Check("z4 → 国(0)", () => GeoZoom.LevelFor(ShijiazhuangLat, 4), 0);
+Check("z8 → 省(1)", () => GeoZoom.LevelFor(ShijiazhuangLat, 8), 1);
+Check("z11 → 市(2)", () => GeoZoom.LevelFor(ShijiazhuangLat, 11), 2);
+Check("z13 → 市(2)", () => GeoZoom.LevelFor(ShijiazhuangLat, 13), 2);
+Check("z15 → 区(3)", () => GeoZoom.LevelFor(ShijiazhuangLat, 15), 3);
+Check("z17 → 街道(4)", () => GeoZoom.LevelFor(ShijiazhuangLat, 17), 4);
+Check("z20 → 点位(5)", () => GeoZoom.LevelFor(ShijiazhuangLat, 20), 5);
+
+Console.WriteLine("== GeoStore：缓存键（≈100 米一格）==");
+Check("CellKey 格式", () => GeoStore.CellKey(38.04281, 114.51422), "38.043,114.514");
+Check("CellKey：同一格", () => GeoStore.CellKey(38.04281, 114.51422) == GeoStore.CellKey(38.04290, 114.51430), true);
+Check("CellKey：不同格", () => GeoStore.CellKey(38.04281, 114.51422) != GeoStore.CellKey(38.07000, 114.51422), true);
+
+Console.WriteLine("== GeoStore：建表 + 读写往返（临时库，跑完就删）==");
+var dbPath = Path.Combine(Path.GetTempPath(), "geolab-" + Guid.NewGuid().ToString("N")[..8] + ".db");
+var store = new GeoStore(dbPath);
+try
+{
+    await store.InitializeAsync();
+
+    await store.SetAssetGeoAsync("asset-1", taihe, 38.04281, 114.51422, "amap");
+    var back = await store.TryGetAssetGeoAsync("asset-1");
+    Check("读回同一条地理分组键", () => back?.KeyAt(5), TaiheKey5);
+    Check("读回的是 GeoPath", () => back is GeoPath, true);
+
+    var missing = await store.TryGetAssetGeoAsync("asset-does-not-exist");
+    Check("没查过 → null", () => missing, null);
+
+    await store.SetAssetGeoAsync("asset-1", tianyuan, 38.04282, 114.51423, "manual");
+    var overwritten = await store.TryGetAssetGeoAsync("asset-1");
+    Check("再写一次会覆盖", () => overwritten?.NameAt(5), "天元名品");
+}
+catch (Exception ex)
+{
+    // 建表语句或读写还没写完时，这里会拦截
+    failed++;
+    Console.WriteLine($"  FAIL  建表 / 读写                          抛异常 {ex.GetType().Name}: {ex.Message}");
+}
+finally
+{
+    store.Dispose();
+    foreach (var f in new[] { dbPath, dbPath + "-wal", dbPath + "-shm" })
+    {
+        try { File.Delete(f); } catch { /* 临时文件，删不掉不影响结果 */ }
+    }
+}
+
+Console.WriteLine("== L3–L5：一次周边搜索定三级 ==");
+try
+{
+    // 离线库能给到的只有国家 / 省 / 市
+    var cityPath = GeoPath.FromSegments("中国", "河北省", "石家庄市");
+
+    var POITaihe = new POI("B0FF1", "太和电子城", 38.04480, 114.51200,
+        TypeCode: "060100", Province: "河北省", City: "石家庄市", District: "桥西区", BusinessArea: "湾里庙步行街");
+    var POITianyuan = new POI("B0FF2", "天元名品", 38.04550, 114.51330,
+        TypeCode: "060100", Province: "河北省", City: "石家庄市", District: "桥西区", BusinessArea: "湾里庙步行街");
+    var POIPinhui = new POI("B0FF3", "品汇大厦", 38.04620, 114.51460,
+        TypeCode: "120200", Province: "河北省", City: "石家庄市", District: "桥西区", BusinessArea: "湾里庙步行街");
+    var POIs = new[] { POITaihe, POITianyuan, POIPinhui };
+
+    var cellPrefix = POILocator.BuildCellPrefix(cityPath, POITaihe);
+    Check("格子前缀 L2 市", () => cellPrefix.NameAt(2), "石家庄市");
+    Check("格子前缀 L3 区", () => cellPrefix.NameAt(3), "桥西区");
+    Check("格子前缀 L4 商圈", () => cellPrefix.NameAt(4), "湾里庙步行街");
+    Check("格子前缀没有 L5", () => cellPrefix.NameAt(5), null);
+
+    // 三张照片，各自贴在自家楼下几米处
+    var shot1 = POILocator.FindNearest(POIs, 38.04482, 114.51195, "石家庄市");
+    var shot2 = POILocator.FindNearest(POIs, 38.04552, 114.51328, "石家庄市");
+    var shot3 = POILocator.FindNearest(POIs, 38.04618, 114.51455, "石家庄市");
+
+    Check("照片1 → 太和电子城", () => shot1?.Name, "太和电子城");
+    Check("照片2 → 天元名品", () => shot2?.Name, "天元名品");
+    Check("照片3 → 品汇大厦", () => shot3?.Name, "品汇大厦");
+    Check("三张照片分到三栋楼", () => new[] { shot1, shot2, shot3 }.Select(a => a?.Name).Distinct().Count(), 3);
+    Check("三张照片 L3 相同", () => POILocator.Compose(cellPrefix, shot1).NameAt(3)
+                                == POILocator.Compose(cellPrefix, shot2).NameAt(3), true);
+
+    var full1 = POILocator.Compose(cellPrefix, shot1);
+    Check("完整分组键 L3", () => full1.NameAt(3), "桥西区");
+    Check("完整分组键 L4", () => full1.NameAt(4), "湾里庙步行街");
+    Check("完整分组键 L5", () => full1.NameAt(5), "太和电子城");
+    Check("完整分组键可读", () => full1.ToString(), "中国 / 河北省 / 石家庄市 / 桥西区 / 湾里庙步行街 / 太和电子城");
+
+    var POIBeijing = new POI("B0FF9", "西单大悦城", 39.91000, 116.37400,
+        City: "北京市", District: "西城区", BusinessArea: "西单");
+    Check("跨市拦截 → null", () => POILocator.FindNearest(new[] { POIBeijing }, 38.04480, 114.51200, "石家庄市"), null);
+    Check("空候选 → null", () => POILocator.FindNearest(Array.Empty<POI>(), 38.04480, 114.51200, "石家庄市"), null);
+
+    // 降级：最近的楼太远就留空L5只显示到商圈
+    Check("200 米内仍归属", () => POILocator.FindNearest(new[] { POITaihe }, 38.04660, 114.51200, "石家庄市")?.Name, "太和电子城");
+    Check("超过 300 米 → 不归属", () => POILocator.FindNearest(new[] { POITaihe }, 38.04950, 114.51200, "石家庄市"), null);
+
+    var vaguePOI = new POI("B0FFA", "某村口小卖部", 38.20000, 114.30000, City: "石家庄市");
+    Check("区/商圈缺失时保留城市级", () => POILocator.BuildCellPrefix(cityPath, vaguePOI).NameAt(3), null);
+}
+catch (Exception ex)
+{
+    failed++;
+    Console.WriteLine($"  FAIL  L3–L5 判定                          抛异常 {ex.GetType().Name}: {ex.Message}");
+}
+
+Console.WriteLine("== 3b：周边搜索缓存 + 1km 查询格 ==");
+try
+{
+    Check("查询格键格式", () => POIHub.CellGridKey(38.04480, 114.51200), "38.04,114.51");
+    Check("1km 内同格", () => POIHub.CellGridKey(38.04480, 114.51200) == POIHub.CellGridKey(38.04495, 114.51205), true);
+    Check("跨格不同键", () => POIHub.CellGridKey(38.04480, 114.51200) != POIHub.CellGridKey(38.06400, 114.51200), true);
+
+    //一条完整响应，第二条故意缺 business_area / typecode / address
+    const string cannedAroundJson =
+        """
+        {
+          "status": "1",
+          "info": "OK",
+          "count": "2",
+          "pois": [
+            {
+              "id": "B0FF1",
+              "name": "太和电子城",
+              "type": "购物服务;商场;购物中心",
+              "typecode": "060101",
+              "address": "中山西路 18 号",
+              "location": "114.5120,38.0448",
+              "pname": "河北省",
+              "cityname": "石家庄市",
+              "adname": "桥西区",
+              "business_area": "湾里庙步行街",
+              "distance": "12"
+            },
+            {
+              "id": "B0FF2",
+              "name": "天元名品",
+              "location": "114.5133,38.0455",
+              "cityname": "石家庄市",
+              "adname": "桥西区"
+            }
+          ]
+        }
+        """;
+
+    var parsed = POIHub.ParseAroundResponse(cannedAroundJson);
+    Check("解析条数", () => parsed.Count, 2);
+    Check("解析名字", () => parsed[0].Name, "太和电子城");
+    Check("解析 L3 区县", () => parsed[0].District, "桥西区");
+    Check("解析 L4 商圈", () => parsed[0].BusinessArea, "湾里庙步行街");
+    Check("解析经纬度（经度在前）",
+        () => Math.Abs(parsed[0].Longitude - 114.512) < 1e-9 && Math.Abs(parsed[0].Latitude - 38.0448) < 1e-9, true);
+    Check("缺商圈字段 → null", () => parsed[1].BusinessArea, null);
+    Check("坏 JSON → 空列表", () => POIHub.ParseAroundResponse("{这不是 json").Count, 0);
+    Check("status=0 → 空列表", () => POIHub.ParseAroundResponse("""{"status":"0","info":"INVALID_USER_KEY"}""").Count, 0);
+
+    var hubDb = Path.Combine(Path.GetTempPath(), "geolab-hub-" + Guid.NewGuid().ToString("N")[..8] + ".db");
+    var hubStore = new GeoStore(hubDb);
+    await hubStore.InitializeAsync();
+
+    var transport = new FakeAroundTransport(cannedAroundJson, cannedAroundJson);
+    var hub = new POIHub(hubStore, transport);
+
+    var first = await hub.GetPoisAsync(38.04480, 114.51200);
+    Check("首次取回地标", () => first.Count, 2);
+    Check("首次确实请求了", () => transport.Calls, 1);
+    Check("首次带类型过滤", () => transport.LastFilterTypes, true);
+
+    var second = await hub.GetPoisAsync(38.04480, 114.51200);
+    Check("二次命中缓存不再请求", () => transport.Calls, 1);
+    Check("二次结果一致", () => second.Count, 2);
+
+    //换一格：第一次返回空，触发不带类型重查
+    var emptyThenHits = new FakeAroundTransport("""{"status":"1","pois":[]}""", cannedAroundJson);
+    var hub2 = new POIHub(hubStore, emptyThenHits);
+    var reduced = await hub2.GetPoisAsync(38.30000, 114.10000);
+    Check("空结果后重查一次", () => emptyThenHits.Calls, 2);
+    Check("重查拿到地标", () => reduced.Count, 2);
+    Check("重查是不带类型过滤的", () => emptyThenHits.LastFilterTypes, false);
+
+    hubStore.Dispose();
+    foreach (var f in new[] { hubDb, hubDb + "-wal", hubDb + "-shm" })
+    {
+        try { File.Delete(f); } catch { /* 临时文件，删不掉不影响结果 */ }
+    }
+}
+catch (Exception ex)
+{
+    failed++;
+    Console.WriteLine($"  FAIL  周边搜索缓存                        抛异常 {ex.GetType().Name}: {ex.Message}");
+}
+
+Console.WriteLine();
+Console.WriteLine($"通过 {passed}，失败 {failed}");
+return failed == 0 ? 0 : 1;
