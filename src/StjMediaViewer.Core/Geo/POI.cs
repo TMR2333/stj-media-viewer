@@ -1,7 +1,7 @@
 namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
-/// 兴趣点(POI)数据类：周边搜索返回的一条结果  [数据类]<br/>
+/// 兴趣点(POI)数据类：周边搜索返回的一条结果数据类  [数据类][禁止继承]<br/>
 /// 同时提供 L3 区/县(adname)、L4 商圈/道路(business_area)、L5 名称(name)<br/>
 /// 以及地图图标的锚点坐标
 /// </summary>
@@ -25,4 +25,5 @@ public sealed record POI(
     string? Province = null,
     string? City = null,
     string? District = null,
-    string? BusinessArea = null);
+    string? BusinessArea = null
+    );

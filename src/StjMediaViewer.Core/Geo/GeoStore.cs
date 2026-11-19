@@ -1,17 +1,15 @@
-using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
-/// 地理分组键的持久化，数据落在 catalog.db  [类]<br/>
-/// 六张表：<br/>
+/// 地理分组键数据的持久化，数据落在 catalog.db  [类]<br/>
+/// 五张表：<br/>
 ///   asset_geo           一张素材 → 一条地理分组键(L0~L5)<br/>
-///   geo_lookup          一个约 100 米的格子 → 一条地理分组键前缀(L0~L4)<br/>
 ///   geo_regions         用户绘制的区域（多边形 + 名称 + 仅改某一级）<br/>
 ///   asset_geo_override  某张素材某一级的手动改名<br/>
-///   geo_poi             一个 1km 查询格 → 搜回来的地标(L5 候选)<br/>
-///   geo_cell            哪些 1km 查询格已经搜过
+///   geo_poi             一个 1km 区块 → 搜回来的地标(L5 候选)<br/>
+///   geo_chunk           哪些 1km 区块已经搜过
 /// </summary>
 public sealed class GeoStore : IDisposable
 {
@@ -64,11 +62,10 @@ public sealed class GeoStore : IDisposable
         Execute("PRAGMA synchronous=NORMAL;");
 
         Execute(DdlAssetGeo);
-        Execute(DdlGeoLookup);
         Execute(DdlGeoRegions);
         Execute(DdlAssetGeoOverride);
         Execute(DdlGeoPoi);
-        Execute(DdlGeoCell);
+        Execute(DdlGeoChunk);
     }
 
     private void Execute(string sql)
@@ -102,20 +99,6 @@ public sealed class GeoStore : IDisposable
             """;
     }
 
-    /// <summary>geo_lookup 建表语句：约 100 米一格的缓存表</summary>
-    private const string DdlGeoLookup =
-        """
-        CREATE TABLE IF NOT EXISTS geo_lookup (
-            cell_key    TEXT PRIMARY KEY NOT NULL,
-            path_json   TEXT NOT NULL DEFAULT '[]',
-            poi_lat     REAL,
-            poi_lon     REAL,
-            source      TEXT,
-            resolved_at INTEGER NOT NULL DEFAULT 0,
-            fail_count  INTEGER NOT NULL DEFAULT 0
-        );
-        """;
-
     /// <summary>geo_regions 建表语句：用户绘制的区域，level 为选中的那一级</summary>
     private const string DdlGeoRegions =
         """
@@ -144,20 +127,7 @@ public sealed class GeoStore : IDisposable
 
 
     /// <summary>
-    /// 把坐标换算成缓存格子键  [静态函数]<br/>
-    /// 参数：纬度 经度<br/>
-    /// 经纬度各取 3 位小数（约 100 米），形如"38.043,114.514"
-    /// </summary>
-    public static string CellKey(double latitude, double longitude)
-    {
-        //用 InvariantCulture 拼键，避免区域设置把小数点变成逗号
-        return latitude.ToString("0.000", CultureInfo.InvariantCulture) + "," +
-               longitude.ToString("0.000", CultureInfo.InvariantCulture);
-    }
-
-
-    /// <summary>
-    /// 写入一条素材的地理分组键(L0~L5)，已存在则覆盖  [实例函数]<br/>
+    /// 写入一条素材的地理分组键(L0~L5)，已存在则覆盖  [实例函数][异步]<br/>
     /// 参数：素材编号 地理分组键 纬度 经度 来源(amap/offline/manual) 取消令牌
     /// </summary>
     public async Task SetAssetGeoAsync(
@@ -199,7 +169,7 @@ public sealed class GeoStore : IDisposable
     }
 
     /// <summary>
-    /// 读回一条素材的地理分组键(L0~L5)  [实例函数]<br/>
+    /// 读回一条素材的地理分组键(L0~L5)  [实例函数][异步]<br/>
     /// 参数：素材编号 取消令牌<br/>
     /// 该素材从未解析过时返回 null
     /// </summary>
@@ -226,7 +196,7 @@ public sealed class GeoStore : IDisposable
 
     // ==================================================================== 周边搜索缓存
 
-    /// <summary>geo_poi 建表语句：周边搜索回来的地标，按 1km 查询格挂上</summary>
+    /// <summary>geo_poi 建表语句：周边搜索回来的地标，按 1km 区块挂上</summary>
     private const string DdlGeoPoi =
         """
         CREATE TABLE IF NOT EXISTS geo_poi (
@@ -240,49 +210,49 @@ public sealed class GeoStore : IDisposable
             cityname      TEXT,
             adname        TEXT,
             business_area TEXT,
-            cell_key      TEXT NOT NULL,
+            chunk_key     TEXT NOT NULL,
             fetched_at    INTEGER NOT NULL DEFAULT 0
         );
-        CREATE INDEX IF NOT EXISTS ix_geo_poi_cell ON geo_poi(cell_key);
+        CREATE INDEX IF NOT EXISTS ix_geo_poi_chunk ON geo_poi(chunk_key);
         """;
 
-    /// <summary>geo_cell 建表语句：记录哪些 1km 格已经查过，空结果也要记，否则会反复重查</summary>
-    private const string DdlGeoCell =
+    /// <summary>geo_chunk 建表语句：记录哪些 1km 格已经查过，空结果也要记，否则会反复重查</summary>
+    private const string DdlGeoChunk =
         """
-        CREATE TABLE IF NOT EXISTS geo_cell (
-            cell_key   TEXT PRIMARY KEY NOT NULL,
+        CREATE TABLE IF NOT EXISTS geo_chunk (
+            chunk_key  TEXT PRIMARY KEY NOT NULL,
             poi_count  INTEGER NOT NULL DEFAULT 0,
             queried_at INTEGER NOT NULL DEFAULT 0
         );
         """;
 
-    /// <summary>该查询格是否已经查过  [实例函数]<br/>
-    /// 参数：查询格键 取消令牌<br/>
+    /// <summary>该区块是否已经查过  [实例函数][异步]<br/>
+    /// 参数：区块键 取消令牌<br/>
     /// 查过但一条地标都没搜到的格子也算查过，不会重复请求
     /// </summary>
-    public async Task<bool> IsCellQueriedAsync(string cellKey, CancellationToken ct = default)
+    public async Task<bool> IsChunkQueriedAsync(string chunkKey, CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrEmpty(cellKey);
+        ArgumentException.ThrowIfNullOrEmpty(chunkKey);
         var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT 1 FROM geo_cell WHERE cell_key = $key LIMIT 1;";
-            cmd.Parameters.AddWithValue("$key", cellKey);
+            cmd.CommandText = "SELECT 1 FROM geo_chunk WHERE chunk_key = $key LIMIT 1;";
+            cmd.Parameters.AddWithValue("$key", chunkKey);
             var found = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
             return found != null;
         }
         finally { _gate.Release(); }
     }
 
-    /// <summary>标记某查询格已查完  [实例函数]<br/>
-    /// 参数：查询格键 搜到的地标条数 取消令牌
+    /// <summary>标记某区块已查完  [实例函数][异步]<br/>
+    /// 参数：区块键 搜到的地标条数 取消令牌
     /// </summary>
-    public async Task MarkCellQueriedAsync(string cellKey, int poiCount, CancellationToken ct = default)
+    public async Task MarkChunkQueriedAsync(string chunkKey, int poiCount, CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrEmpty(cellKey);
+        ArgumentException.ThrowIfNullOrEmpty(chunkKey);
         var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -291,10 +261,10 @@ public sealed class GeoStore : IDisposable
             using var cmd = conn.CreateCommand();
             cmd.CommandText =
                 """
-                INSERT INTO geo_cell(cell_key, poi_count, queried_at) VALUES($key, $count, $at)
-                ON CONFLICT(cell_key) DO UPDATE SET poi_count = excluded.poi_count, queried_at = excluded.queried_at;
+                INSERT INTO geo_chunk(chunk_key, poi_count, queried_at) VALUES($key, $count, $at)
+                ON CONFLICT(chunk_key) DO UPDATE SET poi_count = excluded.poi_count, queried_at = excluded.queried_at;
                 """;
-            cmd.Parameters.AddWithValue("$key", cellKey);
+            cmd.Parameters.AddWithValue("$key", chunkKey);
             cmd.Parameters.AddWithValue("$count", poiCount);
             cmd.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -302,12 +272,12 @@ public sealed class GeoStore : IDisposable
         finally { _gate.Release(); }
     }
 
-    /// <summary>批量写入某查询格的地标，同一 poi_id 覆盖  [实例函数]<br/>
-    /// 参数：查询格键 地标集 取消令牌
+    /// <summary>批量写入某区块的地标，同一 poi_id 覆盖  [实例函数][异步]<br/>
+    /// 参数：区块键 地标集 取消令牌
     /// </summary>
-    public async Task UpsertPoisAsync(string cellKey, IReadOnlyList<POI> pois, CancellationToken ct = default)
+    public async Task UpsertPoisAsync(string chunkKey, IReadOnlyList<POI> pois, CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrEmpty(cellKey);
+        ArgumentException.ThrowIfNullOrEmpty(chunkKey);
         var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -320,8 +290,8 @@ public sealed class GeoStore : IDisposable
                 cmd.Transaction = tx;
                 cmd.CommandText =
                     """
-                    INSERT INTO geo_poi(poi_id, name, lat, lon, typecode, address, pname, cityname, adname, business_area, cell_key, fetched_at)
-                    VALUES($id, $name, $lat, $lon, $type, $addr, $pname, $city, $adname, $biz, $cell, $at)
+                    INSERT INTO geo_poi(poi_id, name, lat, lon, typecode, address, pname, cityname, adname, business_area, chunk_key, fetched_at)
+                    VALUES($id, $name, $lat, $lon, $type, $addr, $pname, $city, $adname, $biz, $chunk, $at)
                     ON CONFLICT(poi_id) DO UPDATE SET
                         name          = excluded.name,
                         lat           = excluded.lat,
@@ -332,7 +302,7 @@ public sealed class GeoStore : IDisposable
                         cityname      = excluded.cityname,
                         adname        = excluded.adname,
                         business_area = excluded.business_area,
-                        cell_key      = excluded.cell_key,
+                        chunk_key      = excluded.chunk_key,
                         fetched_at    = excluded.fetched_at
                     ;
                     """;
@@ -346,7 +316,7 @@ public sealed class GeoStore : IDisposable
                 cmd.Parameters.AddWithValue("$city", (object?)poi.City ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("$adname", (object?)poi.District ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("$biz", (object?)poi.BusinessArea ?? DBNull.Value);
-                cmd.Parameters.AddWithValue("$cell", cellKey);
+                cmd.Parameters.AddWithValue("$chunk", chunkKey);
                 cmd.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -355,13 +325,13 @@ public sealed class GeoStore : IDisposable
         finally { _gate.Release(); }
     }
 
-    /// <summary>读回某查询格缓存的地标  [实例函数]<br/>
-    /// 参数：查询格键 取消令牌<br/>
-    /// 该格没查过时返回空列表，调用方靠 IsCellQueriedAsync 区分"没查过"和"查过但没有"
+    /// <summary>读回某区块缓存的地标  [实例函数][异步]<br/>
+    /// 参数：区块键 取消令牌<br/>
+    /// 该格没查过时返回空列表，调用方靠 IsChunkQueriedAsync 区分"没查过"和"查过但没有"
     /// </summary>
-    public async Task<IReadOnlyList<POI>> ListPoisAsync(string cellKey, CancellationToken ct = default)
+    public async Task<IReadOnlyList<POI>> ListPoisAsync(string chunkKey, CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrEmpty(cellKey);
+        ArgumentException.ThrowIfNullOrEmpty(chunkKey);
         var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -371,9 +341,9 @@ public sealed class GeoStore : IDisposable
             cmd.CommandText =
                 """
                 SELECT poi_id, name, lat, lon, typecode, address, pname, cityname, adname, business_area
-                FROM geo_poi WHERE cell_key = $key ORDER BY rowid;
+                FROM geo_poi WHERE chunk_key = $key ORDER BY rowid;
                 """;
-            cmd.Parameters.AddWithValue("$key", cellKey);
+            cmd.Parameters.AddWithValue("$key", chunkKey);
 
             var list = new List<POI>();
             using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);

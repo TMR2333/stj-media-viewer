@@ -50,20 +50,20 @@ public static class POILocator
     /// 获取提交的坐标所在的区/县(L3)和道路/商圈(L4)  [静态函数]<br/>
     /// 参数：素材所在城市(L2) 选定坐标的信息(POI)
     /// </summary>
-    public static GeoPath BuildCellPrefix(GeoPath cityPath, POI? cellPOI)
+    public static GeoPath BuildChunkPrefix(GeoPath cityPath, POI? chunkPOI)
     {
-        if (cellPOI == null) return cityPath;
+        if (chunkPOI == null) return cityPath;
         var L3L4Path = cityPath;
-        if(cellPOI.District != null) L3L4Path = L3L4Path.WithNameAt(3, cellPOI.District);
-        if (!string.IsNullOrWhiteSpace(cellPOI.BusinessArea)) L3L4Path = L3L4Path.WithNameAt(4, cellPOI.BusinessArea);
+        if(chunkPOI.District != null) L3L4Path = L3L4Path.WithNameAt(3, chunkPOI.District);
+        if (!string.IsNullOrWhiteSpace(chunkPOI.BusinessArea)) L3L4Path = L3L4Path.WithNameAt(4, chunkPOI.BusinessArea);
         return L3L4Path;
     }
 
     /// <summary>
-    /// 拼合地理分组键前缀(L0~L4)与地标(L5)
+    /// 拼合地理分组键前缀(L0~L4)与地标(L5)<br/>
     /// 参数：地理分组键前缀(L0~L4) 地标(L5)<br/>
     /// 如果地标(L5)为空，则只会返回分组键前缀(L0~L4)<br/>
     /// </summary>
-    public static GeoPath Compose(GeoPath cellPrefix, POI? POI) =>
-        POI is null ? cellPrefix : cellPrefix.WithNameAt(GeoPath.LevelCount - 1, POI.Name);
+    public static GeoPath Compose(GeoPath chunkPrefix, POI? POI) =>
+        POI is null ? chunkPrefix : chunkPrefix.WithNameAt(GeoPath.LevelCount - 1, POI.Name);
 }

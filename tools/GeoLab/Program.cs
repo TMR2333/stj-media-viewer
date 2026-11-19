@@ -98,11 +98,6 @@ Check("z15 → 区(3)", () => GeoZoom.LevelFor(ShijiazhuangLat, 15), 3);
 Check("z17 → 街道(4)", () => GeoZoom.LevelFor(ShijiazhuangLat, 17), 4);
 Check("z20 → 点位(5)", () => GeoZoom.LevelFor(ShijiazhuangLat, 20), 5);
 
-Console.WriteLine("== GeoStore：缓存键（≈100 米一格）==");
-Check("CellKey 格式", () => GeoStore.CellKey(38.04281, 114.51422), "38.043,114.514");
-Check("CellKey：同一格", () => GeoStore.CellKey(38.04281, 114.51422) == GeoStore.CellKey(38.04290, 114.51430), true);
-Check("CellKey：不同格", () => GeoStore.CellKey(38.04281, 114.51422) != GeoStore.CellKey(38.07000, 114.51422), true);
-
 Console.WriteLine("== GeoStore：建表 + 读写往返（临时库，跑完就删）==");
 var dbPath = Path.Combine(Path.GetTempPath(), "geolab-" + Guid.NewGuid().ToString("N")[..8] + ".db");
 var store = new GeoStore(dbPath);
@@ -151,11 +146,11 @@ try
         TypeCode: "120200", Province: "河北省", City: "石家庄市", District: "桥西区", BusinessArea: "湾里庙步行街");
     var POIs = new[] { POITaihe, POITianyuan, POIPinhui };
 
-    var cellPrefix = POILocator.BuildCellPrefix(cityPath, POITaihe);
-    Check("格子前缀 L2 市", () => cellPrefix.NameAt(2), "石家庄市");
-    Check("格子前缀 L3 区", () => cellPrefix.NameAt(3), "桥西区");
-    Check("格子前缀 L4 商圈", () => cellPrefix.NameAt(4), "湾里庙步行街");
-    Check("格子前缀没有 L5", () => cellPrefix.NameAt(5), null);
+    var chunkPrefix = POILocator.BuildChunkPrefix(cityPath, POITaihe);
+    Check("格子前缀 L2 市", () => chunkPrefix.NameAt(2), "石家庄市");
+    Check("格子前缀 L3 区", () => chunkPrefix.NameAt(3), "桥西区");
+    Check("格子前缀 L4 商圈", () => chunkPrefix.NameAt(4), "湾里庙步行街");
+    Check("格子前缀没有 L5", () => chunkPrefix.NameAt(5), null);
 
     // 三张照片，各自贴在自家楼下几米处
     var shot1 = POILocator.FindNearest(POIs, 38.04482, 114.51195, "石家庄市");
@@ -166,10 +161,10 @@ try
     Check("照片2 → 天元名品", () => shot2?.Name, "天元名品");
     Check("照片3 → 品汇大厦", () => shot3?.Name, "品汇大厦");
     Check("三张照片分到三栋楼", () => new[] { shot1, shot2, shot3 }.Select(a => a?.Name).Distinct().Count(), 3);
-    Check("三张照片 L3 相同", () => POILocator.Compose(cellPrefix, shot1).NameAt(3)
-                                == POILocator.Compose(cellPrefix, shot2).NameAt(3), true);
+    Check("三张照片 L3 相同", () => POILocator.Compose(chunkPrefix, shot1).NameAt(3)
+                                == POILocator.Compose(chunkPrefix, shot2).NameAt(3), true);
 
-    var full1 = POILocator.Compose(cellPrefix, shot1);
+    var full1 = POILocator.Compose(chunkPrefix, shot1);
     Check("完整分组键 L3", () => full1.NameAt(3), "桥西区");
     Check("完整分组键 L4", () => full1.NameAt(4), "湾里庙步行街");
     Check("完整分组键 L5", () => full1.NameAt(5), "太和电子城");
@@ -185,7 +180,7 @@ try
     Check("超过 300 米 → 不归属", () => POILocator.FindNearest(new[] { POITaihe }, 38.04950, 114.51200, "石家庄市"), null);
 
     var vaguePOI = new POI("B0FFA", "某村口小卖部", 38.20000, 114.30000, City: "石家庄市");
-    Check("区/商圈缺失时保留城市级", () => POILocator.BuildCellPrefix(cityPath, vaguePOI).NameAt(3), null);
+    Check("区/商圈缺失时保留城市级", () => POILocator.BuildChunkPrefix(cityPath, vaguePOI).NameAt(3), null);
 }
 catch (Exception ex)
 {
@@ -193,12 +188,12 @@ catch (Exception ex)
     Console.WriteLine($"  FAIL  L3–L5 判定                          抛异常 {ex.GetType().Name}: {ex.Message}");
 }
 
-Console.WriteLine("== 3b：周边搜索缓存 + 1km 查询格 ==");
+Console.WriteLine("== 3b：周边搜索缓存 + 1km 区块 ==");
 try
 {
-    Check("查询格键格式", () => POIHub.CellGridKey(38.04480, 114.51200), "38.04,114.51");
-    Check("1km 内同格", () => POIHub.CellGridKey(38.04480, 114.51200) == POIHub.CellGridKey(38.04495, 114.51205), true);
-    Check("跨格不同键", () => POIHub.CellGridKey(38.04480, 114.51200) != POIHub.CellGridKey(38.06400, 114.51200), true);
+    Check("区块键格式", () => POIHub.GetChunkKey(38.04480, 114.51200), "38.04,114.51");
+    Check("1km 内同格", () => POIHub.GetChunkKey(38.04480, 114.51200) == POIHub.GetChunkKey(38.04495, 114.51205), true);
+    Check("跨格不同键", () => POIHub.GetChunkKey(38.04480, 114.51200) != POIHub.GetChunkKey(38.06400, 114.51200), true);
 
     //一条完整响应，第二条故意缺 business_area / typecode / address
     const string cannedAroundJson =
@@ -242,6 +237,9 @@ try
     Check("缺商圈字段 → null", () => parsed[1].BusinessArea, null);
     Check("坏 JSON → 空列表", () => POIHub.ParseAroundResponse("{这不是 json").Count, 0);
     Check("status=0 → 空列表", () => POIHub.ParseAroundResponse("""{"status":"0","info":"INVALID_USER_KEY"}""").Count, 0);
+    //响应里连 pois 字段都没有（超配额），GetProperty 会抛 KeyNotFoundException
+    Check("缺 pois 字段 → 空列表", () => POIHub.ParseAroundResponse("""{"status":"1"}""").Count, 0);
+    Check("根不是对象 → 空列表", () => POIHub.ParseAroundResponse("[]").Count, 0);
 
     var hubDb = Path.Combine(Path.GetTempPath(), "geolab-hub-" + Guid.NewGuid().ToString("N")[..8] + ".db");
     var hubStore = new GeoStore(hubDb);

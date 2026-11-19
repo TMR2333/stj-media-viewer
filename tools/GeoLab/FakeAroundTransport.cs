@@ -11,10 +11,10 @@ public sealed class FakeAroundTransport : IAmapAroundTransport
 {
     private readonly Queue<string> _responses;
 
-    /// <summary>被调用了几次</summary>
+    //被调用了几次
     public int Calls { get; private set; }
 
-    /// <summary>最后一次调用是否带了类型过滤</summary>
+    //最后一次调用是否带了类型过滤
     public bool LastFilterTypes { get; private set; }
 
     public FakeAroundTransport(params string[] responses) => _responses = new Queue<string>(responses);
