@@ -28,3 +28,19 @@ public sealed class FakeAroundTransport : IAmapAroundTransport
         return Task.FromResult(json);
     }
 }
+
+/// <summary>
+/// 总是抛异常的假传输层  [测试替身]<br/>
+/// 用来验证"接口失败时不能把格子标记成已查过"，否则配额恢复后这一格也永远不会重查
+/// </summary>
+public sealed class FailingAroundTransport : IAmapAroundTransport
+{
+    //被调用了几次
+    public int Calls { get; private set; }
+
+    public Task<string> GetAroundJsonAsync(double latitude, double longitude, bool filterTypes, CancellationToken ct)
+    {
+        Calls++;
+        throw new InvalidOperationException("DAILY_QUERY_OVER_LIMIT");
+    }
+}

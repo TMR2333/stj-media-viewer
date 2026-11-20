@@ -84,6 +84,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>明文 API Key，只在内存；落盘走 ProtectSecret。由码后 PasswordBox 写入。</summary>
     public string ApiKey { get; private set; } = "";
 
+    /// <summary>高德 key 明文，只在内存；落盘走 ProtectSecret，由地图设置里的 PasswordBox 写入</summary>
+    public string AmapKey { get; private set; } = "";
+
     [ObservableProperty]
     private string _keyStatusText = "尚未配置 API Key";
 
@@ -141,6 +144,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasApiKey;
 
+    /// <summary>高德 key 的状态文字，直接绑到输入框下面那行</summary>
+    [ObservableProperty]
+    private string _amapKeyStatusText = "尚未配置高德 key";
+
     public Visibility OpenAiSelectedVisibility => ProviderId == "openai" ? Visibility.Visible : Visibility.Collapsed;
     public Visibility AzureSelectedVisibility => ProviderId == "azure-openai" ? Visibility.Visible : Visibility.Collapsed;
     public Visibility OllamaSelectedVisibility => ProviderId == "ollama" ? Visibility.Visible : Visibility.Collapsed;
@@ -196,6 +203,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         AppServices.Settings.Current.OnboardingCompleted = false;
         _ = AppServices.Settings.SaveAsync();
         Views.ShellPage.Current?.ShowOnboarding(replay: true);
+    }
+
+    /// <summary>高德 key 明文只留在内存，保存时才加密  [实例函数]<br/>
+    /// 参数：密码框里的明文
+    /// </summary>
+    public void SetAmapKey(string? key)
+    {
+        AmapKey = key ?? "";
+        AmapKeyStatusText = string.IsNullOrWhiteSpace(AmapKey)
+            ? "尚未配置高德 key"
+            : "已填写（保存后 DPAPI 加密落盘）";
     }
 
     public void SetApiKey(string? key)
@@ -385,6 +403,11 @@ public sealed partial class SettingsViewModel : ObservableObject
             ApiKey = DecryptKey(ai.ProtectedApiKey);
             HasApiKey = !string.IsNullOrWhiteSpace(ApiKey);
             KeyStatusText = HasApiKey ? "已配置（DPAPI 加密保存）" : "尚未配置 API Key";
+
+            AmapKey = DecryptKey(settings.ProtectedAmapKey);
+            AmapKeyStatusText = string.IsNullOrWhiteSpace(AmapKey)
+                ? "尚未配置高德 key"
+                : "已配置（DPAPI 加密保存）";
             KeyConfiguredVisibility = HasApiKey ? Visibility.Visible : Visibility.Collapsed;
             OnPropertyChanged(nameof(ApiReadyVisibility));
             OnPropertyChanged(nameof(ApiMissingVisibility));
@@ -512,6 +535,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             ai.DailyCallLimit = Math.Max(0, DailyCallLimit);
             ai.CustomPrompt = string.IsNullOrWhiteSpace(CustomPrompt) ? null : CustomPrompt;
             ai.ProtectedApiKey = string.IsNullOrWhiteSpace(ApiKey) ? null : AppServices.Settings.ProtectSecret(ApiKey);
+
+            AppServices.Settings.Current.ProtectedAmapKey =
+                string.IsNullOrWhiteSpace(AmapKey) ? null : AppServices.Settings.ProtectSecret(AmapKey);
 
             AppServices.Settings.Current.FfmpegPath = string.IsNullOrWhiteSpace(FfmpegPath) ? null : FfmpegPath.Trim();
 

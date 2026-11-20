@@ -236,7 +236,11 @@ try
         () => Math.Abs(parsed[0].Longitude - 114.512) < 1e-9 && Math.Abs(parsed[0].Latitude - 38.0448) < 1e-9, true);
     Check("缺商圈字段 → null", () => parsed[1].BusinessArea, null);
     Check("坏 JSON → 空列表", () => POIHub.ParseAroundResponse("{这不是 json").Count, 0);
-    Check("status=0 → 空列表", () => POIHub.ParseAroundResponse("""{"status":"0","info":"INVALID_USER_KEY"}""").Count, 0);
+    Check("status=0 → 抛异常", () =>
+    {
+        try { POIHub.ParseAroundResponse("""{"status":"0","info":"INVALID_USER_KEY"}"""); return "没抛"; }
+        catch (InvalidOperationException) { return "抛了"; }
+    }, "抛了");
     //响应里连 pois 字段都没有（超配额），GetProperty 会抛 KeyNotFoundException
     Check("缺 pois 字段 → 空列表", () => POIHub.ParseAroundResponse("""{"status":"1"}""").Count, 0);
     Check("根不是对象 → 空列表", () => POIHub.ParseAroundResponse("[]").Count, 0);
@@ -275,6 +279,73 @@ catch (Exception ex)
 {
     failed++;
     Console.WriteLine($"  FAIL  周边搜索缓存                        抛异常 {ex.GetType().Name}: {ex.Message}");
+}
+
+Console.WriteLine("== 3c：URL 拼装 + 失败不缓存 ==");
+try
+{
+    //故意用一个含 + & = 的假 key，验证转义；真 key 不要写进任何源码
+    const string fakeKey = "test+key&with=specials";
+    var urlWithTypes = AmapAroundSearch.BuildRequestUrl(fakeKey, 38.04480, 114.51200, true);
+    var urlNoTypes = AmapAroundSearch.BuildRequestUrl(fakeKey, 38.04480, 114.51200, false);
+
+    Check("URL 经度在前", () => urlWithTypes.Contains("location=114.512000,38.044800"), true);
+    Check("URL 带类型过滤", () => urlWithTypes.Contains("types=120000"), true);
+    Check("URL 不带类型过滤", () => urlNoTypes.Contains("types="), false);
+    Check("URL 的 key 已转义", () => urlWithTypes.Contains("key=test%2Bkey%26with%3Dspecials"), true);
+    Check("URL 有 key 参数名", () => urlWithTypes.Contains("?key="), true);
+    Check("URL 带半径、分页与权重排序",
+        () => urlWithTypes.Contains("radius=800")
+           && urlWithTypes.Contains("offset=25")
+           && urlWithTypes.Contains("sortrule=weight"), true);
+
+    //失败不缓存：传输层抛异常时，格子必须保持"没查过"，否则配额恢复后也不会重查
+    var failDb = Path.Combine(Path.GetTempPath(), "geolab-fail-" + Guid.NewGuid().ToString("N")[..8] + ".db");
+    var failStore = new GeoStore(failDb);
+    await failStore.InitializeAsync();
+
+    var failing = new FailingAroundTransport();
+    var failHub = new POIHub(failStore, failing);
+    var outcome = "没抛";
+    try { await failHub.GetPoisAsync(38.50000, 114.90000); }
+    catch (InvalidOperationException) { outcome = "抛了"; }
+
+    Check("接口失败会抛异常", () => outcome, "抛了");
+    Check("失败时确实请求过", () => failing.Calls, 1);
+    var marked = await failStore.IsChunkQueriedAsync(POIHub.GetChunkKey(38.50000, 114.90000));
+    Check("失败不写入查询标记", () => marked, false);
+
+    failStore.Dispose();
+    foreach (var f in new[] { failDb, failDb + "-wal", failDb + "-shm" })
+    {
+        try { File.Delete(f); } catch { /* 临时文件，删不掉不影响结果 */ }
+    }
+}
+catch (Exception ex)
+{
+    failed++;
+    Console.WriteLine($"  FAIL  URL / 失败不缓存                     抛异常 {ex.GetType().Name}: {ex.Message}");
+}
+
+//真接口冒烟：只有显式加 --live 且配了 STJ_AMAP_KEY 才会发出请求
+if (args.Contains("--live"))
+{
+    Console.WriteLine("== 真接口冒烟（不打分，仅供参考）==");
+    try
+    {
+        using var liveTransport = new AmapAroundSearch();
+        var liveJson = await liveTransport.GetAroundJsonAsync(38.04480, 114.51200, true, CancellationToken.None);
+        var livePois = POIHub.ParseAroundResponse(liveJson);
+        Console.WriteLine($"  返回 {livePois.Count} 条");
+        foreach (var one in livePois.Take(5))
+        {
+            Console.WriteLine($"    {one.Name}  {one.District} / {one.BusinessArea}");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"  失败：{ex.GetType().Name}: {ex.Message}");
+    }
 }
 
 Console.WriteLine();

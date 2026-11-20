@@ -72,6 +72,11 @@ public sealed class AppSettings
     public string? FfprobePath { get; set; }
     public bool UseFfmpegWhenAvailable { get; set; } = true;
     public bool UseOnlineGeocoding { get; set; }
+
+    /// <summary>高德「Web 服务」key 的 DPAPI 密文（Base64），空表示未配置</summary>
+    public string? ProtectedAmapKey { get; set; }
+    public bool HasAmapKey => !string.IsNullOrWhiteSpace(ProtectedAmapKey);
+
     public bool WriteXmpOnSave { get; set; } = true;
     public bool AutoClassifyOnImport { get; set; }
     public int ThumbnailCacheMb { get; set; } = 512;
