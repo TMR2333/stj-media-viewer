@@ -71,7 +71,12 @@ Check("L4：湾里庙 ≠ 万象城", () => taihe.KeyAt(4) != GeoPath.FromSegmen
 Console.WriteLine("== GeoPath：缺级与容错 ==");
 var gap = GeoPath.FromSegments("中国", "河北省", "石家庄市", null, "某某街");
 Check("断档时 Depth", () => gap.Depth, 5);
-Check("断档的 L4 键 → null", () => gap.KeyAt(4), null);
+Check("断档的 L4 键写占位符", () => gap.KeyAt(4), "中国\u001f河北省\u001f石家庄市\u001f-\u001f某某街");
+    //空级与有值级互换后必须得到不同的键，否则两条不同路径会被并成同一个聚合点
+    var gapSwapped = GeoPath.FromSegments("中国", "河北省", "石家庄市", "某某街", null);
+    Check("空级互换 → 键不同", () => gap.KeyAt(4) != gapSwapped.KeyAt(4), true);
+    //商圈字段经常缺失，L4 为空时 L5 必须仍能分组（真接口实测 business_area 全空）
+    Check("L4 为空时 L5 键仍可用", () => gap.KeyAt(5) != null, true);
 Check("断档时 L2 键仍然可用", () => gap.KeyAt(2), "中国\u001f河北省\u001f石家庄市");
 Check("空 JSON → Empty", () => GeoPath.Parse(null).Depth, 0);
 Check("坏 JSON → Empty（不抛）", () => GeoPath.Parse("{这不是 json").Depth, 0);

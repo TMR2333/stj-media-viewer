@@ -22,6 +22,9 @@ public sealed class GeoPath
     /// <summary>空分组键，六级全为空值</summary>
     public static GeoPath Empty { get; } = new(new string?[LevelCount]);
 
+    /// <summary>空级占位符。地名里不会出现单独的 "-"，用它占位既保留层级位置，又不会让 [A,B,空,D] 和 [A,B,D,空] 并成一点</summary>
+    public const string EmptyLevelToken = "-";
+
     //解析地点层级深度
     public int Depth
     {
@@ -69,18 +72,18 @@ public sealed class GeoPath
     /// 获取第 level 级的分组键前缀(L0~L5)  [实例函数]<br/>
     /// 参数：层级序号(0~5)<br/>
     /// 形如"中国␟河北省␟石家庄市"，键相同即在地图上合并为一个聚合点<br/>
-    /// 中间某一级为空时返回 null，避免跨区的同名街道被并成一点
+    /// 中间某一级为空时写占位符 "-"，保留层级位置，同时避免 [A,B,空,D] 与 [A,B,D,空] 拼成同一点
     /// </summary>
     public string? KeyAt(int level)
     {
-        if(level >= LevelCount || level < 0) return null;
-        var keyStr = new StringBuilder(6);
+        if (level >= LevelCount || level < 0) return null;
+        var keyStr = new StringBuilder(32);
         for (var nowLevel = 0; nowLevel <= level; nowLevel++)
         {
+            if (nowLevel > 0) keyStr.Append(KeySeparator);   // 不是第一段才加分隔符
             var seg = _segments[nowLevel];
-            if (string.IsNullOrEmpty(seg)) return null;    // 断档：中间缺了某一级，这个键没有意义
-            if (nowLevel > 0) keyStr.Append(KeySeparator);  // 不是第一段才加分隔符
-            keyStr.Append(seg);
+            //空级写占位符，不再返回 null：商圈字段经常缺失，返回 null 会让整批照片都分不了组
+            keyStr.Append(string.IsNullOrEmpty(seg) ? EmptyLevelToken : seg);
         }
         return keyStr.ToString();
     }
