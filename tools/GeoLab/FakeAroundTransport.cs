@@ -31,7 +31,7 @@ public sealed class FakeAroundTransport : IAmapAroundTransport
 
 /// <summary>
 /// 总是抛异常的假传输层  [测试替身]<br/>
-/// 用来验证"接口失败时不能把格子标记成已查过"，否则配额恢复后这一格也永远不会重查
+/// 用来验证"接口失败时不能把区块标记成已查过"，否则配额恢复后这一区块也永远不会重查
 /// </summary>
 public sealed class FailingAroundTransport : IAmapAroundTransport
 {

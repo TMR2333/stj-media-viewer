@@ -3,12 +3,12 @@ using Microsoft.Data.Sqlite;
 namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
-/// 地理分组键数据的持久化，数据落在 catalog.db  [类]<br/>
+/// 地理分组键数据的持久化，数据落在 catalog.db  [类][禁止继承]<br/>
 /// 五张表：<br/>
 ///   asset_geo           一张素材 → 一条地理分组键(L0~L5)<br/>
 ///   geo_regions         用户绘制的区域（多边形 + 名称 + 仅改某一级）<br/>
 ///   asset_geo_override  某张素材某一级的手动改名<br/>
-///   geo_poi             一个 1km 区块 → 搜回来的地标(L5 候选)<br/>
+///   geo_chunk_poi       一个 1km 区块 → 搜回来的地标(L5 候选)，边界地标会挂多个区块<br/>
 ///   geo_chunk           哪些 1km 区块已经搜过
 /// </summary>
 public sealed class GeoStore : IDisposable
@@ -64,7 +64,9 @@ public sealed class GeoStore : IDisposable
         Execute(DdlAssetGeo);
         Execute(DdlGeoRegions);
         Execute(DdlAssetGeoOverride);
-        Execute(DdlGeoPoi);
+        //旧版 geo_poi 一个地标只能挂一个区块，跨区块会互相覆盖；它是纯缓存，直接丢掉重建（已存在时这句是空操作）
+        Execute("DROP TABLE IF EXISTS geo_poi;");
+        Execute(DdlGeoChunkPoi);
         Execute(DdlGeoChunk);
     }
 
@@ -196,11 +198,15 @@ public sealed class GeoStore : IDisposable
 
     // ==================================================================== 周边搜索缓存
 
-    /// <summary>geo_poi 建表语句：周边搜索回来的地标，按 1km 区块挂上</summary>
-    private const string DdlGeoPoi =
+    /// <summary>geo_chunk_poi 建表语句：周边搜索回来的地标，按 1km 区块挂上<br/>
+    /// 主键是(区块,地标)复合键——边界上的一栋楼会被相邻几个区块各搜到一次，必须各存一行<br/>
+    /// 早期版本只按地标做主键，后查的区块会把前面区块的记录抢走，导致重跑时 L5 全丢
+    /// </summary>
+    private const string DdlGeoChunkPoi =
         """
-        CREATE TABLE IF NOT EXISTS geo_poi (
-            poi_id        TEXT PRIMARY KEY NOT NULL,
+        CREATE TABLE IF NOT EXISTS geo_chunk_poi (
+            chunk_key     TEXT NOT NULL,
+            poi_id        TEXT NOT NULL,
             name          TEXT NOT NULL,
             lat           REAL NOT NULL,
             lon           REAL NOT NULL,
@@ -210,13 +216,12 @@ public sealed class GeoStore : IDisposable
             cityname      TEXT,
             adname        TEXT,
             business_area TEXT,
-            chunk_key     TEXT NOT NULL,
-            fetched_at    INTEGER NOT NULL DEFAULT 0
+            fetched_at    INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (chunk_key, poi_id)
         );
-        CREATE INDEX IF NOT EXISTS ix_geo_poi_chunk ON geo_poi(chunk_key);
         """;
 
-    /// <summary>geo_chunk 建表语句：记录哪些 1km 格已经查过，空结果也要记，否则会反复重查</summary>
+    /// <summary>geo_chunk 建表语句：记录哪些 1km 区块已经查过，空结果也要记，否则会反复重查</summary>
     private const string DdlGeoChunk =
         """
         CREATE TABLE IF NOT EXISTS geo_chunk (
@@ -228,7 +233,7 @@ public sealed class GeoStore : IDisposable
 
     /// <summary>该区块是否已经查过  [实例函数][异步]<br/>
     /// 参数：区块键 取消令牌<br/>
-    /// 查过但一条地标都没搜到的格子也算查过，不会重复请求
+    /// 查过但一条地标都没搜到的区块也算查过，不会重复请求
     /// </summary>
     public async Task<bool> IsChunkQueriedAsync(string chunkKey, CancellationToken ct = default)
     {
@@ -290,9 +295,9 @@ public sealed class GeoStore : IDisposable
                 cmd.Transaction = tx;
                 cmd.CommandText =
                     """
-                    INSERT INTO geo_poi(poi_id, name, lat, lon, typecode, address, pname, cityname, adname, business_area, chunk_key, fetched_at)
-                    VALUES($id, $name, $lat, $lon, $type, $addr, $pname, $city, $adname, $biz, $chunk, $at)
-                    ON CONFLICT(poi_id) DO UPDATE SET
+                    INSERT INTO geo_chunk_poi(chunk_key, poi_id, name, lat, lon, typecode, address, pname, cityname, adname, business_area, fetched_at)
+                    VALUES($chunk, $id, $name, $lat, $lon, $type, $addr, $pname, $city, $adname, $biz, $at)
+                    ON CONFLICT(chunk_key, poi_id) DO UPDATE SET
                         name          = excluded.name,
                         lat           = excluded.lat,
                         lon           = excluded.lon,
@@ -302,7 +307,6 @@ public sealed class GeoStore : IDisposable
                         cityname      = excluded.cityname,
                         adname        = excluded.adname,
                         business_area = excluded.business_area,
-                        chunk_key      = excluded.chunk_key,
                         fetched_at    = excluded.fetched_at
                     ;
                     """;
@@ -327,7 +331,7 @@ public sealed class GeoStore : IDisposable
 
     /// <summary>读回某区块缓存的地标  [实例函数][异步]<br/>
     /// 参数：区块键 取消令牌<br/>
-    /// 该格没查过时返回空列表，调用方靠 IsChunkQueriedAsync 区分"没查过"和"查过但没有"
+    /// 该区块没查过时返回空列表，调用方靠 IsChunkQueriedAsync 区分"没查过"和"查过但没有"
     /// </summary>
     public async Task<IReadOnlyList<POI>> ListPoisAsync(string chunkKey, CancellationToken ct = default)
     {
@@ -341,7 +345,7 @@ public sealed class GeoStore : IDisposable
             cmd.CommandText =
                 """
                 SELECT poi_id, name, lat, lon, typecode, address, pname, cityname, adname, business_area
-                FROM geo_poi WHERE chunk_key = $key ORDER BY rowid;
+                FROM geo_chunk_poi WHERE chunk_key = $key ORDER BY rowid;
                 """;
             cmd.Parameters.AddWithValue("$key", chunkKey);
 

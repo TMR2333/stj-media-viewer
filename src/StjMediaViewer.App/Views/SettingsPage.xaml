@@ -617,6 +617,37 @@
 
                     <TextBlock Style="{ThemeResource AppMicroTextStyle}" TextWrapping="Wrap"
                                Text="申请：console.amap.com → 应用管理 → 添加 Key → 服务平台选「Web服务」。key 用 Windows DPAPI 加密后只存在本机 settings.json 里，不会上传，也不进版本库。" />
+
+                    <!-- 批量补齐：把已有素材的坐标翻译成地理分组键，写进索引库；同一区块只请求一次 -->
+                    <StackPanel Spacing="6">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{x:Bind ViewModel.BackfillText, Mode=OneWay}"
+                                       Style="{ThemeResource AppCaptionTextStyle}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button Grid.Column="1" Style="{ThemeResource AppSubtleButtonStyle}"
+                                    AutomationProperties.AutomationId="BackfillButton"
+                                    Padding="12,2,12,2" MinHeight="30" Click="Backfill_Click"
+                                    ToolTipService.ToolTip="按拍摄位置补齐地图分组（可随时停止，下次继续）">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE707;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                    <TextBlock Text="{x:Bind ViewModel.BackfillButtonText, Mode=OneWay}"
+                                               Style="{ThemeResource AppCaptionTextStyle}" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <ProgressBar Value="{x:Bind ViewModel.BackfillProgress, Mode=OneWay}"
+                                     Maximum="100"
+                                     Height="4"
+                                     Visibility="{x:Bind ViewModel.BackfillProgressVisibility, Mode=OneWay}" />
+                        <TextBlock Style="{ThemeResource AppMicroTextStyle}"
+                                   Foreground="{ThemeResource TextTertiaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="只读素材坐标，不改原文件；每个 1km 区块只请求一次，补过的区块再跑不会重复请求。" />
+                    </StackPanel>
                 </StackPanel>
             </uic:SectionCard>
 

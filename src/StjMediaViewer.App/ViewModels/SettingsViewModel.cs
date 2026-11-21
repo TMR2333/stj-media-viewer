@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using StjMediaViewer.App.Services;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 #pragma warning disable MVVMTK0045 // 本应用未启用 AOT；[ObservableProperty] 字段写法在 WinUI 3 下等价且更易读
@@ -345,6 +346,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private Visibility _warmupProgressVisibility = Visibility.Collapsed;
     [ObservableProperty] private string _warmupButtonText = "后台预热整个库";
     [ObservableProperty] private bool _warmupRunning;
+
+    [ObservableProperty] private bool _backfillRunning;
+    [ObservableProperty] private string _backfillButtonText = "立即补齐地图位置";
+    [ObservableProperty] private string _backfillText = "未运行";
+    [ObservableProperty] private double _backfillProgress;
+    [ObservableProperty] private Visibility _backfillProgressVisibility = Visibility.Collapsed;
+
+    private CancellationTokenSource? _backfillCts;
 
     [ObservableProperty]
     private bool _isClearingCache;
@@ -961,6 +970,113 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         if (dispatcher is null) Apply();
         else dispatcher.TryEnqueue(Apply);
+    }
+
+    // ---------------------------------------------------------------- 地图位置回填
+
+    /// <summary>开始或取消地图位置回填  [实例函数][异步]<br/>
+    /// 参数：无<br/>
+    /// 正在跑的时候再点一次就是取消；已经补过的区块再跑不会重复请求
+    /// </summary>
+    public async Task ToggleBackfillAsync()
+    {
+        if (BackfillRunning)
+        {
+            _backfillCts?.Cancel();
+            BackfillText = "正在停止…";
+            return;
+        }
+
+        if (!AppServices.Settings.Current.HasAmapKey)
+        {
+            BackfillText = "还没填高德 key，先把上面的 key 填上再点";
+            return;
+        }
+
+        _backfillCts = new CancellationTokenSource();
+        var ct = _backfillCts.Token;
+        BackfillRunning = true;
+        BackfillButtonText = "停止补齐";
+        BackfillProgressVisibility = Visibility.Visible;
+        BackfillProgress = 0;
+        BackfillText = "正在读取带 GPS 的素材…";
+
+        try
+        {
+            var targets = await LoadGeoTargetsAsync(ct);
+            BackfillText = $"共 {targets.Count} 张待补齐，正在取地标…";
+
+            using var store = new GeoStore(AppServices.LibraryDatabasePath);
+            await store.InitializeAsync(ct);
+            using var transport = AmapAroundSearch.FromSettings(AppServices.Settings);
+            var hub = new POIHub(store, transport);
+            var backfill = new GeoBackfill(store, hub, AppServices.Geocoder);
+
+            //进度回调跑在线程池上，必须转回 UI 线程再改属性
+            var progress = new Progress<double>(ratio =>
+            {
+                var dispatcher = App.MainWindow?.DispatcherQueue;
+                void Apply()
+                {
+                    BackfillProgress = Math.Clamp(ratio * 100, 0, 100);
+                    BackfillText = $"已补齐 {BackfillProgress:0}%";
+                }
+                if (dispatcher is null) Apply();
+                else dispatcher.TryEnqueue(Apply);
+            });
+
+            var report = await backfill.RunAsync(targets, progress, ct);
+            BackfillText = $"完成：共 {report.Total} 张，{report.Resolved} 张定位到楼，"
+                         + $"{report.WithoutLandmark} 张只到商圈"
+                         + (report.Failed > 0 ? $"；{report.Failed} 张失败" : "");
+            AppEvents.SetStatus($"地图位置补齐完成：{report.Resolved} 张定位到楼");
+        }
+        catch (OperationCanceledException)
+        {
+            BackfillText = $"已取消（{BackfillProgress:0}%）";
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("地图位置回填失败", ex);
+            BackfillText = "补齐失败：" + ex.Message;
+        }
+        finally
+        {
+            BackfillRunning = false;
+            BackfillButtonText = "立即补齐地图位置";
+            BackfillProgressVisibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>分页读出所有带 GPS 的素材  [实例函数][异步]<br/>
+    /// 参数：取消令牌<br/>
+    /// 一次一千条，翻到取空为止；不能一把 Limit 设成几万，那会把界面卡住
+    /// </summary>
+    private static async Task<List<GeoAssetPoint>> LoadGeoTargetsAsync(CancellationToken ct)
+    {
+        var list = new List<GeoAssetPoint>();
+        var offset = 0;
+        const int pageSize = 1000;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            var page = await AppServices.Store.QueryAsync(new AssetQuery
+            {
+                HasGps = true,
+                CollapseGroups = true,   //JPG+RAW 算一张，别重复补
+                Limit = pageSize,
+                Offset = offset,
+            }, ct);
+            if (page.Count == 0) break;
+            foreach (var asset in page)
+            {
+                if (asset.Latitude is not { } lat || asset.Longitude is not { } lon) continue;
+                list.Add(new GeoAssetPoint(asset.Id, lat, lon));
+            }
+            offset += page.Count;
+            if (page.Count < pageSize) break;   //最后一页
+        }
+        return list;
     }
 
     /// <summary>立即按当前规则清理一次缓存（设置页按钮）。</summary>

@@ -1,4 +1,5 @@
 using StjMediaViewer.Core.Geo;
+using StjMediaViewer.Core.Models;
 using StjMediaViewer.GeoLab;
 
 //地理分组键逻辑的试验台
@@ -152,10 +153,10 @@ try
     var POIs = new[] { POITaihe, POITianyuan, POIPinhui };
 
     var chunkPrefix = POILocator.BuildChunkPrefix(cityPath, POITaihe);
-    Check("格子前缀 L2 市", () => chunkPrefix.NameAt(2), "石家庄市");
-    Check("格子前缀 L3 区", () => chunkPrefix.NameAt(3), "桥西区");
-    Check("格子前缀 L4 商圈", () => chunkPrefix.NameAt(4), "湾里庙步行街");
-    Check("格子前缀没有 L5", () => chunkPrefix.NameAt(5), null);
+    Check("区块前缀 L2 市", () => chunkPrefix.NameAt(2), "石家庄市");
+    Check("区块前缀 L3 区", () => chunkPrefix.NameAt(3), "桥西区");
+    Check("区块前缀 L4 商圈", () => chunkPrefix.NameAt(4), "湾里庙步行街");
+    Check("区块前缀没有 L5", () => chunkPrefix.NameAt(5), null);
 
     // 三张照片，各自贴在自家楼下几米处
     var shot1 = POILocator.FindNearest(POIs, 38.04482, 114.51195, "石家庄市");
@@ -196,9 +197,9 @@ catch (Exception ex)
 Console.WriteLine("== 3b：周边搜索缓存 + 1km 区块 ==");
 try
 {
-    Check("区块键格式", () => POIHub.GetChunkKey(38.04480, 114.51200), "38.04,114.51");
-    Check("1km 内同格", () => POIHub.GetChunkKey(38.04480, 114.51200) == POIHub.GetChunkKey(38.04495, 114.51205), true);
-    Check("跨格不同键", () => POIHub.GetChunkKey(38.04480, 114.51200) != POIHub.GetChunkKey(38.06400, 114.51200), true);
+    Check("区块键区块式", () => POIHub.GetChunkKey(38.04480, 114.51200), "38.04,114.51");
+    Check("1km 内同区块", () => POIHub.GetChunkKey(38.04480, 114.51200) == POIHub.GetChunkKey(38.04495, 114.51205), true);
+    Check("跨区块不同键", () => POIHub.GetChunkKey(38.04480, 114.51200) != POIHub.GetChunkKey(38.06400, 114.51200), true);
 
     //一条完整响应，第二条故意缺 business_area / typecode / address
     const string cannedAroundJson =
@@ -266,7 +267,7 @@ try
     Check("二次命中缓存不再请求", () => transport.Calls, 1);
     Check("二次结果一致", () => second.Count, 2);
 
-    //换一格：第一次返回空，触发不带类型重查
+    //换一区块：第一次返回空，触发不带类型重查
     var emptyThenHits = new FakeAroundTransport("""{"status":"1","pois":[]}""", cannedAroundJson);
     var hub2 = new POIHub(hubStore, emptyThenHits);
     var reduced = await hub2.GetPoisAsync(38.30000, 114.10000);
@@ -304,7 +305,7 @@ try
            && urlWithTypes.Contains("offset=25")
            && urlWithTypes.Contains("sortrule=weight"), true);
 
-    //失败不缓存：传输层抛异常时，格子必须保持"没查过"，否则配额恢复后也不会重查
+    //失败不缓存：传输层抛异常时，区块必须保持"没查过"，否则配额恢复后也不会重查
     var failDb = Path.Combine(Path.GetTempPath(), "geolab-fail-" + Guid.NewGuid().ToString("N")[..8] + ".db");
     var failStore = new GeoStore(failDb);
     await failStore.InitializeAsync();
@@ -351,6 +352,84 @@ if (args.Contains("--live"))
     {
         Console.WriteLine($"  失败：{ex.GetType().Name}: {ex.Message}");
     }
+}
+
+Console.WriteLine("== 回填：坐标 → 地理分组键写库 ==");
+try
+{
+    //三栋楼，跟前面用的坐标一致
+    const string backfillAroundJson =
+        """
+        {
+          "status": "1",
+          "info": "OK",
+          "count": "3",
+          "pois": [
+            { "id": "B1", "name": "太和电子城", "location": "114.5120,38.0448", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" },
+            { "id": "B2", "name": "天元名品",   "location": "114.5133,38.0455", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" },
+            { "id": "B3", "name": "品汇大厦",   "location": "114.5146,38.0462", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" }
+          ]
+        }
+        """;
+
+    var backfillDb = Path.Combine(Path.GetTempPath(), "geolab-back-" + Guid.NewGuid().ToString("N")[..8] + ".db");
+    var backfillStore = new GeoStore(backfillDb);
+    await backfillStore.InitializeAsync();
+
+    //a1 在 38.04 区块，a2/a3 因为四舍五入落在 38.05 区块 —— 同一条街跨区块是常态，L3/L4 仍应一致
+    //所以一共 3 个查询区块，每个要一份响应
+    var backfillTransport = new FakeAroundTransport(backfillAroundJson, backfillAroundJson, backfillAroundJson);
+    var backfillHub = new POIHub(backfillStore, backfillTransport);
+    var shijiazhuang = new GeoPlace("中国", "河北省", "石家庄市", null, 0, "offline");
+    var backfill = new GeoBackfill(backfillStore, backfillHub, new FakeGeocoder(shijiazhuang));
+
+    var points = new List<GeoAssetPoint>
+    {
+        new("a1", 38.04482, 114.51195),
+        new("a2", 38.04552, 114.51328),
+        new("a3", 38.04618, 114.51455),
+        new("b1", 38.30000, 114.10000),
+        new("b2", 38.30100, 114.10100),
+    };
+
+    var report = await backfill.RunAsync(points);
+    Check("回填总数", () => report.Total, 5);
+    Check("拿到 L5 的条数", () => report.Resolved, 3);
+    Check("只有前缀的条数", () => report.WithoutLandmark, 2);
+    Check("没有区块出错", () => report.Failed, 0);
+    Check("三个区块各请求一次", () => backfillTransport.Calls, 3);
+
+    var geoA1 = await backfillStore.TryGetAssetGeoAsync("a1");
+    var geoA2 = await backfillStore.TryGetAssetGeoAsync("a2");
+    var geoA3 = await backfillStore.TryGetAssetGeoAsync("a3");
+    var geoB1 = await backfillStore.TryGetAssetGeoAsync("b1");
+
+    Check("a1 的 L2 市", () => geoA1?.NameAt(2), "石家庄市");
+    Check("a1 的 L3 区", () => geoA1?.NameAt(3), "桥西区");
+    Check("a1 的 L4 商圈", () => geoA1?.NameAt(4), "湾里庙步行街");
+    Check("a1 的 L5", () => geoA1?.NameAt(5), "太和电子城");
+    Check("a2 的 L5", () => geoA2?.NameAt(5), "天元名品");
+    Check("a3 的 L5", () => geoA3?.NameAt(5), "品汇大厦");
+    Check("a1~a3 的 L4 相同", () => geoA1?.NameAt(4) == geoA2?.NameAt(4) && geoA2?.NameAt(4) == geoA3?.NameAt(4), true);
+    Check("远处照片没有 L5", () => geoB1?.NameAt(5), null);
+    Check("远处照片仍有 L3", () => geoB1?.NameAt(3), "桥西区");
+    Check("完整分组键可读", () => geoA1?.ToString(), "中国 / 河北省 / 石家庄市 / 桥西区 / 湾里庙步行街 / 太和电子城");
+
+    //再跑一次：两个区块都查过了，不该再发任何请求
+    var secondReport = await backfill.RunAsync(points);
+    Check("二次回填不再请求", () => backfillTransport.Calls, 3);
+    Check("二次回填结果一致", () => secondReport.Resolved, 3);
+
+    backfillStore.Dispose();
+    foreach (var f in new[] { backfillDb, backfillDb + "-wal", backfillDb + "-shm" })
+    {
+        try { File.Delete(f); } catch { /* 临时文件，删不掉不影响结果 */ }
+    }
+}
+catch (Exception ex)
+{
+    failed++;
+    Console.WriteLine($"  FAIL  回填                               抛异常 {ex.GetType().Name}: {ex.Message}");
 }
 
 Console.WriteLine();

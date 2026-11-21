@@ -5,7 +5,7 @@ namespace StjMediaViewer.Core.Geo;
 /// 同时提供 L3 区/县(adname)、L4 商圈/道路(business_area)、L5 名称(name)<br/>
 /// 以及地图图标的锚点坐标
 /// </summary>
-/// <param name="Id">高德 POI 编号，跨格子去重依据</param>
+/// <param name="Id">高德 POI 编号，跨区块去重依据</param>
 /// <param name="Name">名称，即地图上显示的文字(L5)</param>
 /// <param name="Latitude">纬度，兼作图标锚点</param>
 /// <param name="Longitude">经度，兼作图标锚点</param>

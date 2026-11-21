@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
-/// 操作素材的地理分组键  [工具类][禁止继承]
+/// 创建/操作素材的地理分组键  [工具类][禁止继承]
 /// </summary>
 public sealed class GeoPath
 {
@@ -40,7 +40,7 @@ public sealed class GeoPath
 
     /// <summary>
     /// 用最多 6 个地名构造地理分组键  [静态函数]<br/>
-    /// 参数：国 省 市 区 街道 点位（末尾可省略）<br/>
+    /// 参数：国 省 市 区/县 商圈/街道 地标（末尾可省略）<br/>
     /// 超出的忽略，缺失的补 null，纯空白按 null 处理
     /// </summary>
     public static GeoPath FromSegments(params string?[] segments)
@@ -49,7 +49,7 @@ public sealed class GeoPath
         var n = Math.Min(LevelCount, segments.Length);
         for (var i = 0; i < n; i++)
         {
-            //去特殊字符和空格
+            //去特殊字符和空区块
             var s = segments[i]?.Trim();
             //空项换成null
             copy[i] = string.IsNullOrEmpty(s) ? null : s;
@@ -59,7 +59,7 @@ public sealed class GeoPath
 
     /// <summary>
     /// 获取地理分组键中第 level 级的地名(L0~L5)  [实例函数]<br/>
-    /// 参数：层级序号(0~5，依次为国 省 市 区 街道 点位)<br/>
+    /// 参数：层级序号(0~5，依次为国 省 市 区/县 商圈/街道 地标)<br/>
     /// 序号越界或该级为空时返回 null
     /// </summary>
     public string? NameAt(int level)

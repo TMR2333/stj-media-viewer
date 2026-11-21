@@ -14,7 +14,7 @@ public sealed class AmapAroundSearch : IAmapAroundTransport, IDisposable
     public const string KeyEnvironmentVariable = "STJ_AMAP_KEY";
     /// <summary>只搜"容器型"POI：商务住宅 购物 公司企业 风景名胜，避免便利店抢了楼的名</summary>
     private const string ContainerTypes = "120000|060000|170000|110000";
-    /// <summary>搜索半径（米），配合 1km 查询格，能覆盖格子对角 707 米</summary>
+    /// <summary>搜索半径（米），配合 1km 查询区块，能覆盖区块对角 707 米</summary>
     private const int SearchRadiusMeters = 800;
     /// <summary>两次请求最小间隔（毫秒），个人配额 QPS 有限，留足余量</summary>
     private const int MinIntervalMs = 320;
@@ -48,7 +48,7 @@ public sealed class AmapAroundSearch : IAmapAroundTransport, IDisposable
     }
 
     /// <summary>
-    /// 取一个查询格的原始响应  [实例函数][异步]<br/>
+    /// 取一个查询区块的原始响应  [实例函数][异步]<br/>
     /// 参数：纬度 经度 是否只搜容器型 取消令牌
     /// </summary>
     public async Task<string> GetAroundJsonAsync(double latitude, double longitude, bool filterTypes, CancellationToken ct)
@@ -101,12 +101,12 @@ public sealed class AmapAroundSearch : IAmapAroundTransport, IDisposable
     /// </summary>
     private async Task AwaitTurnAsync(CancellationToken ct)
     {
-        await _pace.WaitAsync(ct);
+        await _pace.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var now = Environment.TickCount64;
             var waitMs = MinIntervalMs - (now - _lastRequestTicks);
-            if (waitMs > 0) await Task.Delay((int)waitMs, ct);
+            if (waitMs > 0) await Task.Delay((int)waitMs, ct).ConfigureAwait(false);
             _lastRequestTicks = Environment.TickCount64;
         }
         finally { _pace.Release(); }

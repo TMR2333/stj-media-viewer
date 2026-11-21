@@ -238,6 +238,12 @@ public sealed partial class SettingsPage : Page
         catch (Exception ex) { Core.Util.Log.Warn("启动缩略图预热失败", ex); }
     }
 
+    private async void Backfill_Click(object sender, RoutedEventArgs e)
+    {
+        try { await ViewModel.ToggleBackfillAsync(); }
+        catch (Exception ex) { Core.Util.Log.Warn("启动地图位置补齐失败", ex); }
+    }
+
     private async void SaveAll_Click(object sender, RoutedEventArgs e) => await ViewModel.SaveAsync();
 
     private void OpenLogFolder_Click(object sender, RoutedEventArgs e) => OpenFolder(ViewModel.AppDataPath, "stj-media-viewer.log");

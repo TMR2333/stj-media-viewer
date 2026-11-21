@@ -19,7 +19,7 @@ public static class POILocator
         double latitude,
         double longitude,
         string? expectedCity,
-        double maxMeters = 300)
+        double maxMeters = 325)
     {
         //最近地标，默认为null
         POI? nerestLandmark = null;
