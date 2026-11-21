@@ -14,3 +14,4 @@ tools/Installer/bin/
 tools/Installer/obj/
 macos/.build/
 macos/dist/
+/src/StjMediaViewer.App/ViewModels/SettingsViewModel.cs
