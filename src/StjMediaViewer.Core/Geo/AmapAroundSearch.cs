@@ -36,8 +36,8 @@ public sealed class AmapAroundSearch : IAmapAroundTransport, IDisposable
     }
 
     /// <summary>
-    /// 从用户设置里建一个传输层  [静态函数]<br/>
-    /// 参数：设置服务 可选的 HttpClient<br/>
+    /// 从用户设置中建立传输层  [静态函数]<br/>
+    /// 参数：设置服务 可选的HttpClient<br/>
     /// key 取自设置里 DPAPI 加密保存的字段，解不出来就退回环境变量
     /// </summary>
     public static AmapAroundSearch FromSettings(ISettingsService settings, HttpClient? httpClient = null)

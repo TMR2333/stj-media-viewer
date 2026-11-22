@@ -11,12 +11,12 @@ public sealed record GeoAssetPoint(string AssetId, double Latitude, double Longi
 /// <summary>一次回填的统计  [记录]<br/>
 /// 参数：总数 拿到 L5 的条数 只到 L4 没地标的条数 出错的条数
 /// </summary>
-public sealed record GeoBackfillReport(int Total, int Resolved, int WithoutLandmark, int Failed)
+public sealed record GeoBackfillReport(int Total, int HaveLandmark, int WithoutLandmark, int Failed)
 {
     //失败次数为 0 时返回 0
     public bool IsClean => Failed == 0;
 }
-//注：该类中的 Chunk 与 区块 与Minecraft中的概念相同，均表示地图中的矩阵块，单区块约1km x 1km
+//注：该类中的 Chunk 和 区块 与Minecraft中的概念相同，均表示地图中的矩阵块，单区块约1km x 1km
 /// <summary>
 /// 把 素材坐标 变成 地理分组键 批量回填进 asset_geo  [实例类][异步]<br/>
 /// 按 1km 查询区块分组，每区块只向接口要一次地标；L3/L4 按区块定，L5 按照片定<br/>
@@ -41,9 +41,10 @@ public sealed class GeoBackfill
 
     /// <summary>
     /// 跑一次回填  [实例函数][异步]<br/>
-    /// 参数：待回填的坐标集 进度回调 取消令牌<br/>
+    /// 参数：待回填的素材数据集 进度回调 取消令牌<br/>
     /// 给已经入库，但还没有地理分组键的素材回填分类<br/>
     /// 这是该模块的主要实现函数，能够调配类中的函数
+    /// 可返回：总回填数 有地标信息的素材数 无地标信息的素材数 失败数
     /// </summary>
     public async Task<GeoBackfillReport> RunAsync(
         IReadOnlyList<GeoAssetPoint> points,
@@ -54,7 +55,7 @@ public sealed class GeoBackfill
         await _geocoder.EnsureLoadedAsync(ct).ConfigureAwait(false);
 
         var total = points.Count;
-        var resolved = 0;
+        var haveLandmark = 0;
         var withoutLandmark = 0;
         var failed = 0;
         var done = 0;
@@ -78,9 +79,9 @@ public sealed class GeoBackfill
                 var chunkPoi = FindChunkPoi(pois, seed, place?.City);
                 var prefix = POILocator.BuildChunkPrefix(cityPath, chunkPoi);
 
-                var chunkResolved = await WriteChunkAsync(ordered, pois, prefix, place?.City, ct).ConfigureAwait(false);
-                resolved += chunkResolved;
-                withoutLandmark += ordered.Count - chunkResolved;
+                var haveLmInChunk = await WriteChunkAsync(ordered, pois, prefix, place?.City, ct).ConfigureAwait(false);
+                haveLandmark += haveLmInChunk;
+                withoutLandmark += ordered.Count - haveLmInChunk;
             }
             catch (OperationCanceledException)
             {
@@ -96,7 +97,7 @@ public sealed class GeoBackfill
             progress?.Report(total == 0 ? 1d : (double)done / total);
         }
 
-        return new GeoBackfillReport(total, resolved, withoutLandmark, failed);
+        return new GeoBackfillReport(total, haveLandmark, withoutLandmark, failed);
     }
 
     /// <summary>

@@ -29,7 +29,7 @@ public sealed class GeoStore : IDisposable
 
     public string DatabasePath => _dbPath;
 
-    // ==================================================================== 生命周期
+    //生命周期
 
     public async Task InitializeAsync(CancellationToken ct = default)
     {
@@ -196,7 +196,7 @@ public sealed class GeoStore : IDisposable
     }
 
 
-    // ==================================================================== 周边搜索缓存
+    //周边搜索缓存
 
     /// <summary>geo_chunk_poi 建表语句：周边搜索回来的地标，按 1km 区块挂上<br/>
     /// 主键是(区块,地标)复合键——边界上的一栋楼会被相邻几个区块各搜到一次，必须各存一行<br/>

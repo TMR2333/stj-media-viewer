@@ -394,7 +394,7 @@ try
 
     var report = await backfill.RunAsync(points);
     Check("回填总数", () => report.Total, 5);
-    Check("拿到 L5 的条数", () => report.Resolved, 3);
+    Check("拿到 L5 的条数", () => report.HaveLandmark, 3);
     Check("只有前缀的条数", () => report.WithoutLandmark, 2);
     Check("没有区块出错", () => report.Failed, 0);
     Check("三个区块各请求一次", () => backfillTransport.Calls, 3);
@@ -418,7 +418,7 @@ try
     //再跑一次：两个区块都查过了，不该再发任何请求
     var secondReport = await backfill.RunAsync(points);
     Check("二次回填不再请求", () => backfillTransport.Calls, 3);
-    Check("二次回填结果一致", () => secondReport.Resolved, 3);
+    Check("二次回填结果一致", () => secondReport.HaveLandmark, 3);
 
     backfillStore.Dispose();
     foreach (var f in new[] { backfillDb, backfillDb + "-wal", backfillDb + "-shm" })
@@ -430,6 +430,39 @@ catch (Exception ex)
 {
     failed++;
     Console.WriteLine($"  FAIL  回填                               抛异常 {ex.GetType().Name}: {ex.Message}");
+}
+
+Console.WriteLine("== 坐标转换：WGS-84 → GCJ-02 ==");
+try
+{
+    //天安门：WGS-84 转 GCJ-02 后应该偏移几百米，方向在东北
+    var (tianLat, tianLon) = GeoCoordConverter.Wgs84ToGcj02(39.9087, 116.3975);
+    var tianOffset = GeoMath.DistanceMeters(39.9087, 116.3975, tianLat, tianLon);
+    Check("天安门偏移落在 300~900 米", () => tianOffset >= 300 && tianOffset <= 900, true);
+    Check("天安门往东北偏移", () => tianLat > 39.9087 && tianLon > 116.3975, true);
+
+    //东京在中国境外，必须原值返回，否则整张地图会错位
+    var (tokyoLat, tokyoLon) = GeoCoordConverter.Wgs84ToGcj02(35.6812, 139.7671);
+    Check("境外坐标不转换", () => tokyoLat == 35.6812 && tokyoLon == 139.7671, true);
+
+    //石家庄：同样的偏移量级
+    var (sjzLat, sjzLon) = GeoCoordConverter.Wgs84ToGcj02(38.0428, 114.5120);
+    var sjzOffset = GeoMath.DistanceMeters(38.0428, 114.5120, sjzLat, sjzLon);
+    Check("石家庄偏移落在 300~900 米", () => sjzOffset >= 300 && sjzOffset <= 900, true);
+
+    //往返：GCJ-02 转回 WGS-84，误差应在一两米内
+    var (backLat, backLon) = GeoCoordConverter.Gcj02ToWgs84(sjzLat, sjzLon);
+    var backOffset = GeoMath.DistanceMeters(38.0428, 114.5120, backLat, backLon);
+    Check("往返误差小于 2 米", () => backOffset < 2.0, true);
+
+    //确定性：同输入必须同输出，否则地图上点会跳
+    var (againLat, againLon) = GeoCoordConverter.Wgs84ToGcj02(38.0428, 114.5120);
+    Check("同输入同输出", () => againLat == sjzLat && againLon == sjzLon, true);
+}
+catch (Exception ex)
+{
+    failed++;
+    Console.WriteLine($"  FAIL  坐标转换                           抛异常 {ex.GetType().Name}: {ex.Message}");
 }
 
 Console.WriteLine();
