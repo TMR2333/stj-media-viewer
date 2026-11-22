@@ -465,6 +465,21 @@ catch (Exception ex)
     Console.WriteLine($"  FAIL  坐标转换                           抛异常 {ex.GetType().Name}: {ex.Message}");
 }
 
+Console.WriteLine("== 城市名宽松比较（离线库与高德口径不同） ==");
+try
+{
+    Check("石家庄 = 石家庄市", () => POILocator.SameCity("石家庄", "石家庄市"), true);
+    Check("北京市 = 北京", () => POILocator.SameCity("北京市", "北京"), true);
+    Check("石家庄市 ≠ 保定市", () => POILocator.SameCity("石家庄市", "保定市"), false);
+    Check("任一方为空 → 放行", () => POILocator.SameCity(null, "石家庄市"), true);
+    Check("名字只有后缀时不切成空串", () => POILocator.SameCity("市", "石家庄市"), false);
+}
+catch (Exception ex)
+{
+    failed++;
+    Console.WriteLine($"  FAIL  城市名比较                         抛异常 {ex.GetType().Name}: {ex.Message}");
+}
+
 Console.WriteLine();
 Console.WriteLine($"通过 {passed}，失败 {failed}");
 return failed == 0 ? 0 : 1;

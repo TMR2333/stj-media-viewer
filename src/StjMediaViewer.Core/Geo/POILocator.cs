@@ -29,7 +29,8 @@ public static class POILocator
         {
             //当前遍历的候选地标信息，来自"候选地标集"
             POI nowLandmarkInf = candidateLandmarks[SUB_nowCandidates];
-            if (!string.IsNullOrEmpty(expectedCity) && !string.Equals(nowLandmarkInf.City, expectedCity, StringComparison.Ordinal))
+            //离线库给"石家庄"、高德给"石家庄市"，精确比较会把每一条都判成跨市，所以用宽松比较
+            if (!SameCity(nowLandmarkInf.City, expectedCity))
             {
                 continue;
             }
@@ -45,6 +46,42 @@ public static class POILocator
         return nerestLandmark;
     }
 
+
+    /// <summary>
+    /// 判断两个城市名是否指同一个城市  [静态函数]<br/>
+    /// 参数：离线库的城市名 地图接口的城市名<br/>
+    /// 两边口径不同：离线库是"石家庄"，高德是"石家庄市"；先剥掉行政区后缀再比<br/>
+    /// 任一方为空时放行——距离上限已经保证了不会跨市
+    /// </summary>
+    public static bool SameCity(string? first, string? second)
+    {
+        var firstCity = TrimCitySuffix(first);
+        var secondCity = TrimCitySuffix(second);
+        if (firstCity.Length == 0 || secondCity.Length == 0) return true;
+        return string.Equals(firstCity, secondCity, StringComparison.Ordinal);
+    }
+
+    /// <summary>需要剥掉的行政区划后缀，长的放前面，否则"市"会先把"城市"这类词切坏</summary>
+    private static readonly string[] CitySuffixes =
+        ["特别行政区", "自治州", "地区", "盟", "市", "县", "区"];
+
+    /// <summary>城市名去掉行政区后缀  [静态函数]<br/>
+    /// 参数：原始城市名
+    /// </summary>
+    private static string TrimCitySuffix(string? city)
+    {
+        if (string.IsNullOrWhiteSpace(city)) return "";
+        var text = city.Trim();
+        foreach (var suffix in CitySuffixes)
+        {
+            //长度必须大于后缀，否则"市"这种名字会被切成空串
+            if (text.Length > suffix.Length && text.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                return text[..^suffix.Length];
+            }
+        }
+        return text;
+    }
 
     /// <summary>
     /// 获取提交的坐标所在的区/县(L3)和道路/商圈(L4)  [静态函数]<br/>

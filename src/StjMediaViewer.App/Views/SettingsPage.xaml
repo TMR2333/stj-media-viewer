@@ -594,7 +594,7 @@
             <!-- ==================================================================
                  地图与定位
                  ================================================================== -->
-            <uic:SectionCard Header="地图与定位" Subtitle="按拍摄位置分组；需要你自己的高德「Web服务」key" Glyph="&#xE707;">
+            <uic:SectionCard Header="地图与定位" Subtitle="按拍摄位置分组；需要你自己的地图Web服务key" Glyph="&#xE707;">
                 <StackPanel Spacing="10">
                     <Grid ColumnSpacing="12" RowSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -616,7 +616,7 @@
                     </Grid>
 
                     <TextBlock Style="{ThemeResource AppMicroTextStyle}" TextWrapping="Wrap"
-                               Text="申请：console.amap.com → 应用管理 → 添加 Key → 服务平台选「Web服务」。key 用 Windows DPAPI 加密后只存在本机 settings.json 里，不会上传，也不进版本库。" />
+                               Text="key 用 Windows DPAPI 加密后只存在本机 settings.json 里，不会上传" />
 
                     <!-- 批量补齐：把已有素材的坐标翻译成地理分组键，写进索引库；同一区块只请求一次 -->
                     <StackPanel Spacing="6">
@@ -626,27 +626,32 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="{x:Bind ViewModel.BackfillText, Mode=OneWay}"
-                                       Style="{ThemeResource AppCaptionTextStyle}"
-                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                   Style="{ThemeResource AppCaptionTextStyle}"
+                   VerticalAlignment="Center" TextWrapping="Wrap" />
                             <Button Grid.Column="1" Style="{ThemeResource AppSubtleButtonStyle}"
-                                    AutomationProperties.AutomationId="BackfillButton"
-                                    Padding="12,2,12,2" MinHeight="30" Click="Backfill_Click"
-                                    ToolTipService.ToolTip="按拍摄位置补齐地图分组（可随时停止，下次继续）">
+                AutomationProperties.AutomationId="BackfillButton"
+                Padding="12,2,12,2" MinHeight="30" Click="Backfill_Click"
+                ToolTipService.ToolTip="按拍摄位置补齐地图分组（可随时停止，下次继续）">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE707;" FontSize="{ThemeResource AppFontCaptionSize}" />
                                     <TextBlock Text="{x:Bind ViewModel.BackfillButtonText, Mode=OneWay}"
-                                               Style="{ThemeResource AppCaptionTextStyle}" />
+                           Style="{ThemeResource AppCaptionTextStyle}" />
                                 </StackPanel>
                             </Button>
                         </Grid>
+
                         <ProgressBar Value="{x:Bind ViewModel.BackfillProgress, Mode=OneWay}"
-                                     Maximum="100"
-                                     Height="4"
-                                     Visibility="{x:Bind ViewModel.BackfillProgressVisibility, Mode=OneWay}" />
+                 Maximum="100"
+                 Height="4"
+                 Visibility="{x:Bind ViewModel.BackfillProgressVisibility, Mode=OneWay}" />
+
                         <TextBlock Style="{ThemeResource AppMicroTextStyle}"
-                                   Foreground="{ThemeResource TextTertiaryBrush}"
-                                   TextWrapping="Wrap"
-                                   Text="只读素材坐标，不改原文件；每个 1km 区块只请求一次，补过的区块再跑不会重复请求。" />
+               Foreground="{ThemeResource TextTertiaryBrush}"
+               TextWrapping="Wrap">
+                           <Run Text="按" />
+                           <Run Text="区块" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                           <Run Text="联网请求数据，存在素材的区块会请求一次，并将区块内精确定位点缓存，已获取精确位置信息的区块及其中的素材不会重复请求" />
+                        </TextBlock>
                     </StackPanel>
                 </StackPanel>
             </uic:SectionCard>
@@ -686,14 +691,14 @@
                                 <TextBlock Text="打开日志目录" Style="{ThemeResource AppCaptionTextStyle}" />
                             </StackPanel>
                         </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}"
                                     Padding="12,2,12,2" MinHeight="30" Click="ReplayOnboarding_Click"
                                     ToolTipService.ToolTip="重新看一遍功能演示，并可重设关键选项">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE81E;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                                    <TextBlock Text="重新播放新用户引导" Style="{ThemeResource AppCaptionTextStyle}" />
-                                </StackPanel>
-                            </Button>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE81E;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="重新播放新用户引导" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
                                 Click="OpenSettingsFolder_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">

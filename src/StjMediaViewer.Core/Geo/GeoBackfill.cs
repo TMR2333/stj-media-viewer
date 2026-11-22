@@ -1,5 +1,6 @@
 using StjMediaViewer.Core.Abstractions;
 using StjMediaViewer.Core.Models;
+using StjMediaViewer.Core.Util;
 
 namespace StjMediaViewer.Core.Geo;
 
@@ -87,9 +88,10 @@ public sealed class GeoBackfill
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                //记录失败区块并跳过
+                //记录失败区块并跳过；必须写日志，否则"失败 N 张"永远查不出原因
+                Log.Warn($"[geo] 区块 {chunk.Key} 补齐失败（{ordered.Count} 张）：{ex.GetType().Name}: {ex.Message}");
                 failed += ordered.Count;
             }
 

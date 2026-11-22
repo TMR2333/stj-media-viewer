@@ -216,7 +216,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         AmapKey = key ?? "";
         AmapKeyStatusText = string.IsNullOrWhiteSpace(AmapKey)
             ? "尚未配置高德 key"
-            : "已填写（保存后 DPAPI 加密落盘）";
+            : "！？强强 ？！";
+        ScheduleSave();
     }
 
     public void SetApiKey(string? key)
@@ -356,6 +357,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private Visibility _backfillProgressVisibility = Visibility.Collapsed;
 
     private CancellationTokenSource? _backfillCts;
+
+    private int _backfillRunId;
 
     [ObservableProperty]
     private bool _isClearingCache;
@@ -991,11 +994,14 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         if (!AppServices.Settings.Current.HasAmapKey)
         {
-            BackfillText = "还没填高德 key，先把上面的 key 填上再点";
+            BackfillText = "还没填高德 key，先把上面的 key 填上";
+            AppEvents.SetStatus("地图位置补齐：未配置高德 key，先到「地图与定位」里填写并保存");
+            Log.Warn("[geo] backfill 跳过：未配置高德 key");
             return;
         }
 
         _backfillCts = new CancellationTokenSource();
+        var runId = ++_backfillRunId;
         var ct = _backfillCts.Token;
         BackfillRunning = true;
         BackfillButtonText = "停止补齐";
@@ -1006,19 +1012,28 @@ public sealed partial class SettingsViewModel : ObservableObject
         try
         {
             var targets = await LoadGeoTargetsAsync(ct);
+            Log.Info($"[geo] backfill 开始：待补齐素材 {targets.Count} 张");
+            if (targets.Count == 0)
+            {
+                BackfillText = "没有带 GPS 的素材，先添加媒体库并扫描";
+                AppEvents.SetStatus("地图位置补齐：库里没有带 GPS 的素材");
+                return;
+            }
             BackfillText = $"共 {targets.Count} 张待补齐，正在获取地标…";
+            AppEvents.SetStatus($"开始补齐地图位置：{targets.Count} 张");
             using var store = new GeoStore(AppServices.LibraryDatabasePath);
             await store.InitializeAsync(ct);
 
             using var transport = AmapAroundSearch.FromSettings(AppServices.Settings);
-            var POIHub = new POIHub(store, transport);
-            var backfill = new GeoBackfill(store, POIHub, AppServices.Geocoder);
+            var poiHub = new POIHub(store, transport);
+            var backfill = new GeoBackfill(store, poiHub, AppServices.Geocoder);
 
             var progress = new Progress<double>(ratio =>
             {
                 var dispatcher = App.MainWindow?.DispatcherQueue;
                 void Apply()
                 {
+                    if (runId != _backfillRunId) return;
                     BackfillProgress = Math.Clamp(ratio * 100, 0, 100);
                     BackfillText = $"已补齐 {BackfillProgress:0}%";
                 }
@@ -1043,6 +1058,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
+            //推进编号：本轮排队中还没执行的进度回调从此全部失效
+            _backfillRunId++;
             BackfillRunning = false;
             BackfillButtonText = "立即补齐地图位置";
             BackfillProgressVisibility = Visibility.Collapsed;
