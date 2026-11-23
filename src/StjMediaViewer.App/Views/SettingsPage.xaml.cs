@@ -35,7 +35,7 @@ public sealed partial class SettingsPage : Page
         {
             await ViewModel.LoadAsync();
             ApiKeyBox.Password = ViewModel.ApiKey;
-            AmapKeyBox.Password = ViewModel.AmapKey;
+            MapApiKeyBox.Password = ViewModel.MapApiKey;
             ThemeModeBox.SelectedIndex = ViewModel.ThemeMode switch
             {
                 "light" => 1,
@@ -66,10 +66,10 @@ public sealed partial class SettingsPage : Page
     // ==================================================================================
     //  地图与定位
     // ==================================================================================
-    private void AmapKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
+    private void MapApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
     {
         if (_suppressUiEvents) return;
-        ViewModel.SetAmapKey(AmapKeyBox.Password);
+        ViewModel.SetMapApiKey(MapApiKeyBox.Password);
     }
 
     private async void TestConnection_Click(object sender, RoutedEventArgs e) => await ViewModel.TestConnectionAsync();

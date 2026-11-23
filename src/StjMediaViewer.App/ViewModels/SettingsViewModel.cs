@@ -87,8 +87,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>明文 API Key，只在内存；落盘走 ProtectSecret。由码后 PasswordBox 写入。</summary>
     public string ApiKey { get; private set; } = "";
 
-    /// <summary>高德 key 明文，只在内存；落盘走 ProtectSecret，由地图设置里的 PasswordBox 写入</summary>
-    public string AmapKey { get; private set; } = "";
+    /// <summary>地图 Web 服务 key 明文，只在内存；落盘走 ProtectSecret，由地图设置里的 PasswordBox 写入</summary>
+    public string MapApiKey { get; private set; } = "";
 
     [ObservableProperty]
     private string _keyStatusText = "尚未配置 API Key";
@@ -147,9 +147,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasApiKey;
 
-    /// <summary>高德 key 的状态文字，直接绑到输入框下面那行</summary>
+    /// <summary>地图 Web 服务 key 的状态文字，直接绑到输入框下面那行</summary>
     [ObservableProperty]
-    private string _amapKeyStatusText = "尚未配置高德 key";
+    private string _mapApiKeyStatusText = "尚未配置地图 Web 服务 key";
 
     public Visibility OpenAiSelectedVisibility => ProviderId == "openai" ? Visibility.Visible : Visibility.Collapsed;
     public Visibility AzureSelectedVisibility => ProviderId == "azure-openai" ? Visibility.Visible : Visibility.Collapsed;
@@ -208,14 +208,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         Views.ShellPage.Current?.ShowOnboarding(replay: true);
     }
 
-    /// <summary>高德 key 明文只留在内存，保存时才加密  [实例函数]<br/>
+    /// <summary>地图 Web 服务 key 明文只留在内存，保存时才加密  [实例函数]<br/>
     /// 参数：密码框里的明文
     /// </summary>
-    public void SetAmapKey(string? key)
+    public void SetMapApiKey(string? key)
     {
-        AmapKey = key ?? "";
-        AmapKeyStatusText = string.IsNullOrWhiteSpace(AmapKey)
-            ? "尚未配置高德 key"
+        MapApiKey = key ?? "";
+        MapApiKeyStatusText = string.IsNullOrWhiteSpace(MapApiKey)
+            ? "尚未配置地图 Web 服务 key"
             : "！？强强 ？！";
         ScheduleSave();
     }
@@ -352,7 +352,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty] private bool _backfillRunning;
     [ObservableProperty] private string _backfillButtonText = "立即补齐地图位置";
-    [ObservableProperty] private string _backfillText = "未运行";
+    [ObservableProperty] private string _backfillText = AppServices.Settings.Current.LastGeoBackfillReport;
     [ObservableProperty] private double _backfillProgress;
     [ObservableProperty] private Visibility _backfillProgressVisibility = Visibility.Collapsed;
 
@@ -418,9 +418,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             HasApiKey = !string.IsNullOrWhiteSpace(ApiKey);
             KeyStatusText = HasApiKey ? "已配置（DPAPI 加密保存）" : "尚未配置 API Key";
 
-            AmapKey = DecryptKey(settings.ProtectedAmapKey);
-            AmapKeyStatusText = string.IsNullOrWhiteSpace(AmapKey)
-                ? "尚未配置高德 key"
+            MapApiKey = DecryptKey(settings.ProtectedMapApiKey);
+            MapApiKeyStatusText = string.IsNullOrWhiteSpace(MapApiKey)
+                ? "尚未配置地图 Web 服务 key"
                 : "已配置（DPAPI 加密保存）";
             KeyConfiguredVisibility = HasApiKey ? Visibility.Visible : Visibility.Collapsed;
             OnPropertyChanged(nameof(ApiReadyVisibility));
@@ -550,8 +550,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             ai.CustomPrompt = string.IsNullOrWhiteSpace(CustomPrompt) ? null : CustomPrompt;
             ai.ProtectedApiKey = string.IsNullOrWhiteSpace(ApiKey) ? null : AppServices.Settings.ProtectSecret(ApiKey);
 
-            AppServices.Settings.Current.ProtectedAmapKey =
-                string.IsNullOrWhiteSpace(AmapKey) ? null : AppServices.Settings.ProtectSecret(AmapKey);
+            AppServices.Settings.Current.ProtectedMapApiKey =
+                string.IsNullOrWhiteSpace(MapApiKey) ? null : AppServices.Settings.ProtectSecret(MapApiKey);
 
             AppServices.Settings.Current.FfmpegPath = string.IsNullOrWhiteSpace(FfmpegPath) ? null : FfmpegPath.Trim();
 
@@ -992,11 +992,11 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        if (!AppServices.Settings.Current.HasAmapKey)
+        if (!AppServices.Settings.Current.HasMapApiKey)
         {
-            BackfillText = "还没填高德 key，先把上面的 key 填上";
-            AppEvents.SetStatus("地图位置补齐：未配置高德 key，先到「地图与定位」里填写并保存");
-            Log.Warn("[geo] backfill 跳过：未配置高德 key");
+            BackfillText = "还没填地图 Web 服务 key，先把上面的 key 填上";
+            AppEvents.SetStatus("地图位置补齐：未配置地图 Web 服务 key，先到「地图与定位」里填写并保存");
+            Log.Warn("[geo] backfill 跳过：未配置地图 Web 服务 key");
             return;
         }
 
@@ -1015,7 +1015,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             Log.Info($"[geo] backfill 开始：待补齐素材 {targets.Count} 张");
             if (targets.Count == 0)
             {
-                BackfillText = "没有带 GPS 的素材，先添加媒体库并扫描";
+                BackfillText = "没有带定位信息的素材，先添加媒体库并扫描";
                 AppEvents.SetStatus("地图位置补齐：库里没有带 GPS 的素材");
                 return;
             }
@@ -1044,6 +1044,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 $"其中 {geoBackfillReports.HaveLandmark} 张有精确定位信息，" +
                 $"{geoBackfillReports.WithoutLandmark} 张定位到商圈/社区，" +
                 $"{geoBackfillReports.Failed} 张获取失败";
+            AppServices.Settings.Current.LastGeoBackfillReport = BackfillText;
             AppEvents.SetStatus($"地图位置补齐完成：共 {geoBackfillReports.HaveLandmark} 张有精确定位");
 
         }

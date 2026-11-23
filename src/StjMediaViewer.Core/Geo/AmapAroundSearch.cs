@@ -4,14 +4,15 @@ using StjMediaViewer.Core.Abstractions;
 namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
-/// 高德周边搜索的真实传输层  [实例类][异步]<br/>
+/// 高德周边搜索的传输层实现  [实例类][异步]<br/>
 /// 只负责拼 URL、限速、发请求，把原始 JSON 原样交回；解析和缓存都不在这里<br/>
-/// key 优先级：设置在界面里填的（DPAPI 加密落盘）→ 环境变量 STJ_AMAP_KEY（开发期）→ 抛错
+/// key 优先级：设置界面里填的（DPAPI 加密落盘）→ 环境变量 STJ_MAP_API_KEY（开发期）→ 抛错<br/>
+/// 换服务商只要另写一个 IAroundSearchTransport 实现，本类不用动
 /// </summary>
-public sealed class AmapAroundSearch : IAmapAroundTransport, IDisposable
+public sealed class AmapAroundSearch : IAroundSearchTransport, IDisposable
 {
-    /// <summary>key 所在的环境变量名</summary>
-    public const string KeyEnvironmentVariable = "STJ_AMAP_KEY";
+    /// <summary>key 所在的环境变量名（通用名，不绑服务商）</summary>
+    public const string KeyEnvironmentVariable = "STJ_MAP_API_KEY";
     /// <summary>只搜"容器型"POI：商务住宅 购物 公司企业 风景名胜，避免便利店抢了楼的名</summary>
     private const string ContainerTypes = "120000|060000|170000|110000";
     /// <summary>搜索半径（米），配合 1km 查询区块，能覆盖区块对角 707 米</summary>
@@ -43,7 +44,7 @@ public sealed class AmapAroundSearch : IAmapAroundTransport, IDisposable
     public static AmapAroundSearch FromSettings(ISettingsService settings, HttpClient? httpClient = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var key = settings.UnprotectSecret(settings.Current.ProtectedAmapKey);
+        var key = settings.UnprotectSecret(settings.Current.ProtectedMapApiKey);
         return new AmapAroundSearch(key, httpClient);
     }
 
@@ -71,7 +72,7 @@ public sealed class AmapAroundSearch : IAmapAroundTransport, IDisposable
         var environmentKey = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(environmentKey)) return environmentKey.Trim();
         throw new InvalidOperationException(
-            "未配置高德 Web 服务 key，请到「设置 → 地图与定位」里填写，或设置环境变量 " + KeyEnvironmentVariable);
+            "未配置地图 Web 服务 key，请到「设置 → 地图与定位」里填写，或设置环境变量 " + KeyEnvironmentVariable);
     }
 
     /// <summary>

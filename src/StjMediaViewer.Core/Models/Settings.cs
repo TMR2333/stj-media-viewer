@@ -73,9 +73,10 @@ public sealed class AppSettings
     public bool UseFfmpegWhenAvailable { get; set; } = true;
     public bool UseOnlineGeocoding { get; set; }
 
-    /// <summary>高德「Web 服务」key 的 DPAPI 密文（Base64），空表示未配置</summary>
-    public string? ProtectedAmapKey { get; set; }
-    public bool HasAmapKey => !string.IsNullOrWhiteSpace(ProtectedAmapKey);
+    /// <summary>地图服务 key 的 DPAPI 密文（Base64），空表示未配置；当前实现用高德「Web服务」key</summary>
+    public string? ProtectedMapApiKey { get; set; }
+    public bool HasMapApiKey => !string.IsNullOrWhiteSpace(ProtectedMapApiKey);
+    public string LastGeoBackfillReport { get; set; } = "还没有补齐过";
 
     public bool WriteXmpOnSave { get; set; } = true;
     public bool AutoClassifyOnImport { get; set; }

@@ -333,7 +333,7 @@ catch (Exception ex)
     Console.WriteLine($"  FAIL  URL / 失败不缓存                     抛异常 {ex.GetType().Name}: {ex.Message}");
 }
 
-//真接口冒烟：只有显式加 --live 且配了 STJ_AMAP_KEY 才会发出请求
+//真接口冒烟：只有显式加 --live 且配了 STJ_MAP_API_KEY 才会发出请求
 if (args.Contains("--live"))
 {
     Console.WriteLine("== 真接口冒烟（不打分，仅供参考）==");

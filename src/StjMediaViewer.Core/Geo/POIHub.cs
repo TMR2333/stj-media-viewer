@@ -4,9 +4,11 @@ using System.Text.Json;
 namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
-/// 周边搜索所用数据的接口  [接口]<br/>
+/// 周边搜索的传输层  [接口]<br/>
+/// 只负责"发请求、把原始 JSON 拿回来"，解析和缓存都在 <see cref="POIHub"/> 里做<br/>
+/// 不绑具体服务商：换一家地图 API 只要另写一个实现，上层一行不用改
 /// </summary>
-public interface IAmapAroundTransport
+public interface IAroundSearchTransport
 {
     /// <summary>
     /// 以坐标为圆心搜周边  [接口方法]<br/>
@@ -27,9 +29,9 @@ public sealed class POIHub
     //地理分组键数据的成员变量
     private readonly GeoStore _store;
     //周边搜索成员变量
-    private readonly IAmapAroundTransport _transport;
+    private readonly IAroundSearchTransport _transport;
 
-    public POIHub(GeoStore store, IAmapAroundTransport transport)
+    public POIHub(GeoStore store, IAroundSearchTransport transport)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));

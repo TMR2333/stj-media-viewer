@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>地图</title>
+<link rel="stylesheet" href="./maplibre-gl.css" />
+<style>
+  html, body { height: 100%; margin: 0; background: #1a1a1c; color: #dedede;
+    font: 14px/1.6 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; }
+  #status { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; text-align: center; padding: 0 24px; }
+
+    #status {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 0 24px;
+        pointer-events: none;
+    }
+
+    #map {
+        position: absolute;
+        inset: 0;
+    }
+</style>
+</head>
+<body>
+    <div id="map"></div>
+    <div id="status">正在加载引擎…</div>
+    <script type="module" src="./map.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@ namespace StjMediaViewer.GeoLab;
 /// 按顺序吐出预设的响应 JSON，并记下被调用了几次、最后一次带不带类型过滤<br/>
 /// 这样缓存命中和空结果重查这两条分支都能离线验证，不花一个请求
 /// </summary>
-public sealed class FakeAroundTransport : IAmapAroundTransport
+public sealed class FakeAroundTransport : IAroundSearchTransport
 {
     private readonly Queue<string> _responses;
 
@@ -33,7 +33,7 @@ public sealed class FakeAroundTransport : IAmapAroundTransport
 /// 总是抛异常的假传输层  [测试替身]<br/>
 /// 用来验证"接口失败时不能把区块标记成已查过"，否则配额恢复后这一区块也永远不会重查
 /// </summary>
-public sealed class FailingAroundTransport : IAmapAroundTransport
+public sealed class FailingAroundTransport : IAroundSearchTransport
 {
     //被调用了几次
     public int Calls { get; private set; }

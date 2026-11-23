@@ -4,7 +4,7 @@ namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
 /// 地理分组键数据的持久化，数据落在 catalog.db  [类][禁止继承]<br/>
-/// 五张表：<br/>
+/// 共五张表：<br/>
 ///   asset_geo           一张素材 → 一条地理分组键(L0~L5)<br/>
 ///   geo_regions         用户绘制的区域（多边形 + 名称 + 仅改某一级）<br/>
 ///   asset_geo_override  某张素材某一级的手动改名<br/>
@@ -200,7 +200,6 @@ public sealed class GeoStore : IDisposable
 
     /// <summary>geo_chunk_poi 建表语句：周边搜索回来的地标，按 1km 区块挂上<br/>
     /// 主键是(区块,地标)复合键——边界上的一栋楼会被相邻几个区块各搜到一次，必须各存一行<br/>
-    /// 早期版本只按地标做主键，后查的区块会把前面区块的记录抢走，导致重跑时 L5 全丢
     /// </summary>
     private const string DdlGeoChunkPoi =
         """

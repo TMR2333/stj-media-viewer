@@ -272,6 +272,7 @@ public sealed partial class ShellPage : Page
         "cloud" => typeof(CloudPage),
         "aiqueue" => typeof(AiQueuePage),
         "organize" => typeof(OrganizePage),
+        "map" => typeof(MapPage),
         "settings" => typeof(SettingsPage),
         "about" => typeof(AboutPage),
         _ => null,
