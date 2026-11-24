@@ -1,7 +1,9 @@
 import json, os, sys
 import urllib.request, urllib.error, urllib.parse
 
-TOKEN = os.environ.get("GC_TOKEN", "yxRycSCmJzdevMvUDivdSVbV")
+TOKEN = os.environ.get("GC_TOKEN", "")
+if not TOKEN:
+    sys.exit("缺少环境变量 GC_TOKEN（GitCode access token）")
 BASE = "https://api.gitcode.com/api/v5"
 REPO = "TMR2333/stj-media-viewer"
 
