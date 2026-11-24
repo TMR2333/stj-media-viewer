@@ -3,12 +3,12 @@ namespace StjMediaViewer.Core.Geo;
 /// <summary>
 /// 缩放级别与显示层级的换算  [静态类]<br/>
 /// 依据米/像素而非原始缩放值，阈值对照：<br/>
-///   ≥ 4000 米/像素 → L0 国（100 像素约 400 公里以上）<br/>
-///   ≥ 400  → L1 省<br/>
-///   ≥ 10   → L2 市（100 像素约 1~40 公里）<br/>
-///   ≥ 2    → L3 区（100 像素约 200 米~1 公里）<br/>
-///   ≥ 0.2  → L4 街道（100 像素约 20~200 米）<br/>
-///   &lt; 0.2  → L5 点位（100 像素不足 20 米）
+///   ≥ 8000 米/像素 → L0 国（100 像素约 400 公里以上）<br/>
+///   ≥ 2100  → L1 省<br/>
+///   ≥ 200   → L2 市（100 像素约 1~40 公里）<br/>
+///   ≥ 15    → L3 区（100 像素约 200 米~1 公里）<br/>
+///   ≥ 2.5   → L4 街道（100 像素约 20~200 米）<br/>
+///   &lt;2.5 → L5 点位（100 像素不足 20 米）
 /// </summary>
 public static class GeoZoom
 {
@@ -36,11 +36,11 @@ public static class GeoZoom
     /// </summary>
     public static int LevelForMetersPerPixel(double metersPerPixel)
     {
-        if (metersPerPixel >= 4000) return 0;
-        if (metersPerPixel >= 400) return 1;
-        if (metersPerPixel >= 10) return 2;
-        if (metersPerPixel >= 2) return 3;
-        if (metersPerPixel >= 0.2) return 4;
+        if (metersPerPixel >= 8000) return 0;
+        if (metersPerPixel >= 2100) return 1;
+        if (metersPerPixel >= 200) return 2;
+        if (metersPerPixel >= 15) return 3;
+        if (metersPerPixel >= 2.5) return 4;
         return 5;
     }
 }

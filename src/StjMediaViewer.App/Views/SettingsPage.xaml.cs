@@ -238,6 +238,11 @@ public sealed partial class SettingsPage : Page
         catch (Exception ex) { Core.Util.Log.Warn("启动缩略图预热失败", ex); }
     }
 
+    private async void GeoInfDel_Click(object sender, RoutedEventArgs e)
+    {
+        try { await ViewModel.DeleteAllGeoListAsync(); }
+        catch (Exception ex) { Core.Util.Log.Warn("删除地图信息失败", ex); }
+    }
     private async void Backfill_Click(object sender, RoutedEventArgs e)
     {
         try { await ViewModel.ToggleBackfillAsync(); }

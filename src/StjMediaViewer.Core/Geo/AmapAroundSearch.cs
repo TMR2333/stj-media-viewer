@@ -86,7 +86,7 @@ public sealed class AmapAroundSearch : IAroundSearchTransport, IDisposable
             "key=" + Uri.EscapeDataString(APIkey) + 
             "&location=" + longitude.ToString("0.000000",CultureInfo.InvariantCulture) + "," + latitude.ToString("0.000000", CultureInfo.InvariantCulture) +
             "&radius=" + SearchRadiusMeters.ToString(CultureInfo.InvariantCulture) + 
-            "&offset=25&page=1&sortrule=weight&extensions=base";
+            "&offset=25&page=1&sortrule=weight&extensions=all";
 
         if (filterTypes)
         {

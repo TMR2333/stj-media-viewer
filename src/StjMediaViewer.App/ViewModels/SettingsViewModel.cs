@@ -351,6 +351,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _warmupRunning;
 
     [ObservableProperty] private bool _backfillRunning;
+    [ObservableProperty] private string _geoInfDelButtonText = "清理地图数据";
     [ObservableProperty] private string _backfillButtonText = "立即补齐地图位置";
     [ObservableProperty] private string _backfillText = AppServices.Settings.Current.LastGeoBackfillReport;
     [ObservableProperty] private double _backfillProgress;
@@ -1064,6 +1065,23 @@ public sealed partial class SettingsViewModel : ObservableObject
             BackfillRunning = false;
             BackfillButtonText = "立即补齐地图位置";
             BackfillProgressVisibility = Visibility.Collapsed;
+        }
+    }
+
+    public async Task DeleteAllGeoListAsync()
+    {
+        try
+        {
+            using var store = new GeoStore(AppServices.LibraryDatabasePath);
+            await store.InitializeAsync();
+            BackfillText = "正在删除所有缓存的地理位置信息...";
+            await store.DeleteAllGeoList();
+            BackfillText = "地理位置信息清空成功";
+        }
+        catch (Exception ex)
+        {
+            BackfillText = "地理位置信息清空失败";
+            Log.Warn("地理位置删除失败", ex);
         }
     }
 

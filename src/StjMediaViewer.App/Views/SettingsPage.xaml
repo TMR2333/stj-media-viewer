@@ -618,17 +618,31 @@
                     <TextBlock Style="{ThemeResource AppMicroTextStyle}" TextWrapping="Wrap"
                                Text="key 用 Windows DPAPI 加密后只存在本机 settings.json 里，不会上传" />
 
-                    <!-- 批量补齐：把已有素材的坐标翻译成地理分组键，写进索引库；同一区块只请求一次 -->
+                    
                     <StackPanel Spacing="6">
                         <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="{x:Bind ViewModel.BackfillText, Mode=OneWay}"
                    Style="{ThemeResource AppCaptionTextStyle}"
                    VerticalAlignment="Center" TextWrapping="Wrap" />
+                            
                             <Button Grid.Column="1" Style="{ThemeResource AppSubtleButtonStyle}"
+                AutomationProperties.AutomationId="GeoInfDelButton"
+                Padding="12,2,12,2" MinHeight="30" Click="GeoInfDel_Click"
+                ToolTipService.ToolTip="删除所有缓存的地图信息数据，清理后下次补齐时将会重新联网请求定位点">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xe74d;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                    <TextBlock Text="{x:Bind ViewModel.GeoInfDelButtonText, Mode=OneWay}"
+                           Style="{ThemeResource AppCaptionTextStyle}" />
+                                </StackPanel>
+                            </Button>
+                            
+                            <!-- 批量补齐：把已有素材的坐标翻译成地理分组键并写进索引库 -->
+                            <Button Grid.Column="2" Style="{ThemeResource AppSubtleButtonStyle}"
                 AutomationProperties.AutomationId="BackfillButton"
                 Padding="12,2,12,2" MinHeight="30" Click="Backfill_Click"
                 ToolTipService.ToolTip="按拍摄位置补齐地图分组（可随时停止，下次继续）">
@@ -638,6 +652,7 @@
                            Style="{ThemeResource AppCaptionTextStyle}" />
                                 </StackPanel>
                             </Button>
+                            
                         </Grid>
 
                         <ProgressBar Value="{x:Bind ViewModel.BackfillProgress, Mode=OneWay}"

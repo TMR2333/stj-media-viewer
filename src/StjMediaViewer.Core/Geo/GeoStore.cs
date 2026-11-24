@@ -141,7 +141,7 @@ public sealed class GeoStore : IDisposable
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(assetId);
-        var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
+        var conn = _conn ?? throw new InvalidOperationException("未连接数据库，请先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -178,7 +178,7 @@ public sealed class GeoStore : IDisposable
     public async Task<GeoPath?> TryGetAssetGeoAsync(string assetId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(assetId);
-        var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
+        var conn = _conn ?? throw new InvalidOperationException("未连接数据库，请先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -195,11 +195,42 @@ public sealed class GeoStore : IDisposable
         finally { _gate.Release(); }
     }
 
+    /// <summary>
+    /// 读出所有已回填的素材坐标与地理分组键  [实例函数][异步]<br/>
+    /// 参数：取消令牌<br/>
+    /// 没坐标的行跳过；空列表说明还没回填过
+    /// </summary>
+    public async Task<IReadOnlyList<(string AssetId, GeoPath Path, double Latitude, double Longitude)>>
+        ListAllAssetGeoAsync(CancellationToken ct = default)
+    {
+        var conn = _conn ?? throw new InvalidOperationException("未连接数据库，请先调用 InitializeAsync");
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText =
+                "SELECT asset_id, path_json, lat, lon FROM asset_geo WHERE lat IS NOT NULL AND lon IS NOT NULL;";
+
+            var list = new List<(string, GeoPath, double, double)>();
+            using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                list.Add((
+                    reader.GetString(0),
+                    GeoPath.Parse(reader.GetString(1)),
+                    reader.GetDouble(2),
+                    reader.GetDouble(3)));
+            }
+            return list;
+        }
+        finally { _gate.Release(); }
+    }
 
     //周边搜索缓存
 
     /// <summary>geo_chunk_poi 建表语句：周边搜索回来的地标，按 1km 区块挂上<br/>
-    /// 主键是(区块,地标)复合键——边界上的一栋楼会被相邻几个区块各搜到一次，必须各存一行<br/>
+     /// 主键是(区块,地标)复合键——边界上的一栋楼会被相邻几个区块各搜到一次，必须各存一行<br/>
     /// </summary>
     private const string DdlGeoChunkPoi =
         """
@@ -237,7 +268,7 @@ public sealed class GeoStore : IDisposable
     public async Task<bool> IsChunkQueriedAsync(string chunkKey, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(chunkKey);
-        var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
+        var conn = _conn ?? throw new InvalidOperationException("未连接数据库，请先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -257,7 +288,7 @@ public sealed class GeoStore : IDisposable
     public async Task MarkChunkQueriedAsync(string chunkKey, int poiCount, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(chunkKey);
-        var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
+        var conn = _conn ?? throw new InvalidOperationException("未连接数据库，请先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -282,7 +313,7 @@ public sealed class GeoStore : IDisposable
     public async Task UpsertPoisAsync(string chunkKey, IReadOnlyList<POI> pois, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(chunkKey);
-        var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
+        var conn = _conn ?? throw new InvalidOperationException("未连接数据库，请先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -335,7 +366,7 @@ public sealed class GeoStore : IDisposable
     public async Task<IReadOnlyList<POI>> ListPoisAsync(string chunkKey, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(chunkKey);
-        var conn = _conn ?? throw new InvalidOperationException("先调用 InitializeAsync");
+        var conn = _conn ?? throw new InvalidOperationException("未连接数据库，请先调用 InitializeAsync");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -367,5 +398,37 @@ public sealed class GeoStore : IDisposable
             return list;
         }
         finally { _gate.Release(); }
+    }
+
+    /// <summary>删除所有缓存的地理位置信息
+    /// 
+    /// </summary>
+    public async Task<int> DeleteAllGeoList(CancellationToken ct = default)
+    {
+        var conn = _conn ?? throw new InvalidOperationException("未连接数据库，请先调用 InitializeAsync");
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var tx = conn.BeginTransaction();
+            var removed = 0;
+
+            using(var cmd = conn.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = "DELETE FROM geo_chunk;";
+                removed = removed + await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            using(var cmd = conn.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = "DELETE FROM geo_chunk_poi;";
+                removed = removed + await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+            tx.Commit();
+            return removed;
+        }
+        finally {_gate.Release(); }
     }
 }
