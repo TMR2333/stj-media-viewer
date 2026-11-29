@@ -37,19 +37,10 @@ public sealed partial class LibraryPage : Page
         Unloaded += OnUnloaded;
         ApplyDemoFilterFocus();
         // 首屏加载完成后再预取：此时 Items 才是完整的一页
-        var quickLook = new Microsoft.UI.Xaml.Input.KeyboardAccelerator
-        {
-            Key = Windows.System.VirtualKey.Space,
-        };
-        quickLook.Invoked += (_, args) =>
-        {
-            if (TryToggleQuickLook()) args.Handled = true;
-        };
-        KeyboardAccelerators.Add(quickLook);
     }
 
     /// <summary>空格快速预览（类似 macOS Quick Look）：打开/关闭当前选中素材的预览层。</summary>
-    private bool TryToggleQuickLook()
+    public bool TryQuickLook()
     {
         var shell = ShellPage.Current;
         if (shell is null) return false;

@@ -20,7 +20,10 @@
         <!-- 遮罩：点空白处关闭（按钮/图片区域会自己吞掉事件） -->
         <Border x:Name="Scrim" Background="{ThemeResource AppScrimBrush}" Tapped="Scrim_Tapped" />
 
-        <Grid>
+        <Grid x:Name="AnimRoot" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+                <ScaleTransform x:Name="AnimScale" ScaleX="1" ScaleY="1" />
+            </Grid.RenderTransform>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -153,10 +156,18 @@
                             <TextBlock Text="{x:Bind ViewModel.AudioSubtitle, Mode=OneWay}"
                                        Style="{ThemeResource AppCaptionTextStyle}"
                                        HorizontalAlignment="Center" />
-                            <TextBlock Text="音频素材：内置播放器将在接入解码链路后启用"
-                                       Style="{ThemeResource AppMicroTextStyle}"
-                                       HorizontalAlignment="Center"
-                                       TextAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+                                <Button x:Name="AudioPlayButton" Style="{ThemeResource AppSubtleButtonStyle}"
+                                        Click="AudioPlay_Click" ToolTipService.ToolTip="播放 / 暂停（空格或点这里）">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon x:Name="AudioPlayGlyph" Glyph="&#xE768;" FontSize="14" />
+                                        <TextBlock x:Name="AudioPlayText" Text="播放" Style="{ThemeResource AppMicroTextStyle}" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock x:Name="AudioTime" Text="0:00 / 0:00"
+                                           Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center"
+                                           FontFamily="{ThemeResource AppMonoFontFamily}" />
+                            </StackPanel>
                         </StackPanel>
                     </uic:GlassPanel>
                 </Grid>

@@ -5,6 +5,9 @@ using StjMediaViewer.App.ViewModels;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 using Windows.System;
+using Windows.Media.Core;
+using Windows.Media.Playback;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace StjMediaViewer.App.Views;
 
@@ -18,6 +21,9 @@ public sealed partial class PreviewOverlay : UserControl
     private Windows.Foundation.Point _dragStartPoint;
     private double _dragStartHorizontal;
     private double _dragStartVertical;
+    private MediaPlayer? _audioPlayer;
+    private Microsoft.UI.Xaml.DispatcherTimer? _audioTimer;
+    private bool _closing;
     private bool _suppressZoomText;
 
     public PreviewOverlay()
@@ -30,6 +36,11 @@ public sealed partial class PreviewOverlay : UserControl
         // ScrollViewer 自带 ZoomMode 会把滚轮当成滚动/缩放处理，这里用 handledEventsToo 抢在前面，
         // 保证"滚轮 = 以指针为中心缩放"这一条交互契约稳定生效。
         AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Overlay_WheelZoom), true);
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PreviewViewModel.Current) or nameof(PreviewViewModel.Index))
+                SetupAudio();
+        };
     }
 
     public PreviewViewModel ViewModel => PreviewViewModel.Shared;
@@ -39,7 +50,10 @@ public sealed partial class PreviewOverlay : UserControl
     // ==================================================================================
     public void Show(IReadOnlyList<MediaAsset> assets, int index)
     {
+        _closing = false;
         ViewModel.Open(assets, index);
+        RunOpenAnimation();
+        SetupAudio();
         DispatcherQueue.TryEnqueue(() =>
         {
             ResetZoom();
@@ -51,9 +65,151 @@ public sealed partial class PreviewOverlay : UserControl
 
     public void Close()
     {
-        try { VideoPlayer.MediaPlayer?.Pause(); } catch { /* 播放器未就绪时忽略 */ }
-        _dragging = false;
-        ViewModel.Close();
+        if (_closing) return;
+        if (!ViewModel.IsOpen) return;
+        _closing = true;
+        RunCloseAnimation(() =>
+        {
+            try { VideoPlayer.MediaPlayer?.Pause(); } catch { /* 播放器未就绪时忽略 */ }
+            StopAudio();
+            _dragging = false;
+            ViewModel.Close();
+            _closing = false;
+        });
+    }
+
+    // ---------------- 过渡动画 ----------------
+    private void RunOpenAnimation()
+    {
+        try
+        {
+            OverlayRoot.Opacity = 0;
+            AnimScale.ScaleX = 0.985;
+            AnimScale.ScaleY = 0.985;
+
+            var sb = new Storyboard();
+            var fade = new DoubleAnimation
+            {
+                From = 0, To = 1,
+                Duration = new Duration(TimeSpan.FromMilliseconds(150)),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            Storyboard.SetTarget(fade, OverlayRoot);
+            Storyboard.SetTargetProperty(fade, "Opacity");
+            sb.Children.Add(fade);
+
+            foreach (var prop in new[] { "ScaleX", "ScaleY" })
+            {
+                var scale = new DoubleAnimation
+                {
+                    From = 0.985, To = 1,
+                    Duration = new Duration(TimeSpan.FromMilliseconds(170)),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                };
+                Storyboard.SetTarget(scale, AnimScale);
+                Storyboard.SetTargetProperty(scale, prop);
+                sb.Children.Add(scale);
+            }
+            sb.Begin();
+        }
+        catch { OverlayRoot.Opacity = 1; }
+    }
+
+    private void RunCloseAnimation(Action done)
+    {
+        try
+        {
+            var sb = new Storyboard();
+            var fade = new DoubleAnimation
+            {
+                From = OverlayRoot.Opacity, To = 0,
+                Duration = new Duration(TimeSpan.FromMilliseconds(120)),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn },
+            };
+            Storyboard.SetTarget(fade, OverlayRoot);
+            Storyboard.SetTargetProperty(fade, "Opacity");
+            sb.Children.Add(fade);
+            sb.Completed += (_, _) => done();
+            sb.Begin();
+        }
+        catch { done(); }
+    }
+
+    // ---------------- 音频播放 ----------------
+    private void SetupAudio()
+    {
+        try
+        {
+            if (!ViewModel.IsOpen || ViewModel.Current is not { Kind: MediaKind.Audio } asset ||
+                !File.Exists(asset.FullPath))
+            {
+                StopAudio();
+                return;
+            }
+            _audioPlayer ??= new MediaPlayer();
+            _audioPlayer.Source = MediaSource.CreateFromUri(new Uri(asset.FullPath));
+            _audioPlayer.MediaEnded += (_, _) => DispatcherQueue.TryEnqueue(UpdateAudioUi);
+            _audioTimer ??= new Microsoft.UI.Xaml.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _audioTimer.Tick -= AudioTimer_Tick;
+            _audioTimer.Tick += AudioTimer_Tick;
+            _audioTimer.Start();
+            UpdateAudioUi();
+        }
+        catch (Exception ex) { Log.Warn("预览音频初始化失败", ex); }
+    }
+
+    private void AudioTimer_Tick(object? sender, object e) => UpdateAudioUi();
+
+    private void UpdateAudioUi()
+    {
+        try
+        {
+            var playing = _audioPlayer?.PlaybackSession?.PlaybackState == MediaPlaybackState.Playing;
+            AudioPlayGlyph.Glyph = playing ? "\uE769" : "\uE768";
+            AudioPlayText.Text = playing ? "暂停" : "播放";
+            if (_audioPlayer?.PlaybackSession is { } session && session.NaturalDuration > TimeSpan.Zero)
+                AudioTime.Text = $"{session.Position:mm\\:ss} / {session.NaturalDuration:mm\\:ss}";
+        }
+        catch { }
+    }
+
+    private void AudioPlay_Click(object sender, RoutedEventArgs e) => ToggleAudio();
+
+    private void ToggleAudio()
+    {
+        try
+        {
+            if (_audioPlayer?.PlaybackSession is not { } session) return;
+            if (session.PlaybackState == MediaPlaybackState.Playing)
+            {
+                _audioPlayer.Pause();
+            }
+            else
+            {
+                if (session.NaturalDuration > TimeSpan.Zero && session.Position >= session.NaturalDuration)
+                    session.Position = TimeSpan.Zero;
+                _audioPlayer.Play();
+            }
+            UpdateAudioUi();
+        }
+        catch (Exception ex) { Log.Warn("音频播放失败", ex); }
+    }
+
+    private void StopAudio()
+    {
+        try
+        {
+            _audioTimer?.Stop();
+            if (_audioPlayer is not null)
+            {
+                _audioPlayer.Pause();
+                _audioPlayer.Source = null;
+            }
+            AudioTime.Text = "0:00 / 0:00";
+            AudioPlayGlyph.Glyph = "\uE768";
+            AudioPlayText.Text = "播放";
+        }
+        catch { }
     }
 
     private Windows.Media.Playback.MediaPlayer? _hookedPlayer;
@@ -444,6 +600,11 @@ public sealed partial class PreviewOverlay : UserControl
 
     private void TogglePlayback()
     {
+        if (ViewModel.IsAudio)
+        {
+            ToggleAudio();
+            return;
+        }
         try
         {
             var player = VideoPlayer.MediaPlayer;
