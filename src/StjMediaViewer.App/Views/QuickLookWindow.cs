@@ -27,6 +27,7 @@ public sealed class QuickLookWindow : Window
     private readonly ScaleTransform _scale = new() { ScaleX = 1, ScaleY = 1 };
     private readonly TranslateTransform _translate = new();
     private ScrollViewer? _imageScroll;
+    private double _zoom = 1;
     private Windows.Foundation.Point _panStart;
     private double _panOffsetX, _panOffsetY;
     private bool _panning;
@@ -131,45 +132,49 @@ public sealed class QuickLookWindow : Window
         try
         {
             var bitmap = new BitmapImage { UriSource = new Uri(asset.FullPath) };
-            _imageScroll = new ScrollViewer
+            var transform = new ScaleTransform { ScaleX = 1, ScaleY = 1 };
+            var image = new Image
             {
-                ZoomMode = ZoomMode.Enabled,
-                MinZoomFactor = 0.2f,
-                MaxZoomFactor = 8f,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollMode = ScrollMode.Enabled,
-                VerticalScrollMode = ScrollMode.Enabled,
-                Content = new Image { Source = bitmap, Stretch = Stretch.Uniform, Margin = new Thickness(12) },
+                Source = bitmap,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Margin = new Thickness(12),
+                RenderTransform = transform,
+                RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
             };
-            _imageScroll.PointerWheelChanged += (_, e) =>
+            _zoom = 1;
+            _panOffsetX = 0; _panOffsetY = 0;
+            var host = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+            host.Children.Add(image);
+            host.PointerWheelChanged += (_, e) =>
             {
-                var delta = e.GetCurrentPoint(_imageScroll).Properties.MouseWheelDelta;
-                var next = _imageScroll.ZoomFactor * (delta > 0 ? 1.12f : 1 / 1.12f);
-                _imageScroll.ChangeView(null, null,
-                    (float)Math.Clamp(next, _imageScroll.MinZoomFactor, _imageScroll.MaxZoomFactor));
+                var delta = e.GetCurrentPoint(host).Properties.MouseWheelDelta;
+                _zoom = Math.Clamp(_zoom * (delta > 0 ? 1.12 : 1 / 1.12), 0.5, 8);
+                transform.ScaleX = _zoom; transform.ScaleY = _zoom;
                 e.Handled = true;
             };
-            _imageScroll.PointerPressed += (_, e) =>
+            host.PointerPressed += (_, e) =>
             {
                 _panning = true;
-                _panStart = e.GetCurrentPoint(_imageScroll).Position;
-                _panOffsetX = _imageScroll.HorizontalOffset;
-                _panOffsetY = _imageScroll.VerticalOffset;
-                _imageScroll.CapturePointer(e.Pointer);
+                _panStart = e.GetCurrentPoint(host).Position;
+                _panOffsetX = image.Translation.X; _panOffsetY = image.Translation.Y;
+                host.CapturePointer(e.Pointer);
             };
-            _imageScroll.PointerMoved += (_, e) =>
+            host.PointerMoved += (_, e) =>
             {
                 if (!_panning) return;
-                var p = e.GetCurrentPoint(_imageScroll).Position;
-                _imageScroll.ChangeView(_panOffsetX - (p.X - _panStart.X), _panOffsetY - (p.Y - _panStart.Y), null);
+                var p = e.GetCurrentPoint(host).Position;
+                image.Translation = new System.Numerics.Vector3(
+                    (float)(_panOffsetX + p.X - _panStart.X),
+                    (float)(_panOffsetY + p.Y - _panStart.Y), 0);
             };
-            _imageScroll.PointerReleased += (_, e) =>
+            host.PointerReleased += (_, e) =>
             {
                 _panning = false;
-                _imageScroll.ReleasePointerCapture(e.Pointer);
+                host.ReleasePointerCapture(e.Pointer);
             };
-            _mediaHost.Children.Add(_imageScroll);
+            _mediaHost.Children.Add(host);
             bitmap.ImageFailed += (_, _) => ShowPlaceholder("这张图没有可用的内嵌预览（RAW 请用双击全屏预览）");
         }
         catch
@@ -350,11 +355,14 @@ public sealed class QuickLookWindow : Window
         try
         {
             _root.Opacity = 0;
+            _scale.ScaleX = 0.9;
+            _scale.ScaleY = 0.9;
             _translate.Y = 18;
 
-            // 只对"窗口内容块"做淡入和平移，不缩放图片本身，避免打开时图片比例变化。
             var sb = new Storyboard();
             AddAnim(sb, _root, "Opacity", 0, 1, 190);
+            AddAnim(sb, _scale, "ScaleX", 0.9, 1, 240);
+            AddAnim(sb, _scale, "ScaleY", 0.9, 1, 240);
             AddAnim(sb, _translate, "Y", 18, 0, 260);
             sb.Begin();
         }
@@ -381,10 +389,13 @@ public sealed class QuickLookWindow : Window
         try
         {
             var sb = new Storyboard();
-            AddAnim(sb, _root, "Opacity", _root.Opacity, 0, 120);
-            sb.Completed += (_, _) => { };
+            AddAnim(sb, _root, "Opacity", _root.Opacity, 0, 140);
+            var sx = new DoubleAnimation { To = 0.92, Duration = new Duration(TimeSpan.FromMilliseconds(160)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            Storyboard.SetTarget(sx, _scale); Storyboard.SetTargetProperty(sx, "ScaleX"); sb.Children.Add(sx);
+            var sy = new DoubleAnimation { To = 0.92, Duration = new Duration(TimeSpan.FromMilliseconds(160)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            Storyboard.SetTarget(sy, _scale); Storyboard.SetTargetProperty(sy, "ScaleY"); sb.Children.Add(sy);
+            sb.Completed += (_, _) => { try { Close(); } catch { } };
             sb.Begin();
-            AnimateWindowClose(() => { try { Close(); } catch { } });
             return;
             sb.Begin();
         }
@@ -400,7 +411,7 @@ public sealed class QuickLookWindow : Window
             var w = Math.Min((int)(area.Width * 0.6), 1100);
             var h = Math.Min((int)(area.Height * 0.66), 760);
             _finalRect = new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h);
-            AnimateWindowOpen();
+            appWindow.MoveAndResize(_finalRect);
             if (appWindow.Presenter is OverlappedPresenter p) p.IsAlwaysOnTop = true;
         }
         catch { }

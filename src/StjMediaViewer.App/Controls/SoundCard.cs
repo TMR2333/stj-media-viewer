@@ -49,6 +49,9 @@ public sealed class SoundCard : UserControl
             Visibility = Visibility.Collapsed,
         };
 
+        _playhead.HorizontalAlignment = HorizontalAlignment.Left;
+        _playhead.VerticalAlignment = VerticalAlignment.Stretch;
+        _playhead.Margin = new Thickness(0, 0, 0, 0);
         var waveHost = new Grid { Height = 64 };
         waveHost.Children.Add(_wave);
         waveHost.Children.Add(_ruler);
@@ -76,15 +79,22 @@ public sealed class SoundCard : UserControl
         {
             _dragging = true;
             _root.CapturePointer(e.Pointer);
-            ApplyPointer(e);
+            ApplyPointer(e, solid: true);
             if (Sound is SoundRow row) Selected?.Invoke(row);
             e.Handled = true;
         };
+        _root.PointerEntered += (_, e) =>
+        {
+            if (!_dragging) ApplyPointer(e, solid: false);
+        };
+        _root.PointerExited += (_, _) =>
+        {
+            if (!_dragging && _playhead.Opacity < 1) _playhead.Visibility = Visibility.Collapsed;
+        };
         _root.PointerMoved += (_, e) =>
         {
-            if (!_dragging) return;
-            ApplyPointer(e);
-            e.Handled = true;
+            ApplyPointer(e, solid: _dragging);
+            if (_dragging) e.Handled = true;
         };
         _root.PointerReleased += (_, e) =>
         {
@@ -120,19 +130,25 @@ public sealed class SoundCard : UserControl
     {
         _progress = Math.Clamp(fraction, 0, 1);
         _playhead.Visibility = Visibility.Visible;
-        _playhead.Opacity = playing ? 1 : 0.55;
-        if (_root.ActualWidth <= 0) return;
-        Canvas.SetLeft(_playhead, Math.Max(0, (_root.ActualWidth - 16) * _progress));
-        Canvas.SetTop(_playhead, 0);
-        _playhead.Height = 64;
+        _playhead.Opacity = playing ? 1 : 0.5;
+        PositionPlayhead();
     }
 
-    private void ApplyPointer(PointerRoutedEventArgs e)
+    private void PositionPlayhead()
+    {
+        if (_root.ActualWidth <= 0) return;
+        var x = Math.Max(0, (_root.ActualWidth - 16) * _progress);
+        _playhead.Margin = new Thickness(x, 0, 0, 0);
+    }
+
+    private void ApplyPointer(PointerRoutedEventArgs e, bool solid)
     {
         var w = Math.Max(1, _root.ActualWidth - 16);
         var x = e.GetCurrentPoint(_root).Position.X - 8;
         _progress = Math.Clamp(x / w, 0, 1);
-        SetProgress(_progress, playing: true);
+        _playhead.Visibility = Visibility.Visible;
+        _playhead.Opacity = solid ? 1 : 0.35;
+        PositionPlayhead();
     }
 
     protected override void OnApplyTemplate()
