@@ -188,24 +188,21 @@ public sealed partial class SoundLibraryPage : Page
     public bool TryTogglePlayback()
     {
         if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement() is TextBox or ComboBox) return false;
-        if (_playing)
+        // 和双击完全一致：空格 = 播放当前选中音效（从卡片播放头位置开始，已在播则从头重播）
+        if (_selected is null) return false;
+        var frac = ReferenceEquals(_current, _selected) && _playing ? 0 : CurrentFraction();
+        PlayFrom(_selected, frac);
+        return true;
+    }
+
+    private double CurrentFraction()
+    {
+        try
         {
-            _player.Pause();
-            _playing = false;
-            _timer?.Stop();
-            UpdateTransport();
-            return true;
+            var dur = _player.PlaybackSession.NaturalDuration.TotalSeconds;
+            return dur > 0 ? _player.PlaybackSession.Position.TotalSeconds / dur : 0;
         }
-        if (_current is not null)
-        {
-            _player.Play();
-            _playing = true;
-            _timer?.Start();
-            UpdateTransport();
-            return true;
-        }
-        if (_selected is not null) { PlayFrom(_selected, 0); return true; }
-        return false;
+        catch { return 0; }
     }
 
     private void UpdateTransport()
