@@ -120,6 +120,9 @@ public sealed class AppSettings
     /// <summary>云同步目标（坚果云 WebDAV / Nextcloud / 群晖 NAS / 本地挂载目录）。</summary>
     public List<CloudTarget> CloudTargets { get; set; } = new();
 
+    /// <summary>音效库扫描的文件夹（可多个，递归扫描音频文件）。</summary>
+    public List<string> SoundLibraryFolders { get; set; } = new();
+
     /// <summary>自动同步总开关（单目标另有自己的 AutoSync）。</summary>
     public bool CloudAutoSyncEnabled { get; set; } = true;
     /// <summary>新用户引导是否已完成（false → 启动时进入引导页）。</summary>

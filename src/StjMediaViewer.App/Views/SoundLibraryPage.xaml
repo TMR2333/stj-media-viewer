@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="StjMediaViewer.App.Views.SoundLibraryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:StjMediaViewer.App.ViewModels">
+
+    <Grid Background="{ThemeResource AppWindowBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题栏 -->
+        <Grid Grid.Row="0" Padding="24,18,24,8">
+            <StackPanel Spacing="4">
+                <TextBlock Text="音效库" Style="{ThemeResource AppDisplayTextStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                           Style="{ThemeResource AppCaptionTextStyle}"
+                           Foreground="{ThemeResource TextSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind ViewModel.FoldersText, Mode=OneWay}"
+                           Style="{ThemeResource AppMicroTextStyle}"
+                           Foreground="{ThemeResource TextTertiaryBrush}"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <Button Content="添加文件夹" Style="{ThemeResource AppSubtleButtonStyle}" Click="AddFolder_Click" />
+                <Button Content="刷新" Style="{ThemeResource AppSubtleButtonStyle}" Click="Refresh_Click" />
+                <Button Content="清空文件夹" Style="{ThemeResource AppSubtleButtonStyle}" Click="ClearFolders_Click" />
+            </StackPanel>
+        </Grid>
+
+        <ProgressBar Grid.Row="1" IsIndeterminate="True"
+                     Visibility="{x:Bind ViewModel.BusyVisibility, Mode=OneWay}" />
+
+        <!-- 内容：左边音效，右边轨道 -->
+        <Grid Grid.Row="2" Padding="24,6,24,24" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="*" MinWidth="320" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0">
+                <GridView x:Name="SoundGrid"
+                          ItemsSource="{x:Bind ViewModel.Sounds, Mode=OneWay}"
+                          SelectionMode="Single"
+                          IsItemClickEnabled="True"
+                          ItemClick="SoundGrid_ItemClick"
+                          CanDragItems="True"
+                          DragItemsStarting="SoundGrid_DragItemsStarting"
+                          Padding="0,2,0,2">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" ItemWidth="250" ItemHeight="150" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SoundRow">
+                            <Border Width="240" Height="140" Margin="4" CornerRadius="{ThemeResource AppRadiusMedium}"
+                                    Background="{ThemeResource AppSurfaceBrush}"
+                                    BorderBrush="{ThemeResource AppCardStrokeBrush}"
+                                    BorderThickness="{ThemeResource AppCardStrokeThickness}"
+                                    Padding="8">
+                                <StackPanel Spacing="4">
+                                    <Grid Height="56" Background="{ThemeResource AppSurfaceAltBrush}"
+                                          CornerRadius="{ThemeResource AppRadiusSmall}">
+                                        <Image Source="{x:Bind Waveform}" Stretch="Fill" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind Name}" Style="{ThemeResource AppMicroTextStyle}"
+                                               TextTrimming="CharacterEllipsis" MaxLines="2" />
+                                    <TextBlock Text="{x:Bind DurationText}" Style="{ThemeResource AppMicroTextStyle}"
+                                               Foreground="{ThemeResource TextTertiaryBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+
+                <TextBlock Text="添加音效文件夹后，这里显示波形；点一下试听，拖到右边轨道。"
+                           Style="{ThemeResource AppCaptionTextStyle}"
+                           Foreground="{ThemeResource TextTertiaryBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{x:Bind ViewModel.EmptyVisibility, Mode=OneWay}" />
+            </Grid>
+
+            <Border Grid.Column="1"
+                    Background="{ThemeResource AppSurfaceBrush}"
+                    BorderBrush="{ThemeResource AppCardStrokeBrush}"
+                    BorderThickness="{ThemeResource AppCardStrokeThickness}"
+                    CornerRadius="{ThemeResource AppRadiusMedium}"
+                    Padding="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock Text="音效轨道" Style="{ThemeResource AppSubtitleTextStyle}" />
+                        <Button Content="清空" Style="{ThemeResource AppSubtleButtonStyle}"
+                                HorizontalAlignment="Right" Click="ClearTrack_Click" />
+                    </Grid>
+                    <ListView Grid.Row="1" x:Name="TrackList"
+                              ItemsSource="{x:Bind ViewModel.Track, Mode=OneWay}"
+                              AllowDrop="True"
+                              DragOver="TrackList_DragOver"
+                              Drop="TrackList_Drop"
+                              SelectionMode="Single"
+                              ItemClick="TrackList_ItemClick"
+                              IsItemClickEnabled="True">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SoundRow">
+                                <Grid Height="44" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Image Source="{x:Bind Waveform}" Stretch="Fill" Height="28" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Name}"
+                                               Style="{ThemeResource AppCaptionTextStyle}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="{x:Bind DurationText}"
+                                               Style="{ThemeResource AppMicroTextStyle}"
+                                               Foreground="{ThemeResource TextTertiaryBrush}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock Grid.Row="1" Text="把左边音效拖到这里"
+                               Style="{ThemeResource AppCaptionTextStyle}"
+                               Foreground="{ThemeResource TextTertiaryBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsHitTestVisible="False" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

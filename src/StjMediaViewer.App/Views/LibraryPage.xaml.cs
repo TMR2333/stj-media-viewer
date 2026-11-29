@@ -37,6 +37,43 @@ public sealed partial class LibraryPage : Page
         Unloaded += OnUnloaded;
         ApplyDemoFilterFocus();
         // 首屏加载完成后再预取：此时 Items 才是完整的一页
+        var quickLook = new Microsoft.UI.Xaml.Input.KeyboardAccelerator
+        {
+            Key = Windows.System.VirtualKey.Space,
+        };
+        quickLook.Invoked += (_, args) =>
+        {
+            if (TryToggleQuickLook()) args.Handled = true;
+        };
+        KeyboardAccelerators.Add(quickLook);
+    }
+
+    /// <summary>空格快速预览（类似 macOS Quick Look）：打开/关闭当前选中素材的预览层。</summary>
+    private bool TryToggleQuickLook()
+    {
+        var shell = ShellPage.Current;
+        if (shell is null) return false;
+
+        // 正在输入时不抢空格
+        if (FocusManager.GetFocusedElement() is TextBox or PasswordBox or RichEditBox or ComboBox) return false;
+
+        if (shell.IsPreviewOpen)
+        {
+            shell.ClosePreview();
+            return true;
+        }
+
+        if (AssetList.SelectedItem is not AssetCardItem item)
+        {
+            AppEvents.SetStatus("先用鼠标选中一个素材，再按空格快速预览");
+            return false;
+        }
+
+        var list = ViewModel.Items.Select(i => i.Asset).ToList();
+        if (list.Count == 0) return false;
+        var index = Math.Max(0, list.FindIndex(a => a.Id == item.Asset.Id));
+        shell.ShowPreview(list, index);
+        return true;
     }
 
     public LibraryViewModel ViewModel => LibraryViewModel.Shared;
@@ -2136,6 +2173,37 @@ public sealed partial class LibraryPage : Page
             }
         };
         flyout.Items.Add(deleteJpegItem);
+
+        var convertItem = new MenuFlyoutItem { Text = "转换格式…" };
+        convertItem.Click += async (_, _) =>
+        {
+            try
+            {
+                var targets = await ExpandTargetsAsync(TargetAssets(item));
+                if (targets.Count == 0) return;
+                var dialog = new FormatConvertDialog(targets) { XamlRoot = XamlRoot };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                var format = dialog.ChosenFormat;
+                if (string.IsNullOrWhiteSpace(format)) return;
+                var list = dialog.FilterAssets(targets);
+                if (list.Count == 0) return;
+
+                AppEvents.SetStatus($"正在转换 {list.Count} 个文件…");
+                var progress = new Progress<(int Done, int Total, string Current)>(p =>
+                    AppEvents.SetStatus($"转换 {p.Done}/{p.Total}：{p.Current}"));
+                var result = await MediaConvertService.ConvertAsync(list, format!, dialog.ChosenFolder, progress);
+                AppEvents.SetStatus($"转换完成：成功 {result.Ok}，失败 {result.Failed}"
+                    + (result.Errors.Count > 0 ? " · " + result.Errors[0] : ""));
+                AppEvents.RaiseLibraryContentChanged();
+                ViewModel.RequestRefresh(immediate: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("格式转换失败", ex);
+                AppEvents.SetError($"格式转换失败：{ex.Message}");
+            }
+        };
+        flyout.Items.Add(convertItem);
 
         var collectionItem = new MenuFlyoutItem { Text = "加入影像合集…" };
         collectionItem.Click += async (_, _) => await ShowCollectionsDialogAsync(TargetAssets(item));
