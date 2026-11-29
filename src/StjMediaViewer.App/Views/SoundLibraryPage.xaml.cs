@@ -264,7 +264,7 @@ public sealed partial class SoundLibraryPage : Page
             BorderBrush = (Brush)Application.Current.Resources["AppCardStrokeBrush"],
             BorderThickness = new Thickness(1),
             Padding = new Thickness(4),
-            Child = BuildClipContent(row),
+            Child = BuildClipContent(row, start, duration),
         };
         ToolTipService.SetToolTip(host, $"{row.Name}\n{row.DurationText} · 拖入时间轴后可空格播放");
         host.PointerEntered += (_, _) =>
@@ -281,9 +281,15 @@ public sealed partial class SoundLibraryPage : Page
         Relayout();
     }
 
-    private static UIElement BuildClipContent(SoundRow row)
+    private static UIElement BuildClipContent(SoundRow row, double start, double duration)
     {
         var panel = new StackPanel { Spacing = 2 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = TimeSpan.FromSeconds(start).ToString(@"m\:ss\.f"),
+            FontSize = 10,
+            Opacity = 0.75,
+        });
         var wave = new Image { Height = 48, Stretch = Stretch.Fill };
         if (row.Waveform is not null) wave.Source = row.Waveform;
         panel.Children.Add(wave);
@@ -296,7 +302,7 @@ public sealed partial class SoundLibraryPage : Page
         });
         panel.Children.Add(new TextBlock
         {
-            Text = row.DurationText,
+            Text = TimeSpan.FromSeconds(duration).ToString(@"m\:ss"),
             FontSize = 10,
             Opacity = 0.7,
         });
@@ -327,21 +333,26 @@ public sealed partial class SoundLibraryPage : Page
             Canvas.SetLeft(clip.Host, clip.Start * PxPerSec);
             Canvas.SetTop(clip.Host, 34);
             clip.Host.Width = Math.Max(60, clip.Duration * PxPerSec);
+            Canvas.SetZIndex(clip.Host, 1);
         }
 
         if (_playheadLine is null)
         {
             _playheadLine = new Rectangle
             {
-                Width = 2,
-                Height = 116,
+                Width = 3,
+                Height = 150,
                 Fill = (Brush)Application.Current.Resources["AccentBrush"],
                 IsHitTestVisible = false,
+                RadiusX = 1.5,
+                RadiusY = 1.5,
             };
+            Canvas.SetZIndex(_playheadLine, 10000);
             TimelineCanvas.Children.Add(_playheadLine);
         }
-        Canvas.SetTop(_playheadLine, 28);
+        Canvas.SetTop(_playheadLine, 0);
         Canvas.SetLeft(_playheadLine, _playhead * PxPerSec);
+        Canvas.SetZIndex(_playheadLine, 10000);
         UpdateTimelineText();
     }
 

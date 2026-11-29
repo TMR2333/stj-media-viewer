@@ -53,6 +53,11 @@ public sealed partial class LibraryPage : Page
             shell.ClosePreview();
             return true;
         }
+        if (shell.IsQuickLookOpen)
+        {
+            shell.ToggleQuickLook(default!);
+            return true;
+        }
 
         if (AssetList.SelectedItem is not AssetCardItem item)
         {
@@ -63,8 +68,13 @@ public sealed partial class LibraryPage : Page
         var list = ViewModel.Items.Select(i => i.Asset).ToList();
         if (list.Count == 0) return false;
         var index = Math.Max(0, list.FindIndex(a => a.Id == item.Asset.Id));
-        shell.ShowPreview(list, index);
+        shell.ToggleQuickLook(item.Asset);
         return true;
+    }
+
+    public void FocusGrid()
+    {
+        try { AssetList.Focus(FocusState.Programmatic); } catch { }
     }
 
     public LibraryViewModel ViewModel => LibraryViewModel.Shared;
