@@ -338,7 +338,12 @@ public static partial class Program
         Check("分页不重叠", page1.Count < 10 || !ids1.Overlaps(ids2), $"{ids1.Count}+{ids2.Count} 条, 交集 {ids1.Intersect(ids2).Count()}");
 
         var facets = await s.Store.GetFacetsAsync(new AssetQuery());
-        Check("分面统计总量正确", facets.Total == total, $"facets={facets.Total} store={total}");
+        var allForFacets = await s.Store.QueryAsync(new AssetQuery { Limit = 0 });
+        var pairTotal = allForFacets
+            .Select(a => string.IsNullOrEmpty(a.GroupId) ? "a:" + a.Id : "g:" + a.GroupId)
+            .Distinct(StringComparer.Ordinal).Count();
+        Check("分面统计总量正确（RAW+JPG 算一张）", facets.Total == pairTotal,
+              $"facets={facets.Total} pairs={pairTotal} rows={total}");
         Check("分面有设备维度", facets.ByDevice.Count >= 3, $"{facets.ByDevice.Count} 个设备");
         Check("分面有城市维度", facets.ByCity.Count >= 3, $"{facets.ByCity.Count} 个城市");
 

@@ -78,7 +78,7 @@ public static class SidecarScanner
             }
 
             // 兜底：直接探测常见组合（处理 stem 含通配符/大小写怪异的边缘情况）
-            foreach (var ext in new[] { ".xmp", ".dop", ".cos", ".on1", ".pp3", ".arp", ".xmp.bak" })
+            foreach (var ext in new[] { ".xmp", ".dop", ".cos", ".on1", ".pp3", ".arp" })
             {
                 Probe(names, Path.Combine(dir, stem + ext));
                 Probe(names, Path.Combine(dir, fileName + ext));   // IMG_1234.CR3.xmp
@@ -103,7 +103,10 @@ public static class SidecarScanner
                 var ext = Path.GetExtension(name).ToLowerInvariant();
                 var lowerName = name.ToLowerInvariant();
 
-                var isXmp = lowerName.EndsWith(".xmp", StringComparison.Ordinal) || lowerName.EndsWith(".xmp.bak", StringComparison.Ordinal);
+                // 递归边车（IMG.xmp.xmp）和备份（IMG.xmp.bak）不再当作有效边车，避免同一张图叠好几个 xmp
+                var isXmp = lowerName.EndsWith(".xmp", StringComparison.Ordinal) &&
+                            !lowerName.EndsWith(".xmp.bak", StringComparison.Ordinal) &&
+                            !lowerName.EndsWith(".xmp.xmp", StringComparison.Ordinal);
                 var isDevelopSidecar = DevelopSidecarExtensions.Contains(ext);
 
                 if (isXmp || isDevelopSidecar || MediaTypeCatalog.IsSidecar(path))
