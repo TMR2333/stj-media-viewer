@@ -28,6 +28,9 @@ public sealed partial class ShellPage : Page
         // 背景光场里有负 margin 的椭圆，必须裁剪到窗口范围，否则会溢出窗口边界
         // （既影响观感，也会让应用内截图导出比窗口更大的画布）。
         RootGrid.SizeChanged += OnRootSizeChanged;
+        // GridView/ListView 会用空格做选择并把事件标记 Handled，所以这里用 handledEventsToo 兜住，
+        // 保证"空格快速预览"在所有素材库页面都能触发。
+        RootGrid.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(RootGrid_KeyDown), true);
     }
 
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
@@ -590,21 +593,36 @@ public sealed partial class ShellPage : Page
     /// </summary>
     private void RootGrid_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (!Preview.ViewModel.IsOpen) return;
-        switch (e.Key)
+        if (Preview.ViewModel.IsOpen)
         {
-            case VirtualKey.Escape:
-                Preview.Close();
-                e.Handled = true;
-                break;
-            case VirtualKey.Left:
-                Preview.ViewModel.Previous();
-                e.Handled = true;
-                break;
-            case VirtualKey.Right:
-                Preview.ViewModel.Next();
-                e.Handled = true;
-                break;
+            switch (e.Key)
+            {
+                case VirtualKey.Escape:
+                case VirtualKey.Space:
+                    Preview.Close();
+                    e.Handled = true;
+                    break;
+                case VirtualKey.Left:
+                    Preview.ViewModel.Previous();
+                    e.Handled = true;
+                    break;
+                case VirtualKey.Right:
+                    Preview.ViewModel.Next();
+                    e.Handled = true;
+                    break;
+            }
+            return;
+        }
+
+        if (e.Key != VirtualKey.Space) return;
+        if (FocusManager.GetFocusedElement() is TextBox or PasswordBox or RichEditBox or ComboBox) return;
+        if (ContentFrame.Content is LibraryPage library && library.TryQuickLook())
+        {
+            e.Handled = true;
+        }
+        else if (ContentFrame.Content is SoundLibraryPage sound && sound.TryToggleTimeline())
+        {
+            e.Handled = true;
         }
     }
 }

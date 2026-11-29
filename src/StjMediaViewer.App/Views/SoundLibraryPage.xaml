@@ -5,15 +5,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:StjMediaViewer.App.ViewModels">
 
-    <Grid Background="{ThemeResource AppWindowBackgroundBrush}">
+    <Grid Background="{ThemeResource AppWindowBackgroundBrush}" Padding="24,18,24,18" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- 标题栏 -->
-        <Grid Grid.Row="0" Padding="24,18,24,8">
+        <Grid Grid.Row="0">
             <StackPanel Spacing="4">
                 <TextBlock Text="音效库" Style="{ThemeResource AppDisplayTextStyle}" />
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
@@ -32,14 +32,14 @@
             </StackPanel>
         </Grid>
 
-        <ProgressBar Grid.Row="1" IsIndeterminate="True"
+        <ProgressBar Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top"
                      Visibility="{x:Bind ViewModel.BusyVisibility, Mode=OneWay}" />
 
-        <!-- 内容：左边音效，右边轨道 -->
-        <Grid Grid.Row="2" Padding="24,6,24,24" ColumnSpacing="16">
+        <!-- 主体：左边音效列表，右边详情 + 格式转换 -->
+        <Grid Grid.Row="1" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*" />
-                <ColumnDefinition Width="*" MinWidth="320" />
+                <ColumnDefinition Width="*" MinWidth="300" />
             </Grid.ColumnDefinitions>
 
             <Grid Grid.Column="0">
@@ -78,64 +78,104 @@
                     </GridView.ItemTemplate>
                 </GridView>
 
-                <TextBlock Text="添加音效文件夹后，这里显示波形；点一下试听，拖到右边轨道。"
+                <TextBlock Text="添加音效文件夹后，这里显示波形；点一下试听，拖到下方时间轴。"
                            Style="{ThemeResource AppCaptionTextStyle}"
                            Foreground="{ThemeResource TextTertiaryBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            Visibility="{x:Bind ViewModel.EmptyVisibility, Mode=OneWay}" />
             </Grid>
 
+            <!-- 右侧：详情 + 格式转换 -->
             <Border Grid.Column="1"
                     Background="{ThemeResource AppSurfaceBrush}"
                     BorderBrush="{ThemeResource AppCardStrokeBrush}"
                     BorderThickness="{ThemeResource AppCardStrokeThickness}"
                     CornerRadius="{ThemeResource AppRadiusMedium}"
-                    Padding="12">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <Grid Grid.Row="0" Margin="0,0,0,8">
-                        <TextBlock Text="音效轨道" Style="{ThemeResource AppSubtitleTextStyle}" />
-                        <Button Content="清空" Style="{ThemeResource AppSubtleButtonStyle}"
-                                HorizontalAlignment="Right" Click="ClearTrack_Click" />
-                    </Grid>
-                    <ListView Grid.Row="1" x:Name="TrackList"
-                              ItemsSource="{x:Bind ViewModel.Track, Mode=OneWay}"
-                              AllowDrop="True"
-                              DragOver="TrackList_DragOver"
-                              Drop="TrackList_Drop"
-                              SelectionMode="Single"
-                              ItemClick="TrackList_ItemClick"
-                              IsItemClickEnabled="True">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SoundRow">
-                                <Grid Height="44" ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="120" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Image Source="{x:Bind Waveform}" Stretch="Fill" Height="28" />
-                                    <TextBlock Grid.Column="1" Text="{x:Bind Name}"
-                                               Style="{ThemeResource AppCaptionTextStyle}"
-                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="2" Text="{x:Bind DurationText}"
-                                               Style="{ThemeResource AppMicroTextStyle}"
-                                               Foreground="{ThemeResource TextTertiaryBrush}"
-                                               VerticalAlignment="Center" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                    <TextBlock Grid.Row="1" Text="把左边音效拖到这里"
-                               Style="{ThemeResource AppCaptionTextStyle}"
-                               Foreground="{ThemeResource TextTertiaryBrush}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               IsHitTestVisible="False" />
-                </Grid>
+                    Padding="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="详情" Style="{ThemeResource AppSubtitleTextStyle}" />
+                        <TextBlock x:Name="DetailName" Text="未选择音效" Style="{ThemeResource AppCaptionTextStyle}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock x:Name="DetailMeta" Text="" Style="{ThemeResource AppMicroTextStyle}"
+                                   Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="DetailPath" Text="" Style="{ThemeResource AppMicroTextStyle}"
+                                   Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap"
+                                   IsTextSelectionEnabled="True" />
+
+                        <Border Height="1" Background="{ThemeResource AppDividerBrush}" Margin="0,4" />
+
+                        <TextBlock Text="格式转换" Style="{ThemeResource AppSubtitleTextStyle}" />
+                        <ComboBox x:Name="FormatBox" MinWidth="200" Header="目标格式"
+                                  ItemsSource="{x:Bind ConvertFormats}" />
+                        <ToggleSwitch x:Name="SameFolderSwitch" IsOn="True" Toggled="SameFolderSwitch_Toggled"
+                                      OnContent="输出到原文件夹" OffContent="输出到指定文件夹" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="ChooseFolderButton" Content="选择文件夹…" IsEnabled="False"
+                                    Style="{ThemeResource AppSubtleButtonStyle}" Click="ChooseFolder_Click" />
+                            <TextBlock x:Name="OutFolderText" Text="（未选择）" VerticalAlignment="Center"
+                                       Style="{ThemeResource AppMicroTextStyle}"
+                                       Foreground="{ThemeResource TextTertiaryBrush}"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                        </StackPanel>
+                        <Button x:Name="ConvertButton" Content="转换所选音效" Style="{ThemeResource AppSubtleButtonStyle}"
+                                Click="Convert_Click" />
+                        <TextBlock x:Name="ConvertStatus" Text="" Style="{ThemeResource AppMicroTextStyle}"
+                                   Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
             </Border>
         </Grid>
+
+        <!-- 底部：类 Audition 时间轴（单轨） -->
+        <Border Grid.Row="2"
+                Background="{ThemeResource AppSurfaceBrush}"
+                BorderBrush="{ThemeResource AppCardStrokeBrush}"
+                BorderThickness="{ThemeResource AppCardStrokeThickness}"
+                CornerRadius="{ThemeResource AppRadiusMedium}"
+                Padding="12">
+            <Grid RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="时间轴" Style="{ThemeResource AppSubtitleTextStyle}" VerticalAlignment="Center" />
+                        <Button x:Name="TimelinePlayButton" Style="{ThemeResource AppSubtleButtonStyle}"
+                                Click="TimelinePlay_Click" ToolTipService.ToolTip="播放 / 暂停（空格），从播放头开始">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon x:Name="TimelinePlayGlyph" Glyph="&#xE768;" FontSize="14" />
+                                <TextBlock x:Name="TimelinePlayText" Text="播放" Style="{ThemeResource AppMicroTextStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="TimelineTime" Text="0:00.0 / 0:00.0"
+                                   Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center"
+                                   FontFamily="{ThemeResource AppMonoFontFamily}"
+                                   Foreground="{ThemeResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <TextBlock Text="把音效拖进来；鼠标悬停看信息，空格从播放头播放" VerticalAlignment="Center"
+                                   Style="{ThemeResource AppMicroTextStyle}" Foreground="{ThemeResource TextTertiaryBrush}" />
+                        <Button Content="清空" Style="{ThemeResource AppSubtleButtonStyle}" Click="ClearTimeline_Click" />
+                    </StackPanel>
+                </Grid>
+
+                <ScrollViewer x:Name="TimelineScroll" Grid.Row="1"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Disabled"
+                              HorizontalScrollMode="Enabled"
+                              VerticalScrollMode="Disabled">
+                    <Canvas x:Name="TimelineCanvas" Height="150" MinWidth="800"
+                            Background="{ThemeResource AppSurfaceAltBrush}"
+                            AllowDrop="True"
+                            DragOver="Timeline_DragOver"
+                            Drop="Timeline_Drop"
+                            SizeChanged="TimelineCanvas_SizeChanged"
+                            Tapped="TimelineCanvas_Tapped" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
     </Grid>
 </Page>
