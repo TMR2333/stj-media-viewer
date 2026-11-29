@@ -288,6 +288,7 @@ public sealed partial class ShellPage : Page
     private static Type? ResolvePageType(string viewId) => viewId switch
     {
         "library" => typeof(LibraryPage),
+        "sound" => typeof(SoundLibraryPage),
         "library-photo" => typeof(LibraryPage),
         "library-video" => typeof(LibraryPage),
         "gallery" => typeof(GalleryPage),
@@ -580,6 +581,8 @@ public sealed partial class ShellPage : Page
     }
 
     public void ClosePreview() => Preview.Close();
+
+    public bool IsPreviewOpen => Preview.ViewModel.IsOpen;
 
     /// <summary>
     /// 预览层键盘兜底：正常情况下按键在 PreviewOverlay 内部处理（会标记 Handled）；

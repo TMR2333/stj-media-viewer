@@ -204,6 +204,7 @@
                         Background="{ThemeResource AppSurfaceBrush}">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="LibraryNavItem" Content="素材库" Tag="library" Icon="Pictures" />
+                <NavigationViewItem Content="音效库" Tag="sound" Icon="Audio" />
                 <NavigationViewItem Content="导入" Tag="import">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8B5;" />
