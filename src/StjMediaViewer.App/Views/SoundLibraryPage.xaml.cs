@@ -29,6 +29,7 @@ public sealed partial class SoundLibraryPage : Page
     private SoundRow? _selected;
     private bool _playing;
     private string? _outputFolder;
+    private bool _cardDragging;
 
     public SoundLibraryPage()
     {
@@ -36,6 +37,8 @@ public sealed partial class SoundLibraryPage : Page
         SoundCard.Selected += OnCardSelected;
         SoundCard.SeekRequested += OnCardSeek;
         SoundCard.PlayRequested += OnCardPlay;
+        SoundCard.DragStarted += OnCardDragStarted;
+        SoundCard.DragEnded += OnCardDragEnded;
         _player.MediaEnded += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
             _playing = false;
@@ -48,6 +51,8 @@ public sealed partial class SoundLibraryPage : Page
             SoundCard.Selected -= OnCardSelected;
             SoundCard.SeekRequested -= OnCardSeek;
             SoundCard.PlayRequested -= OnCardPlay;
+            SoundCard.DragStarted -= OnCardDragStarted;
+            SoundCard.DragEnded -= OnCardDragEnded;
             Stop();
             _player.Dispose();
         };
@@ -73,6 +78,21 @@ public sealed partial class SoundLibraryPage : Page
         _selected = row;
         ShowDetails(row);
         PlayFrom(row, currentFraction: 0);
+    }
+
+    private void OnCardDragStarted(SoundRow row)
+    {
+        _cardDragging = true;
+        _selected = row;
+        ShowDetails(row);
+        // 拖动时先停掉进度回写，避免和播放定时器抢播放头位置
+        _timer?.Stop();
+    }
+
+    private void OnCardDragEnded(SoundRow row)
+    {
+        _cardDragging = false;
+        if (_playing) _timer?.Start();
     }
 
     private void OnCardSeek(SoundRow row, double fraction)
@@ -124,7 +144,7 @@ public sealed partial class SoundLibraryPage : Page
 
     private void Timer_Tick(object? sender, object e)
     {
-        if (!_playing || _current is null) return;
+        if (!_playing || _current is null || _cardDragging) return;
         var session = _player.PlaybackSession;
         var dur = session.NaturalDuration;
         var frac = dur.TotalSeconds > 0 ? session.Position.TotalSeconds / dur.TotalSeconds : 0;
@@ -134,7 +154,7 @@ public sealed partial class SoundLibraryPage : Page
 
     private void UpdateProgressUi()
     {
-        if (_current is null) return;
+        if (_current is null || _cardDragging) return;
         var session = _player.PlaybackSession;
         var dur = session.NaturalDuration;
         var frac = dur.TotalSeconds > 0 ? session.Position.TotalSeconds / dur.TotalSeconds : 0;

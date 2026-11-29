@@ -18,6 +18,8 @@ public sealed class SoundCard : UserControl
     public static event Action<SoundRow, double>? SeekRequested;
     public static event Action<SoundRow>? PlayRequested;
     public static event Action<SoundRow>? Selected;
+    public static event Action<SoundRow>? DragStarted;
+    public static event Action<SoundRow>? DragEnded;
 
     public static readonly DependencyProperty SoundProperty = DependencyProperty.Register(
         nameof(Sound), typeof(object), typeof(SoundCard), new PropertyMetadata(null, OnSoundChanged));
@@ -26,6 +28,7 @@ public sealed class SoundCard : UserControl
     private readonly Image _wave = new() { Stretch = Stretch.Fill };
     private readonly Canvas _ruler = new() { Height = 12, IsHitTestVisible = false };
     private readonly Rectangle _playhead;
+    private readonly TranslateTransform _playheadX = new();
     private readonly TextBlock _name;
     private readonly TextBlock _duration;
     private double _progress;
@@ -50,6 +53,7 @@ public sealed class SoundCard : UserControl
         };
 
         _playhead.HorizontalAlignment = HorizontalAlignment.Left;
+        _playhead.RenderTransform = _playheadX;
         _playhead.VerticalAlignment = VerticalAlignment.Stretch;
         _playhead.Margin = new Thickness(0, 0, 0, 0);
         var waveHost = new Grid { Height = 64 };
@@ -80,7 +84,11 @@ public sealed class SoundCard : UserControl
             _dragging = true;
             _root.CapturePointer(e.Pointer);
             ApplyPointer(e, solid: true);
-            if (Sound is SoundRow row) Selected?.Invoke(row);
+            if (Sound is SoundRow row)
+            {
+                Selected?.Invoke(row);
+                DragStarted?.Invoke(row);
+            }
             e.Handled = true;
         };
         _root.PointerEntered += (_, e) =>
@@ -100,7 +108,11 @@ public sealed class SoundCard : UserControl
         {
             _dragging = false;
             _root.ReleasePointerCapture(e.Pointer);
-            if (Sound is SoundRow row) SeekRequested?.Invoke(row, _progress);
+            if (Sound is SoundRow row)
+            {
+                SeekRequested?.Invoke(row, _progress);
+                DragEnded?.Invoke(row);
+            }
             e.Handled = true;
         };
         _root.DoubleTapped += (_, e) =>
@@ -138,7 +150,7 @@ public sealed class SoundCard : UserControl
     {
         if (_root.ActualWidth <= 0) return;
         var x = Math.Max(0, (_root.ActualWidth - 16) * _progress);
-        _playhead.Margin = new Thickness(x, 0, 0, 0);
+        _playheadX.X = x; // 只改渲染变换，拖动时不触发布局，避免一卡一卡
     }
 
     private void ApplyPointer(PointerRoutedEventArgs e, bool solid)
