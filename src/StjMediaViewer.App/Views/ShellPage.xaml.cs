@@ -577,13 +577,49 @@ public sealed partial class ShellPage : Page
     //  全屏预览
     // ==================================================================================
     /// <summary>由素材库 / 检视面板调用：用当前列表打开全屏预览。</summary>
+    private QuickLookWindow? _quickLook;
+
     public void ShowPreview(IReadOnlyList<MediaAsset> assets, int index)
     {
         if (assets.Count == 0) return;
+        _lastFocusBeforePreview = FocusManager.GetFocusedElement();
         Preview.Show(assets, index);
     }
 
-    public void ClosePreview() => Preview.Close();
+    private object? _lastFocusBeforePreview;
+
+    public bool IsQuickLookOpen => _quickLook is not null;
+
+    /// <summary>空格快速预览：独立的小窗口（类 macOS Quick Look），不占用全屏预览层。</summary>
+    public void ToggleQuickLook(MediaAsset asset)
+    {
+        if (_quickLook is not null)
+        {
+            _quickLook.Close();
+            _quickLook = null;
+            return;
+        }
+        _quickLook = new QuickLookWindow();
+        _quickLook.Closed += (_, _) =>
+        {
+            _quickLook = null;
+            if (ContentFrame.Content is LibraryPage lp) lp.FocusGrid();
+        };
+        _quickLook.Show(asset);
+    }
+
+    public void ClosePreview()
+    {
+        Preview.Close();
+        var focus = _lastFocusBeforePreview;
+        _lastFocusBeforePreview = null;
+        if (focus is Microsoft.UI.Xaml.Controls.Control control && control.FocusState != FocusState.Unfocused)
+            return;
+        _ = DispatcherQueue.TryEnqueue(() =>
+        {
+            if (ContentFrame.Content is LibraryPage lp) lp.FocusGrid();
+        });
+    }
 
     public bool IsPreviewOpen => Preview.ViewModel.IsOpen;
 
