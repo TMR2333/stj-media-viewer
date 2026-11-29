@@ -1061,12 +1061,28 @@ public sealed partial class LibraryPage : Page
         foreach (var asset in deleted)
         {
             if (asset.CompanionPaths.Count == 0) continue;
+            var coverPromoted = false;
             foreach (var companion in asset.CompanionPaths)
             {
                 try
                 {
                     if (string.IsNullOrWhiteSpace(companion) || !File.Exists(companion)) continue;
-                    if (await AppServices.Store.GetByPathAsync(companion) is not null) continue;
+
+                    // 已经入库的配对文件：如果被删的是这一组的封面，把封面上移，否则分组折叠会把它藏起来
+                    if (await AppServices.Store.GetByPathAsync(companion) is { } existing)
+                    {
+                        if (asset.IsGroupCover && !coverPromoted && !existing.IsGroupCover)
+                        {
+                            existing.IsGroupCover = true;
+                            existing.GroupId = asset.GroupId;
+                            existing.GroupHasRaw = asset.GroupHasRaw;
+                            existing.GroupHasJpeg = asset.GroupHasJpeg;
+                            await AppServices.Store.UpsertAsync(existing);
+                            coverPromoted = true;
+                            Log.Info($"[delete] 合并/配对组封面已上移到：{existing.FileName}");
+                        }
+                        continue;
+                    }
 
                     var info = new FileInfo(companion);
                     var meta = AppServices.Metadata.Read(companion);
@@ -1094,6 +1110,15 @@ public sealed partial class LibraryPage : Page
                         IndexedAt = DateTimeOffset.Now,
                     };
                     meta.ApplyTo(promoted);
+                    // 继承分组信息：删的是封面时，第一个仍存在的配对文件接任封面
+                    promoted.GroupId = asset.GroupId;
+                    promoted.GroupHasRaw = asset.GroupHasRaw;
+                    promoted.GroupHasJpeg = asset.GroupHasJpeg;
+                    if (asset.IsGroupCover && !coverPromoted)
+                    {
+                        promoted.IsGroupCover = true;
+                        coverPromoted = true;
+                    }
                     await AppServices.Store.UpsertAsync(promoted);
                     added++;
                     Log.Info($"[delete] 配对文件重新入库：{info.Name}");

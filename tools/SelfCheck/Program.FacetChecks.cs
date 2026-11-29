@@ -14,9 +14,18 @@ public static partial class Program
         var all = await s.Store.QueryAsync(new AssetQuery { Limit = 0 });
         var facets = await s.Store.GetFacetsAsync(new AssetQuery { Limit = 0 });
 
+        // 分面按"素材"计数：RAW+JPG 同组算一张（group_id 相同只计一次）
+        static string PairKey(MediaAsset a) =>
+            string.IsNullOrEmpty(a.GroupId) ? "a:" + a.Id : "g:" + a.GroupId;
+        static bool ThemeEmpty(MediaAsset a) =>
+            string.IsNullOrWhiteSpace(a.Theme) && (a.Themes is null || a.Themes.Count == 0);
+
+        int emptyThemePairs = all.Where(ThemeEmpty).Select(PairKey).Distinct(StringComparer.Ordinal).Count();
+        var facets2 = facets;
+        Check("分面：主题未填写计数（配对算一张）", facets2.ThemeUnsetCount == emptyThemePairs,
+              $"{facets2.ThemeUnsetCount} vs {emptyThemePairs}");
+
         int emptyTheme = all.Count(a => string.IsNullOrWhiteSpace(a.Theme));
-        Check("分面：主题未填写计数", facets.ThemeUnsetCount == emptyTheme,
-              $"{facets.ThemeUnsetCount} vs {emptyTheme}");
 
         var unsetQuery = new AssetQuery { Limit = 0 };
         unsetQuery.Themes.Add("__unset__");
@@ -42,9 +51,13 @@ public static partial class Program
         var after = await s.Store.GetFacetsAsync(new AssetQuery { Limit = 0 });
         Check("分面：新主题立即出现", after.ByTheme.ContainsKey(newTheme),
               string.Join("/", after.ByTheme.Keys));
-        Check("分面：未填写计数减一", after.ThemeUnsetCount == Math.Max(0, emptyTheme - 1),
-              $"{after.ThemeUnsetCount}（原 {emptyTheme}）");
-        Check("分面：影调未填写计数", after.ToneUnsetCount == all.Count(a => string.IsNullOrWhiteSpace(a.Tone)),
-              $"{after.ToneUnsetCount}");
+        var allAfter = await s.Store.QueryAsync(new AssetQuery { Limit = 0 });
+        int themeUnsetAfter = allAfter.Where(ThemeEmpty).Select(PairKey).Distinct(StringComparer.Ordinal).Count();
+        int toneUnsetAfter = allAfter.Where(a => string.IsNullOrWhiteSpace(a.Tone))
+            .Select(PairKey).Distinct(StringComparer.Ordinal).Count();
+        Check("分面：未填写计数（编辑后重算，配对算一张）", after.ThemeUnsetCount == themeUnsetAfter,
+              $"{after.ThemeUnsetCount}（应为 {themeUnsetAfter}）");
+        Check("分面：影调未填写计数（配对算一张）", after.ToneUnsetCount == toneUnsetAfter,
+              $"{after.ToneUnsetCount} vs {toneUnsetAfter}");
     }
 }

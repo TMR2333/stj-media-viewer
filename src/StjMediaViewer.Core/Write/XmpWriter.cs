@@ -107,8 +107,13 @@ public sealed class XmpWriter : IXmpWriter
 
             if (File.Exists(sidecar))
             {
-                var backup = sidecar + ".bak";
-                if (!File.Exists(backup)) File.Copy(sidecar, backup, overwrite: false);
+                // 只备份"别人写的"边车（Lightroom/PS）；我们自己写的就不再产生 .xmp.bak 垃圾。
+                var existingText = await File.ReadAllTextAsync(sidecar, ct).ConfigureAwait(false);
+                if (!existingText.Contains("STJ Media Viewer", StringComparison.Ordinal))
+                {
+                    var backup = sidecar + ".bak";
+                    if (!File.Exists(backup)) File.Copy(sidecar, backup, overwrite: false);
+                }
             }
 
             var xml = BuildXmp(asset);
@@ -126,13 +131,12 @@ public sealed class XmpWriter : IXmpWriter
         }
     }
 
-    /// <summary>RAW 用同名 .xmp；其它格式用 "原文件名.xmp"（Lightroom 对 RAW 的惯例）。</summary>
+    /// <summary>
+    /// 统一边车命名：所有格式都用"同主文件名.xmp"（RAW+JPG 共用一份），
+    /// 不再产生 IMG_0001.JPG.xmp 与 IMG_0001.xmp 两份叠加。
+    /// </summary>
     public static string ResolveSidecarPath(MediaAsset asset)
-    {
-        if (!string.IsNullOrWhiteSpace(asset.XmpPath)) return asset.XmpPath!;
-        if (asset.IsRaw) return Path.ChangeExtension(asset.FullPath, ".xmp");
-        return asset.FullPath + ".xmp";
-    }
+        => Path.ChangeExtension(asset.FullPath, ".xmp");
 
     private static string Escape(string s) => s
         .Replace("&", "&amp;")

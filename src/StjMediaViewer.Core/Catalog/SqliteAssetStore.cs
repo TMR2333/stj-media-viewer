@@ -790,88 +790,90 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
             var w = BuildWhere(query);
             var f = new FacetCounts();
 
-            // 一次连接内连续执行若干 GROUP BY（每个都是索引扫描，10k 行总耗时 < 20ms）
+            // RAW+JPG 配对（同 group_id）在这一页只算 1 个素材；没有分组的按单文件算。
+            const string Pk = "CASE WHEN group_id IS NOT NULL AND group_id<>'' THEN 'g:'||group_id ELSE 'a:'||id END";
+            const string PkQ = "CASE WHEN assets.group_id IS NOT NULL AND assets.group_id<>'' THEN 'g:'||assets.group_id ELSE 'a:'||assets.id END";
+
             (long total, long bytes) = Scalar2(
-                "SELECT COUNT(*), COALESCE(SUM(size_bytes),0) FROM assets" + w.Sql, w);
+                "SELECT COUNT(DISTINCT " + Pk + "), COALESCE(SUM(size_bytes),0) FROM assets" + w.Sql, w);
             f.Total = (int)total;
             f.TotalBytes = bytes;
 
-            f.RawCount = (int)Scalar1("SELECT COUNT(*) FROM assets" + w.Sql + AndWhere(w, "raw_format<>0"), w);
-            f.LogCount = (int)Scalar1("SELECT COUNT(*) FROM assets" + w.Sql + AndWhere(w, "is_log=1"), w);
-            f.GpsCount = (int)Scalar1("SELECT COUNT(*) FROM assets" + w.Sql +
-                                      AndWhere(w, "latitude IS NOT NULL AND longitude IS NOT NULL"), w);
-            f.OriginUnsetCount = (int)Scalar1(
-                "SELECT COUNT(*) FROM assets" + w.Sql + AndWhere(w, "(origin IS NULL OR origin='')"), w);
-            f.ThemeUnsetCount = (int)Scalar1(
-                "SELECT COUNT(*) FROM assets" + w.Sql +
-                AndWhere(w, "(theme IS NULL OR theme='') AND (themes_json IS NULL OR themes_json='' OR themes_json='[]')"), w);
-            f.ToneUnsetCount = (int)Scalar1(
-                "SELECT COUNT(*) FROM assets" + w.Sql + AndWhere(w, "(tone IS NULL OR tone='')"), w);
-            f.CityUnsetCount = (int)Scalar1(
-                "SELECT COUNT(*) FROM assets" + w.Sql + AndWhere(w, "(city IS NULL OR city='')"), w);
+            long CountDistinct(string extraSql = "") =>
+                Scalar1("SELECT COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql + extraSql, w);
 
-            f.UnclassifiedCount = (int)Scalar1(
-                "SELECT COUNT(*) FROM assets" + w.Sql +
-                AndWhere(w, "(theme IS NULL OR theme='') AND (tone IS NULL OR tone='')"), w);
+            f.RawCount = (int)CountDistinct(AndWhere(w, "raw_format<>0"));
+            f.LogCount = (int)CountDistinct(AndWhere(w, "is_log=1"));
+            f.GpsCount = (int)CountDistinct(AndWhere(w, "latitude IS NOT NULL AND longitude IS NOT NULL"));
+            f.OriginUnsetCount = (int)CountDistinct(AndWhere(w, "(origin IS NULL OR origin='')"));
+            f.ThemeUnsetCount = (int)CountDistinct(AndWhere(w,
+                "(theme IS NULL OR theme='') AND (themes_json IS NULL OR themes_json='' OR themes_json='[]')"));
+            f.ToneUnsetCount = (int)CountDistinct(AndWhere(w, "(tone IS NULL OR tone='')"));
+            f.CityUnsetCount = (int)CountDistinct(AndWhere(w, "(city IS NULL OR city='')"));
+            f.UnclassifiedCount = (int)CountDistinct(AndWhere(w,
+                "(theme IS NULL OR theme='') AND (tone IS NULL OR tone='')"));
 
-            f.ByKind = GroupText("kind", "SELECT kind, COUNT(*) FROM assets" + w.Sql + " GROUP BY kind", w,
+            f.ByKind = GroupText("kind",
+                "SELECT kind, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql + " GROUP BY kind", w,
                 v => ((MediaKind)int.Parse(v)).ToString());
             f.ByFormat = GroupText("format_code",
-                "SELECT format_code, COUNT(*) FROM assets" + w.Sql +
+                "SELECT format_code, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "format_code IS NOT NULL AND format_code<>''") + " GROUP BY format_code", w);
             f.ByDevice = GroupText("device_key",
-                "SELECT device_key, COUNT(*) FROM assets" + w.Sql +
+                "SELECT device_key, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "device_key IS NOT NULL AND device_key<>''") + " GROUP BY device_key", w);
             f.ByCity = GroupText("city",
-                "SELECT city, COUNT(*) FROM assets" + w.Sql +
+                "SELECT city, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "city IS NOT NULL AND city<>''") + " GROUP BY city", w);
-            // 多主题：主主题 + themes_json 里的附加主题一起计数（同一个值不会重复计同一张）
+
+            // 多主题：主主题 + themes_json 里的附加主题一起计数（配对的两张只算一次）
             var themeSql =
-                "SELECT v, COUNT(DISTINCT id) FROM (" +
-                "SELECT assets.id AS id, assets.theme AS v FROM assets" + w.Sql +
+                "SELECT v, COUNT(DISTINCT pk) FROM (" +
+                "SELECT " + PkQ + " AS pk, assets.theme AS v FROM assets" + w.Sql +
                 AndWhere(w, "assets.theme IS NOT NULL AND assets.theme<>''") +
                 " UNION ALL " +
-                "SELECT assets.id AS id, je.value AS v FROM assets, json_each(CASE WHEN json_valid(assets.themes_json) THEN assets.themes_json ELSE '[]' END) je" +
+                "SELECT " + PkQ + " AS pk, je.value AS v FROM assets, json_each(CASE WHEN json_valid(assets.themes_json) THEN assets.themes_json ELSE '[]' END) je" +
                 w.Sql + AndWhere(w, "je.value IS NOT NULL AND je.value<>''") +
                 ") GROUP BY v";
             f.ByTheme = GroupText("theme", themeSql, w);
             f.ByTone = GroupText("tone",
-                "SELECT tone, COUNT(*) FROM assets" + w.Sql +
+                "SELECT tone, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "tone IS NOT NULL AND tone<>''") + " GROUP BY tone", w);
             f.ByYear = GroupText("year",
-                "SELECT substr(captured_day,1,4), COUNT(*) FROM assets" + w.Sql +
+                "SELECT substr(captured_day,1,4), COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "captured_day IS NOT NULL AND length(captured_day)>=4") +
                 " GROUP BY substr(captured_day,1,4)", w);
             f.ByPostProcess = GroupText("post_process",
-                "SELECT post_process, COUNT(*) FROM assets" + w.Sql + " GROUP BY post_process", w,
+                "SELECT post_process, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql + " GROUP BY post_process", w,
                 v => Vocabularies.PostProcessId((PostProcessState)int.Parse(v)));
-            // 自定义类别分面：维度 → 值 → 计数（只统计当前筛选条件内的素材）
-            var customSql = "SELECT acv.dimension, acv.value, COUNT(*) FROM asset_custom acv " +
-                            "WHERE acv.asset_id IN (SELECT assets.id FROM assets" + w.Sql + ") " +
+
+            // 自定义类别分面：维度 → 值 → 计数（配对只算一次）
+            var customSql = "SELECT acv.dimension, acv.value, COUNT(DISTINCT k.pk) FROM asset_custom acv " +
+                            "JOIN (SELECT id, " + Pk + " AS pk FROM assets" + w.Sql + ") k ON k.id = acv.asset_id " +
                             "GROUP BY acv.dimension, acv.value";
             f.ByCustom = GroupText2(customSql, w);
 
             f.ByOrigin = GroupText("origin",
-                "SELECT origin, COUNT(*) FROM assets" + w.Sql + AndWhere(w, "origin IS NOT NULL AND origin<>''") +
-                " GROUP BY origin", w);
+                "SELECT origin, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
+                AndWhere(w, "origin IS NOT NULL AND origin<>''") + " GROUP BY origin", w);
 
-            // 影像合集分面：合集 id → 当前筛选范围内的素材数
-            var collectionSql = "SELECT ca.collection_id, COUNT(*) FROM collection_assets ca " +
-                                "WHERE ca.asset_id IN (SELECT assets.id FROM assets" + w.Sql + ") " +
+            // 影像合集分面：合集 id → 当前筛选范围内的素材数（配对算一张）
+            var collectionSql = "SELECT ca.collection_id, COUNT(DISTINCT k.pk) FROM collection_assets ca " +
+                                "JOIN (SELECT id, " + Pk + " AS pk FROM assets" + w.Sql + ") k ON k.id = ca.asset_id " +
                                 "GROUP BY ca.collection_id";
             f.ByCollection = GroupText("collection_id", collectionSql, w);
             f.CollectionUnsetCount = (int)Scalar1(
-                "SELECT COUNT(*) FROM assets" + w.Sql +
+                "SELECT COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "NOT EXISTS(SELECT 1 FROM collection_assets ca WHERE ca.asset_id = assets.id)"), w);
 
-            // 合并组分面：合并组 id → 组内素材数
-            var mergeSql = "SELECT mg.group_id, COUNT(*) FROM merge_group_assets mg " +
-                           "WHERE mg.asset_id IN (SELECT assets.id FROM assets" + w.Sql + ") " +
+            // 合并组分面：合并组 id → 组内素材数（配对算一张）
+            var mergeSql = "SELECT mg.group_id, COUNT(DISTINCT k.pk) FROM merge_group_assets mg " +
+                           "JOIN (SELECT id, " + Pk + " AS pk FROM assets" + w.Sql + ") k ON k.id = mg.asset_id " +
                            "GROUP BY mg.group_id";
             f.ByMergeGroup = GroupText("group_id", mergeSql, w);
 
             f.ByPick = GroupText("is_pick",
-                "SELECT is_pick, COUNT(*) FROM assets" + w.Sql + " GROUP BY is_pick", w,
+                "SELECT is_pick, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql + " GROUP BY is_pick", w,
                 v => v switch { "1" => "picked", "0" => "rejected", _ => "unset" });
             return f;
         }, ct);
