@@ -656,7 +656,7 @@ public sealed partial class ShellPage : Page
         {
             e.Handled = true;
         }
-        else if (ContentFrame.Content is SoundLibraryPage sound && sound.TryToggleTimeline())
+        else if (ContentFrame.Content is SoundLibraryPage sound && sound.TryTogglePlayback())
         {
             e.Handled = true;
         }

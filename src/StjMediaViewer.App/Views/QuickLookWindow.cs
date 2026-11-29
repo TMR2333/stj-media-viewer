@@ -298,15 +298,12 @@ public sealed class QuickLookWindow : Window
         try
         {
             _root.Opacity = 0;
-            _scale.ScaleX = 0.86;
-            _scale.ScaleY = 0.86;
-            _translate.Y = 26;
+            _translate.Y = 18;
 
+            // 只对"窗口内容块"做淡入和平移，不缩放图片本身，避免打开时图片比例变化。
             var sb = new Storyboard();
-            AddAnim(sb, _root, "Opacity", 0, 1, 200);
-            AddAnim(sb, _scale, "ScaleX", 0.86, 1, 240);
-            AddAnim(sb, _scale, "ScaleY", 0.86, 1, 240);
-            AddAnim(sb, _translate, "Y", 26, 0, 260);
+            AddAnim(sb, _root, "Opacity", 0, 1, 190);
+            AddAnim(sb, _translate, "Y", 18, 0, 260);
             sb.Begin();
         }
         catch { _root.Opacity = 1; }
@@ -333,10 +330,7 @@ public sealed class QuickLookWindow : Window
         {
             var sb = new Storyboard();
             AddAnim(sb, _root, "Opacity", _root.Opacity, 0, 140);
-            var sx = new DoubleAnimation { To = 0.9, Duration = new Duration(TimeSpan.FromMilliseconds(160)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
-            Storyboard.SetTarget(sx, _scale); Storyboard.SetTargetProperty(sx, "ScaleX"); sb.Children.Add(sx);
-            var sy = new DoubleAnimation { To = 0.9, Duration = new Duration(TimeSpan.FromMilliseconds(160)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
-            Storyboard.SetTarget(sy, _scale); Storyboard.SetTargetProperty(sy, "ScaleY"); sb.Children.Add(sy);
+            AddAnim(sb, _translate, "Y", 0, 12, 160);
             sb.Completed += (_, _) => { try { Close(); } catch { } };
             sb.Begin();
         }
