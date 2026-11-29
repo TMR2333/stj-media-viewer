@@ -31,6 +31,8 @@ public sealed class QuickLookWindow : Window
     private double _panOffsetX, _panOffsetY;
     private bool _panning;
     private bool _closing;
+    private RectInt32 _finalRect;
+    private DispatcherTimer? _windowTimer;
     private MediaPlayer? _player;
     private MediaPlayerElement? _video;
     private Button? _playButton;
@@ -62,15 +64,6 @@ public sealed class QuickLookWindow : Window
         texts.Children.Add(_titleText);
         texts.Children.Add(_metaText);
         header.Children.Add(texts);
-
-        var close = new Button
-        {
-            Style = (Style)Application.Current.Resources["AppIconButtonStyle"],
-            Content = new FontIcon { Glyph = "\uE711", FontSize = 12 },
-        };
-        close.Click += (_, _) => CloseAnimated();
-        Grid.SetColumn(close, 1);
-        header.Children.Add(close);
 
         _mediaHost = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
 
@@ -293,6 +286,65 @@ public sealed class QuickLookWindow : Window
         }
     }
 
+    private void AnimateWindowOpen()
+    {
+        try
+        {
+            var target = _finalRect;
+            var startScale = 0.86;
+            var sw = (int)(target.Width * startScale);
+            var sh = (int)(target.Height * startScale);
+            var sx = target.X + (target.Width - sw) / 2;
+            var sy = target.Y + (target.Height - sh) / 2;
+            AppWindow.MoveAndResize(new RectInt32(sx, sy, sw, sh));
+
+            var steps = 10;
+            var step = 0;
+            _windowTimer?.Stop();
+            _windowTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(14) };
+            _windowTimer.Tick += (_, _) =>
+            {
+                step++;
+                var t = Math.Min(1.0, step / (double)steps);
+                var e = 1 - Math.Pow(1 - t, 3); // easeOutCubic
+                var w = (int)(sw + (target.Width - sw) * e);
+                var h = (int)(sh + (target.Height - sh) * e);
+                AppWindow.MoveAndResize(new RectInt32(
+                    target.X + (target.Width - w) / 2,
+                    target.Y + (target.Height - h) / 2, w, h));
+                if (step >= steps) { _windowTimer?.Stop(); AppWindow.MoveAndResize(target); }
+            };
+            _windowTimer.Start();
+        }
+        catch { try { AppWindow.MoveAndResize(_finalRect); } catch { } }
+    }
+
+    private void AnimateWindowClose(Action done)
+    {
+        try
+        {
+            var target = _finalRect;
+            var steps = 8;
+            var step = 0;
+            _windowTimer?.Stop();
+            _windowTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(14) };
+            _windowTimer.Tick += (_, _) =>
+            {
+                step++;
+                var t = Math.Min(1.0, step / (double)steps);
+                var e = t * t; // easeInQuad
+                var w = (int)(target.Width * (1 - 0.14 * e));
+                var h = (int)(target.Height * (1 - 0.14 * e));
+                AppWindow.MoveAndResize(new RectInt32(
+                    target.X + (target.Width - w) / 2,
+                    target.Y + (target.Height - h) / 2, w, h));
+                if (step >= steps) { _windowTimer?.Stop(); done(); }
+            };
+            _windowTimer.Start();
+        }
+        catch { done(); }
+    }
+
     private void RunOpenAnimation()
     {
         try
@@ -329,9 +381,11 @@ public sealed class QuickLookWindow : Window
         try
         {
             var sb = new Storyboard();
-            AddAnim(sb, _root, "Opacity", _root.Opacity, 0, 140);
-            AddAnim(sb, _translate, "Y", 0, 12, 160);
-            sb.Completed += (_, _) => { try { Close(); } catch { } };
+            AddAnim(sb, _root, "Opacity", _root.Opacity, 0, 120);
+            sb.Completed += (_, _) => { };
+            sb.Begin();
+            AnimateWindowClose(() => { try { Close(); } catch { } });
+            return;
             sb.Begin();
         }
         catch { Close(); }
@@ -345,9 +399,8 @@ public sealed class QuickLookWindow : Window
             var area = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
             var w = Math.Min((int)(area.Width * 0.6), 1100);
             var h = Math.Min((int)(area.Height * 0.66), 760);
-            appWindow.MoveAndResize(new RectInt32(
-                area.X + (area.Width - w) / 2,
-                area.Y + (area.Height - h) / 2, w, h));
+            _finalRect = new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h);
+            AnimateWindowOpen();
             if (appWindow.Presenter is OverlappedPresenter p) p.IsAlwaysOnTop = true;
         }
         catch { }
