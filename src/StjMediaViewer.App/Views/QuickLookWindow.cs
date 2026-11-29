@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Animation;
 using StjMediaViewer.Core.Models;
 using Windows.Graphics;
 using Windows.Media.Core;
@@ -23,6 +24,13 @@ public sealed class QuickLookWindow : Window
     private readonly TextBlock _titleText;
     private readonly TextBlock _metaText;
     private readonly Grid _mediaHost;
+    private readonly ScaleTransform _scale = new() { ScaleX = 1, ScaleY = 1 };
+    private readonly TranslateTransform _translate = new();
+    private ScrollViewer? _imageScroll;
+    private Windows.Foundation.Point _panStart;
+    private double _panOffsetX, _panOffsetY;
+    private bool _panning;
+    private bool _closing;
     private MediaPlayer? _player;
     private MediaPlayerElement? _video;
     private Button? _playButton;
@@ -60,7 +68,7 @@ public sealed class QuickLookWindow : Window
             Style = (Style)Application.Current.Resources["AppIconButtonStyle"],
             Content = new FontIcon { Glyph = "\uE711", FontSize = 12 },
         };
-        close.Click += (_, _) => Close();
+        close.Click += (_, _) => CloseAnimated();
         Grid.SetColumn(close, 1);
         header.Children.Add(close);
 
@@ -76,18 +84,24 @@ public sealed class QuickLookWindow : Window
         };
 
         _root = new Grid { Background = (Brush)Application.Current.Resources["AppWindowBackgroundBrush"] };
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.Children.Add(header);
-        Grid.SetRow(_mediaHost, 1);
         _root.Children.Add(_mediaHost);
-        Grid.SetRow(hint, 2);
+        // 标题栏内嵌在图片上方（半透明压层），窗口无系统标题栏。
+        header.VerticalAlignment = VerticalAlignment.Top;
+        header.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _root.Children.Add(header);
+        hint.VerticalAlignment = VerticalAlignment.Bottom;
         _root.Children.Add(hint);
+        _root.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        _root.RenderTransform = new TransformGroup
+        {
+            Children = { _scale, _translate },
+        };
         _root.IsTabStop = true;
         _root.KeyDown += Root_KeyDown;
 
         Content = _root;
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(header);
     }
 
     public void Show(MediaAsset asset)
@@ -115,6 +129,7 @@ public sealed class QuickLookWindow : Window
 
         Activate();
         CenterOnScreen();
+        RunOpenAnimation();
         DispatcherQueue.TryEnqueue(() => _root.Focus(FocusState.Programmatic));
     }
 
@@ -123,12 +138,45 @@ public sealed class QuickLookWindow : Window
         try
         {
             var bitmap = new BitmapImage { UriSource = new Uri(asset.FullPath) };
-            _mediaHost.Children.Add(new Image
+            _imageScroll = new ScrollViewer
             {
-                Source = bitmap,
-                Stretch = Stretch.Uniform,
-                Margin = new Thickness(12),
-            });
+                ZoomMode = ZoomMode.Enabled,
+                MinZoomFactor = 0.2f,
+                MaxZoomFactor = 8f,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollMode = ScrollMode.Enabled,
+                VerticalScrollMode = ScrollMode.Enabled,
+                Content = new Image { Source = bitmap, Stretch = Stretch.Uniform, Margin = new Thickness(12) },
+            };
+            _imageScroll.PointerWheelChanged += (_, e) =>
+            {
+                var delta = e.GetCurrentPoint(_imageScroll).Properties.MouseWheelDelta;
+                var next = _imageScroll.ZoomFactor * (delta > 0 ? 1.12f : 1 / 1.12f);
+                _imageScroll.ChangeView(null, null,
+                    (float)Math.Clamp(next, _imageScroll.MinZoomFactor, _imageScroll.MaxZoomFactor));
+                e.Handled = true;
+            };
+            _imageScroll.PointerPressed += (_, e) =>
+            {
+                _panning = true;
+                _panStart = e.GetCurrentPoint(_imageScroll).Position;
+                _panOffsetX = _imageScroll.HorizontalOffset;
+                _panOffsetY = _imageScroll.VerticalOffset;
+                _imageScroll.CapturePointer(e.Pointer);
+            };
+            _imageScroll.PointerMoved += (_, e) =>
+            {
+                if (!_panning) return;
+                var p = e.GetCurrentPoint(_imageScroll).Position;
+                _imageScroll.ChangeView(_panOffsetX - (p.X - _panStart.X), _panOffsetY - (p.Y - _panStart.Y), null);
+            };
+            _imageScroll.PointerReleased += (_, e) =>
+            {
+                _panning = false;
+                _imageScroll.ReleasePointerCapture(e.Pointer);
+            };
+            _mediaHost.Children.Add(_imageScroll);
             bitmap.ImageFailed += (_, _) => ShowPlaceholder("这张图没有可用的内嵌预览（RAW 请用双击全屏预览）");
         }
         catch
@@ -241,8 +289,58 @@ public sealed class QuickLookWindow : Window
         if (e.Key is VirtualKey.Space or VirtualKey.Escape)
         {
             e.Handled = true;
-            Close();
+            CloseAnimated();
         }
+    }
+
+    private void RunOpenAnimation()
+    {
+        try
+        {
+            _root.Opacity = 0;
+            _scale.ScaleX = 0.86;
+            _scale.ScaleY = 0.86;
+            _translate.Y = 26;
+
+            var sb = new Storyboard();
+            AddAnim(sb, _root, "Opacity", 0, 1, 200);
+            AddAnim(sb, _scale, "ScaleX", 0.86, 1, 240);
+            AddAnim(sb, _scale, "ScaleY", 0.86, 1, 240);
+            AddAnim(sb, _translate, "Y", 26, 0, 260);
+            sb.Begin();
+        }
+        catch { _root.Opacity = 1; }
+    }
+
+    private static void AddAnim(Storyboard sb, DependencyObject target, string property, double from, double to, int ms)
+    {
+        var anim = new DoubleAnimation
+        {
+            From = from, To = to,
+            Duration = new Duration(TimeSpan.FromMilliseconds(ms)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        Storyboard.SetTarget(anim, target);
+        Storyboard.SetTargetProperty(anim, property);
+        sb.Children.Add(anim);
+    }
+
+    private void CloseAnimated()
+    {
+        if (_closing) return;
+        _closing = true;
+        try
+        {
+            var sb = new Storyboard();
+            AddAnim(sb, _root, "Opacity", _root.Opacity, 0, 140);
+            var sx = new DoubleAnimation { To = 0.9, Duration = new Duration(TimeSpan.FromMilliseconds(160)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            Storyboard.SetTarget(sx, _scale); Storyboard.SetTargetProperty(sx, "ScaleX"); sb.Children.Add(sx);
+            var sy = new DoubleAnimation { To = 0.9, Duration = new Duration(TimeSpan.FromMilliseconds(160)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            Storyboard.SetTarget(sy, _scale); Storyboard.SetTargetProperty(sy, "ScaleY"); sb.Children.Add(sy);
+            sb.Completed += (_, _) => { try { Close(); } catch { } };
+            sb.Begin();
+        }
+        catch { Close(); }
     }
 
     private void CenterOnScreen()

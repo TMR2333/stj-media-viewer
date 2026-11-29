@@ -43,18 +43,29 @@ public sealed partial class SoundLibraryPage : Page
     private Rectangle? _playheadLine;
     private string? _outputFolder;
     private SoundRow? _selected;
+    private bool _activeIsTimeline;
+    private bool _playheadDragging;
+    private SoundRow? _previewRow;
 
     public SoundLibraryPage()
     {
         InitializeComponent();
         Unloaded += (_, _) => StopPlayback();
+        TimelineCanvas.PointerPressed += TimelineCanvas_PointerPressed;
+        TimelineCanvas.PointerMoved += TimelineCanvas_PointerMoved;
+        TimelineCanvas.PointerReleased += TimelineCanvas_PointerReleased;
     }
 
     /// <summary>由 ShellPage 的空格全局处理调用（Grid 会吞空格，所以统一在根上兜）。</summary>
     public bool TryToggleTimeline()
     {
-        if (_clips.Count == 0) return false;
         if (FocusManager.GetFocusedElement() is TextBox or ComboBox) return false;
+        if (_clips.Count == 0)
+        {
+            if (_playing && !_activeIsTimeline) { StopPlayback(); return true; }
+            PlaySelected();
+            return true;
+        }
         ToggleTimeline();
         return true;
     }
@@ -70,11 +81,40 @@ public sealed partial class SoundLibraryPage : Page
 
     private void SoundGrid_ItemClick(object sender, ItemClickEventArgs e)
     {
+        // 单击只选中；播放用双击或空格。
         if (e.ClickedItem is not SoundRow row) return;
         _selected = row;
         ShowDetails(row);
-        ViewModel.Play(row);
+        ViewModel.StopPreview();
+        StopPlayback();
     }
+
+    private void SoundGrid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => PlaySelected();
+
+    private void PlaySelected()
+    {
+        if (_selected is null) return;
+        _activeIsTimeline = false;
+        _previewRow = _selected;
+        _playing = true;
+        try
+        {
+            _player ??= new MediaPlayer();
+            _player.Source = MediaSource.CreateFromUri(new Uri(_selected.Item.FullPath));
+            _player.MediaEnded -= Preview_MediaEnded;
+            _player.MediaEnded += Preview_MediaEnded;
+            _player.Play();
+            CurrentSoundText.Text = "播放：" + _selected.Name;
+            UpdatePlayButton();
+        }
+        catch (Exception ex) { Log.Warn("音效播放失败", ex); }
+    }
+
+    private void Preview_MediaEnded(MediaPlayer sender, object args) => DispatcherQueue.TryEnqueue(() =>
+    {
+        _playing = false;
+        UpdatePlayButton();
+    });
 
     private void ShowDetails(SoundRow row)
     {
@@ -358,37 +398,43 @@ public sealed partial class SoundLibraryPage : Page
 
     private void DrawRuler(double width)
     {
-        for (var i = TimelineCanvas.Children.Count - 1; i >= 0; i--)
-            if (TimelineCanvas.Children[i] is TextBlock or Line) TimelineCanvas.Children.RemoveAt(i);
-
-        const int step = 10; // 每 10 秒一个刻度
-        for (var t = 0; t * PxPerSec <= width; t += step)
-        {
-            var x = t * PxPerSec;
-            var line = new Line
-            {
-                X1 = x, X2 = x, Y1 = 24, Y2 = 30,
-                Stroke = (Brush)Application.Current.Resources["AppDividerBrush"],
-                StrokeThickness = 1,
-                IsHitTestVisible = false,
-            };
-            TimelineCanvas.Children.Add(line);
-            var label = new TextBlock
-            {
-                Text = TimeSpan.FromSeconds(t).ToString(@"m\:ss"),
-                FontSize = 10,
-                Opacity = 0.7,
-                IsHitTestVisible = false,
-            };
-            Canvas.SetLeft(label, x + 3);
-            Canvas.SetTop(label, 4);
-            TimelineCanvas.Children.Add(label);
-        }
+        // 时间刻度合并到每个素材块内部，画布上不再单独画标尺。
     }
 
     private double TotalSeconds => _clips.Count == 0 ? 0 : _clips.Max(c => c.Start + c.Duration);
 
     private void TimelineCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => Relayout();
+
+    private void TimelineCanvas_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        _playheadDragging = true;
+        TimelineCanvas.CapturePointer(e.Pointer);
+        SetPlayheadFromPointer(e);
+        e.Handled = true;
+    }
+
+    private void TimelineCanvas_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_playheadDragging) return;
+        SetPlayheadFromPointer(e);
+        e.Handled = true;
+    }
+
+    private void TimelineCanvas_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        _playheadDragging = false;
+        TimelineCanvas.ReleasePointerCapture(e.Pointer);
+        if (_playing && _activeIsTimeline) StartFrom(_playhead, restart: true);
+        e.Handled = true;
+    }
+
+    private void SetPlayheadFromPointer(PointerRoutedEventArgs e)
+    {
+        var x = e.GetCurrentPoint(TimelineCanvas).Position.X;
+        _playhead = Math.Max(0, Math.Min(Math.Max(TotalSeconds, 1), x / PxPerSec));
+        if (_playheadLine is not null) Canvas.SetLeft(_playheadLine, _playhead * PxPerSec);
+        UpdateTimelineText();
+    }
 
     private void TimelineCanvas_Tapped(object sender, TappedRoutedEventArgs e)
     {
@@ -401,12 +447,22 @@ public sealed partial class SoundLibraryPage : Page
 
     // ============================================================ 时间轴播放（Audition 风格）
 
-    private void TimelinePlay_Click(object sender, RoutedEventArgs e) => ToggleTimeline();
+    private void TimelinePlay_Click(object sender, RoutedEventArgs e)
+    {
+        if (_playing)
+        {
+            StopPlayback(keepHead: true);
+            return;
+        }
+        if (_activeIsTimeline && _clips.Count > 0) { StartFrom(_playhead, restart: true); return; }
+        if (_previewRow is not null) { _selected = _previewRow; PlaySelected(); return; }
+        if (_clips.Count > 0) ToggleTimeline();
+    }
 
     private void ToggleTimeline()
     {
         if (_clips.Count == 0) { UpdateTimelineText(); return; }
-        if (_playing) { StopPlayback(keepHead: true); return; }
+        if (_playing && _activeIsTimeline) { StopPlayback(keepHead: true); return; }
         StartFrom(_playhead, restart: true);
     }
 
@@ -425,6 +481,7 @@ public sealed partial class SoundLibraryPage : Page
         }
         var clip = _clips[idx];
         _playhead = seconds;
+        _activeIsTimeline = true;
 
         try
         {
@@ -493,6 +550,12 @@ public sealed partial class SoundLibraryPage : Page
     {
         TimelinePlayGlyph.Glyph = _playing ? "\uE769" : "\uE768";
         TimelinePlayText.Text = _playing ? "暂停" : "播放";
+        if (!_activeIsTimeline && _previewRow is not null && _playing)
+            CurrentSoundText.Text = "播放：" + _previewRow.Name;
+        else if (_playing)
+            CurrentSoundText.Text = "时间轴播放中";
+        else if (!_playing)
+            CurrentSoundText.Text = "未在播放";
     }
 
     private void UpdateTimelineText()

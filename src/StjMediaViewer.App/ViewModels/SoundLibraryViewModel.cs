@@ -97,6 +97,8 @@ public sealed partial class SoundLibraryViewModel : ObservableObject
         OnPropertyChanged(nameof(EmptyVisibility));
     }
 
+    public void StopPreview() => SoundService.Stop();
+
     public void Play(SoundRow row)
     {
         SoundService.Play(row.Item.FullPath);

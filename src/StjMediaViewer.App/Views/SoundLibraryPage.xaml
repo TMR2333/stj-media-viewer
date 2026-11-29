@@ -48,6 +48,7 @@
                           SelectionMode="Single"
                           IsItemClickEnabled="True"
                           ItemClick="SoundGrid_ItemClick"
+                          DoubleTapped="SoundGrid_DoubleTapped"
                           CanDragItems="True"
                           DragItemsStarting="SoundGrid_DragItemsStarting"
                           Padding="0,2,0,2">
@@ -143,6 +144,9 @@
                 <Grid Grid.Row="0">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="时间轴" Style="{ThemeResource AppSubtitleTextStyle}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CurrentSoundText" Text="未在播放" Style="{ThemeResource AppMicroTextStyle}"
+                                   VerticalAlignment="Center" Foreground="{ThemeResource TextSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="280" />
                         <Button x:Name="TimelinePlayButton" Style="{ThemeResource AppSubtleButtonStyle}"
                                 Click="TimelinePlay_Click" ToolTipService.ToolTip="播放 / 暂停（空格），从播放头开始">
                             <StackPanel Orientation="Horizontal" Spacing="6">
