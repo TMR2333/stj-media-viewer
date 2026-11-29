@@ -29,6 +29,8 @@ public sealed class SoundCard : UserControl
     private readonly Canvas _ruler = new() { Height = 12, IsHitTestVisible = false };
     private readonly Rectangle _playhead;
     private readonly TranslateTransform _playheadX = new();
+    private readonly Rectangle _hoverLine;
+    private readonly TranslateTransform _hoverX = new();
     private readonly TextBlock _name;
     private readonly TextBlock _duration;
     private double _progress;
@@ -56,9 +58,21 @@ public sealed class SoundCard : UserControl
         _playhead.RenderTransform = _playheadX;
         _playhead.VerticalAlignment = VerticalAlignment.Stretch;
         _playhead.Margin = new Thickness(0, 0, 0, 0);
+        _hoverLine = new Rectangle
+        {
+            Width = 2,
+            Fill = (Brush)Application.Current.Resources["AccentBrush"],
+            Opacity = 0.35,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            RenderTransform = _hoverX,
+        };
         var waveHost = new Grid { Height = 64 };
         waveHost.Children.Add(_wave);
         waveHost.Children.Add(_ruler);
+        waveHost.Children.Add(_hoverLine);
         waveHost.Children.Add(_playhead);
 
         var stack = new StackPanel { Spacing = 3 };
@@ -83,6 +97,7 @@ public sealed class SoundCard : UserControl
         {
             _dragging = true;
             _root.CapturePointer(e.Pointer);
+            _hoverLine.Visibility = Visibility.Collapsed;
             ApplyPointer(e, solid: true);
             if (Sound is SoundRow row)
             {
@@ -93,15 +108,16 @@ public sealed class SoundCard : UserControl
         };
         _root.PointerEntered += (_, e) =>
         {
-            if (!_dragging) ApplyPointer(e, solid: false);
+            if (!_dragging) UpdateHover(e);
         };
         _root.PointerExited += (_, _) =>
         {
-            if (!_dragging && _playhead.Opacity < 1) _playhead.Visibility = Visibility.Collapsed;
+            if (!_dragging) _hoverLine.Visibility = Visibility.Collapsed;
         };
         _root.PointerMoved += (_, e) =>
         {
-            ApplyPointer(e, solid: _dragging);
+            if (_dragging) ApplyPointer(e, solid: true);
+            else UpdateHover(e);
             if (_dragging) e.Handled = true;
         };
         _root.PointerReleased += (_, e) =>
@@ -151,6 +167,15 @@ public sealed class SoundCard : UserControl
         if (_root.ActualWidth <= 0) return;
         var x = Math.Max(0, (_root.ActualWidth - 16) * _progress);
         _playheadX.X = x; // 只改渲染变换，拖动时不触发布局，避免一卡一卡
+    }
+
+    private void UpdateHover(PointerRoutedEventArgs e)
+    {
+        if (_root.ActualWidth <= 0) return;
+        var w = Math.Max(1, _root.ActualWidth - 16);
+        var x = Math.Clamp(e.GetCurrentPoint(_root).Position.X - 8, 0, w);
+        _hoverX.X = x;
+        _hoverLine.Visibility = Visibility.Visible;
     }
 
     private void ApplyPointer(PointerRoutedEventArgs e, bool solid)
