@@ -56,15 +56,15 @@ import com.stjarna.mediaviewer.scan.ThumbnailLoader
 
 /** 网格密度 → 卡片目标宽度。 */
 fun cardWidthFor(density: String) = when (density) {
-    "small" -> 86.dp
-    "large" -> 180.dp
-    else -> 128.dp
+    "small" -> 116.dp
+    "large" -> 220.dp
+    else -> 160.dp
 }
 
 fun thumbTargetFor(density: String) = when (density) {
-    "small" -> 200
-    "large" -> 560
-    else -> 380
+    "small" -> 320
+    "large" -> 760
+    else -> 520
 }
 
 @Composable
@@ -139,7 +139,7 @@ fun AssetCard(
     Card(
         modifier = Modifier
             .width(cardWidthFor(density))
-            .padding(3.dp)
+            .padding(4.dp)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(

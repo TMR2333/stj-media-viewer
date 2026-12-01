@@ -7,6 +7,14 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer-macos>。
 > 本文件中涉及 macOS 的条目均为历史记录，不再随本仓库更新。
 
+## v1.37.1 — 2026-12-01
+
+### Android 0.6.1
+
+- 素材卡片放大：默认 128→160dp、小 116dp、大 220dp；缩略图请求尺寸同步提高（更清晰）。
+- 刷新时过滤无法加载的文件：扫描阶段校验（0 字节/不可读/SAF 打不开/图片无法解码出尺寸/视频无法解析时长），不再把坏文件刷进库；RAW 走内嵌预览不做尺寸校验。
+- 界面保持 Material 3（Material You）规范；安卓端是 Kotlin + Jetpack Compose，不是 Flutter，后续按 Material 3 继续收敛。
+
 ## v1.37.0 — 2026-12-01
 
 ### Android 0.6.0
