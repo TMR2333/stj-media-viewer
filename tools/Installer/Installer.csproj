@@ -16,12 +16,16 @@
     <ApplicationIcon>installer.ico</ApplicationIcon>
 <<<<<<< ours
 <<<<<<< ours
+<<<<<<< ours
     <Version>1.36.4</Version>
 =======
     <Version>1.37.1</Version>
 >>>>>>> theirs
 =======
     <Version>1.37.2</Version>
+>>>>>>> theirs
+=======
+    <Version>1.37.3</Version>
 >>>>>>> theirs
     <Company>Stjarna Perspective</Company>
     <Product>STJ Media Viewer</Product>

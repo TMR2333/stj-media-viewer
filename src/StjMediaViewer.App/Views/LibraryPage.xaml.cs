@@ -2253,15 +2253,48 @@ public sealed partial class LibraryPage : Page
     /// <summary>把合并组封面展开成组内成员（删除/批量操作前用）。</summary>
     private async Task<IReadOnlyList<MediaAsset>> ExpandTargetsAsync(IReadOnlyList<MediaAsset> assets)
     {
+        IReadOnlyList<MediaAsset> expanded = assets;
         try
         {
-            return await SelectionExpander.ExpandMergeGroupsAsync(AppServices.Store, assets);
+            expanded = await SelectionExpander.ExpandMergeGroupsAsync(AppServices.Store, assets);
         }
         catch (Exception ex)
         {
             Log.Warn("展开合并组失败", ex);
-            return assets;
         }
+
+        // 再展开扫描期的 RAW+JPG 配对：折叠/单独显示时只勾中其中一张，另一张也要一起删。
+        var map = new Dictionary<string, MediaAsset>(StringComparer.OrdinalIgnoreCase);
+        foreach (var a in expanded)
+            if (!string.IsNullOrWhiteSpace(a.FullPath)) map[a.FullPath] = a;
+
+        foreach (var asset in expanded.ToList())
+        {
+            foreach (var companion in asset.CompanionPaths)
+            {
+                if (string.IsNullOrWhiteSpace(companion) || map.ContainsKey(companion)) continue;
+                if (!File.Exists(companion)) continue;
+                var info = new FileInfo(companion);
+                var raw = StjMediaViewer.Core.Models.RawFormat.None;
+                var ext = Path.GetExtension(companion).ToLowerInvariant();
+                var isRaw = ext is ".arw" or ".srf" or ".sr2" or ".cr2" or ".cr3" or ".nef" or ".nrw"
+                    or ".raf" or ".orf" or ".rw2" or ".pef" or ".srw" or ".x3f" or ".dng" or ".iiq"
+                    or ".mos" or ".gpr" or ".3fr";
+                map[companion] = new MediaAsset
+                {
+                    Id = StjMediaViewer.Core.Scanning.LibraryScanner.MakeId(companion),
+                    FullPath = companion,
+                    FileName = info.Name,
+                    SizeBytes = info.Length,
+                    FileModified = info.LastWriteTimeUtc,
+                    Kind = isRaw ? MediaKind.Image : MediaKind.Image,
+                    FormatCode = ext.TrimStart('.').ToUpperInvariant(),
+                    RawFormat = raw,
+                    GroupId = asset.GroupId,
+                };
+            }
+        }
+        return map.Values.ToList();
     }
 
     /// <summary>是否是 JPEG 成员（非 RAW，格式 JPEG/JPG 或扩展名 .jpg/.jpeg）。</summary>
