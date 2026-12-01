@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.stjarna.mediaviewer.StjApp
 import com.stjarna.mediaviewer.core.MediaAsset
+import com.stjarna.mediaviewer.util.CloudProgress
 import com.stjarna.mediaviewer.vm.LibraryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -190,6 +191,7 @@ class CloudAlbumViewModel(app: Application) : AndroidViewModel(app) {
         val targetDir = File(app.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "STJ云相册")
         viewModelScope.launch(Dispatchers.IO) {
             _state.value = _state.value.copy(busy = true, status = "正在下载 0/${selected.size}…")
+            CloudProgress.start(app, "云相册下载")
             var ok = 0
             var failed = 0
             for ((index, entry) in selected.withIndex()) {
@@ -200,7 +202,9 @@ class CloudAlbumViewModel(app: Application) : AndroidViewModel(app) {
                         android.media.MediaScannerConnection.scanFile(app, arrayOf(file.absolutePath), null, null)
                     }
                     .onFailure { failed++ }
+                CloudProgress.update(app, index + 1, selected.size, "下载 ${index + 1}/${selected.size}：${entry.name}")
             }
+            CloudProgress.finish(app, "已下载 $ok 个，失败 $failed 个")
             _state.value = _state.value.copy(busy = false, status = "已下载 $ok 个文件" + if (failed > 0) "（失败 $failed）" else "")
             // 添加/刷新本地素材库根目录并扫描
             val lib = libraryVm
@@ -221,8 +225,10 @@ class CloudAlbumViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val dir = _state.value.path
+        val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             _state.value = _state.value.copy(busy = true, status = "正在上传 0/${assets.size}…")
+            CloudProgress.start(app, "云相册上传")
             var files = 0
             var failed = 0
             assets.forEachIndexed { index, asset ->
@@ -234,7 +240,9 @@ class CloudAlbumViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { repo.upload(c, list, dir) }
                     .onSuccess { files += it }
                     .onFailure { failed++ }
+                CloudProgress.update(app, index + 1, assets.size, "上传 ${index + 1}/${assets.size}：${asset.fileName}")
             }
+            CloudProgress.finish(app, "已上传 $files 个文件")
             _state.value = _state.value.copy(busy = false, status = "已上传 $files 个文件" + if (failed > 0) "（失败 $failed 项）" else "")
             if (failed == 0) refresh(dir)
         }

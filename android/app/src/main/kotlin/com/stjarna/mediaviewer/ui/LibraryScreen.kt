@@ -1,5 +1,11 @@
 package com.stjarna.mediaviewer.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -110,6 +116,10 @@ fun LibraryScreen(
                 }
             } else {
                 TopAppBar(
+                    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
                     title = {
                         Text(
                             if (state.selection.isEmpty()) {
@@ -170,15 +180,19 @@ fun LibraryScreen(
             }
         },
         bottomBar = {
-            if (state.selection.isNotEmpty()) SelectionBar(vm)
+            AnimatedVisibility(
+                visible = state.selection.isNotEmpty(),
+                enter = slideInVertically(tween(220)) { it } + fadeIn(tween(180)),
+                exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(140)),
+            ) { SelectionBar(vm) }
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(cardWidthFor(state.density) + 8.dp),
-                contentPadding = PaddingValues(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 state = rememberLazyGridState(),
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -194,6 +208,7 @@ fun LibraryScreen(
                     }
                 }
                 items(state.filtered, key = { it.id }) { asset ->
+                    androidx.compose.foundation.layout.Box(Modifier.animateItem()) {
                     AssetCard(
                         asset = asset,
                         selected = asset.id in state.selection,
@@ -205,6 +220,7 @@ fun LibraryScreen(
                         },
                         onLongClick = { vm.toggleSelect(asset.id) },
                     )
+                    }
                 }
                 if (state.filtered.isEmpty() && !state.loading) {
                     item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {

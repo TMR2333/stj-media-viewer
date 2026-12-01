@@ -20,6 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -55,10 +57,27 @@ fun FullscreenViewer(
     ) {
         var scale by remember { mutableStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
+        var backProgress by remember { mutableFloatStateOf(0f) }
+
+        // 预测性返回：手势进行中按进度缩小/淡出，松开返回上一页，取消则复位
+        androidx.activity.compose.PredictiveBackHandler { progress ->
+            try {
+                progress.collect { p -> backProgress = p.progress }
+                onClose()
+            } catch (_: CancellationException) {
+                backProgress = 0f
+            }
+        }
 
         Box(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    val p = backProgress.coerceIn(0f, 1f)
+                    scaleX = 1f - 0.08f * p
+                    scaleY = 1f - 0.08f * p
+                    alpha = 1f - 0.5f * p
+                }
                 .background(Color.Black)
                 .clipToBounds()
                 .pointerInput(Unit) {
