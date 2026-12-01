@@ -2134,7 +2134,9 @@ public sealed partial class LibraryPage : Page
         var deleteItem = new MenuFlyoutItem { Text = "删除到回收站（所选）" };
         deleteItem.Click += async (_, _) =>
         {
-            var targets = TargetAssets(item);
+            // 关键：先把选中项展开成完整素材（RAW+JPG 配对/合并组），
+            // 否则折叠视图里只选中了 JPG 封面，删完 RAW 还留在磁盘上。
+            var targets = await ExpandTargetsAsync(TargetAssets(item));
             if (targets.Count == 0) return;
             var bytes = targets.Sum(a => a.SizeBytes);
             var ok = await AppServices.Dialogs.ConfirmAsync(
