@@ -31,9 +31,13 @@ internal static class Program
     private const string AppName = "STJ Media Viewer";
     private const string AppId = "StjMediaViewer";
 <<<<<<< ours
+<<<<<<< ours
     private const string Version = "1.36.4";
 =======
     private const string Version = "1.37.1";
+>>>>>>> theirs
+=======
+    private const string Version = "1.37.2";
 >>>>>>> theirs
     private const string Publisher = "Stjarna Perspective";
     private const string ExeName = "StjMediaViewer.exe";
