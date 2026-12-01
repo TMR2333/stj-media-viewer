@@ -22,8 +22,13 @@ android {
         applicationId = "com.stjarna.mediaviewer"
         minSdk = 26
         targetSdk = 36
+<<<<<<< ours
         versionCode = 5
         versionName = "0.5.0"
+=======
+        versionCode = 7
+        versionName = "0.6.1"
+>>>>>>> theirs
 
         vectorDrawables { useSupportLibrary = true }
     }

@@ -1,6 +1,8 @@
 package com.stjarna.mediaviewer.scan
 
 import android.content.ContentUris
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -8,6 +10,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.stjarna.mediaviewer.core.FormatCatalog
 import com.stjarna.mediaviewer.core.LibraryRoot
 import com.stjarna.mediaviewer.core.MediaAsset
+import com.stjarna.mediaviewer.core.MediaKind
 import com.stjarna.mediaviewer.data.CatalogDb
 import com.stjarna.mediaviewer.data.LibraryRootFactory
 import com.stjarna.mediaviewer.data.SettingsStore
@@ -75,6 +78,11 @@ class MediaScanner(
                 skipped++
                 return@forEachIndexed
             }
+            // 刷新时不要把打不开/损坏/0 字节的文件放进库（之前会出现"无法加载"的卡片）
+            if (!isLoadable(file)) {
+                skipped++
+                return@forEachIndexed
+            }
             val asset = try {
                 metadata.read(file, root.id)
             } catch (ex: Exception) {
@@ -105,6 +113,59 @@ class MediaScanner(
         val total = db.loadAllAssets().count { it.libraryId == root.id }
         onProgress(ScanProgress("完成", files.size, files.size))
         ScanResult(files.size, total, skipped, errors, elapsed, source)
+    }
+
+    // ------------------------------------------------------------------ 校验
+
+    /** 扫描阶段的可加载性校验：读得到 + 能解码（图片）/能探测（视频），避免索引进坏文件。 */
+    private fun isLoadable(file: DiscoveredFile): Boolean {
+        if (file.sizeBytes <= 0L) return false
+        val info = FormatCatalog.detect(file.displayName)
+        if (info.kind == MediaKind.Unknown) return false
+
+        // 1) 能打开
+        val uri = file.contentUri?.let { Uri.parse(it) }
+        if (uri != null) {
+            val ok = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { it.read() } ?: return false
+                true
+            }.getOrDefault(false)
+            if (!ok) return false
+        } else {
+            val f = File(file.path)
+            if (!f.isFile || !f.canRead() || f.length() <= 0L) return false
+        }
+
+        // 2) 图片：BitmapFactory 能读出尺寸（RAW 走内嵌预览，不做这项）
+        if (info.kind == MediaKind.Image && info.rawFormat == com.stjarna.mediaviewer.core.RawFormat.None) {
+            val ext = file.displayName.substringAfterLast('.', "").lowercase()
+            val decodable = ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "tif", "tiff")
+            if (decodable) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                val ok = runCatching {
+                    if (uri != null) {
+                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    } else {
+                        BitmapFactory.decodeFile(file.path, bounds)
+                    }
+                    bounds.outWidth > 0 && bounds.outHeight > 0
+                }.getOrDefault(false)
+                if (!ok) return false
+            }
+        }
+
+        // 3) 视频：能被系统解复用（避免索引一堆播放不了的视频）
+        if (info.kind == MediaKind.Video) {
+            val retriever = MediaMetadataRetriever()
+            val ok = runCatching {
+                if (uri != null) retriever.setDataSource(context, uri) else retriever.setDataSource(file.path)
+                !retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION).isNullOrBlank()
+            }.getOrDefault(false)
+            runCatching { retriever.release() }
+            if (!ok) return false
+        }
+
+        return true
     }
 
     // ------------------------------------------------------------------ 发现

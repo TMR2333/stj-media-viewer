@@ -5,10 +5,17 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>StjMediaViewer.App</RootNamespace>
     <AssemblyName>StjMediaViewer</AssemblyName>
+<<<<<<< ours
     <Version>1.36.4</Version>
     <AssemblyVersion>1.36.4.0</AssemblyVersion>
     <FileVersion>1.36.4.0</FileVersion>
     <InformationalVersion>1.36.4</InformationalVersion>
+=======
+    <Version>1.37.1</Version>
+    <AssemblyVersion>1.37.1.0</AssemblyVersion>
+    <FileVersion>1.37.1.0</FileVersion>
+    <InformationalVersion>1.37.1</InformationalVersion>
+>>>>>>> theirs
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

@@ -14,7 +14,11 @@
     <AssemblyName>STJMediaViewer-Setup</AssemblyName>
     <RootNamespace>StjMediaViewer.Installer</RootNamespace>
     <ApplicationIcon>installer.ico</ApplicationIcon>
+<<<<<<< ours
     <Version>1.36.4</Version>
+=======
+    <Version>1.37.1</Version>
+>>>>>>> theirs
     <Company>Stjarna Perspective</Company>
     <Product>STJ Media Viewer</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
