@@ -99,6 +99,7 @@ internal static class Program
 <<<<<<< ours
 <<<<<<< ours
 <<<<<<< ours
+<<<<<<< ours
     private const string Version = "1.36.4";
 =======
     private const string Version = "1.37.1";
@@ -108,6 +109,9 @@ internal static class Program
 >>>>>>> theirs
 =======
     private const string Version = "1.37.3";
+>>>>>>> theirs
+=======
+    private const string Version = "1.37.4";
 >>>>>>> theirs
 
     private static string DefaultDataDir() => Path.Combine(

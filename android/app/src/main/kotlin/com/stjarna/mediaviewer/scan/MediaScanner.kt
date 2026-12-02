@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.stjarna.mediaviewer.core.FormatCatalog
 import com.stjarna.mediaviewer.core.LibraryRoot
@@ -109,10 +110,30 @@ class MediaScanner(
             if (stale.isNotEmpty()) db.deleteAssets(stale)
         }
 
+        // 刷新时顺手清掉"库里还留着、但文件已经不在了"的记录（存量坏卡片来源）
+        val alive = db.loadAllAssets().filter { it.libraryId == root.id }
+        val dead = alive.filter { !stillThere(it) }.map { it.id }
+        if (dead.isNotEmpty()) {
+            db.deleteAssets(dead)
+            Log.i("MediaScanner", "清理失效记录 ${dead.size} 条")
+        }
+
         val elapsed = System.currentTimeMillis() - started
         val total = db.loadAllAssets().count { it.libraryId == root.id }
         onProgress(ScanProgress("完成", files.size, files.size))
         ScanResult(files.size, total, skipped, errors, elapsed, source)
+    }
+
+    private fun stillThere(asset: MediaAsset): Boolean {
+        if (!asset.contentUri.isNullOrBlank()) {
+            val ok = runCatching {
+                context.contentResolver.openInputStream(Uri.parse(asset.contentUri))?.use { it.read() } != null
+            }.getOrDefault(false)
+            if (ok) return true
+        }
+        if (asset.fullPath.isBlank()) return false
+        val f = File(asset.fullPath)
+        return f.isFile && f.canRead() && f.length() > 0
     }
 
     // ------------------------------------------------------------------ 校验

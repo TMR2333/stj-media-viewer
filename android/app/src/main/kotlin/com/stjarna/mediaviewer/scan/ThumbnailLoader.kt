@@ -43,10 +43,13 @@ class ThumbnailLoader(private val context: Context) {
         else -> null
     }
 
-    private fun openStream(asset: MediaAsset) = if (asset.contentUri != null) {
-        context.contentResolver.openInputStream(Uri.parse(asset.contentUri))
-    } else {
-        File(asset.fullPath).inputStream()
+    private fun openStream(asset: MediaAsset): java.io.InputStream? {
+        if (asset.contentUri != null) {
+            val s = runCatching { context.contentResolver.openInputStream(Uri.parse(asset.contentUri)) }.getOrNull()
+            if (s != null) return s
+        }
+        // MediaStore 的 contentUri 可能已失效（文件被移动/重建索引），回退到真实路径
+        return runCatching { File(asset.fullPath).inputStream() }.getOrNull()
     }
 
     private fun decodeImage(asset: MediaAsset, targetPx: Int): Bitmap? {
