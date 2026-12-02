@@ -369,14 +369,15 @@ fun DetailSheet(asset: MediaAsset, vm: LibraryViewModel, onDismiss: () -> Unit) 
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
-                        Text(" 分享")
+                        Text("分享", maxLines = 1, style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
                         onClick = { AssetActions.openWith(context, asset) },
                         modifier = Modifier.weight(1f),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
                     ) {
                         Icon(Icons.Filled.OpenInNew, null, Modifier.size(18.dp))
-                        Text(" 用其他方式打开")
+                        Text("用其他方式打开", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

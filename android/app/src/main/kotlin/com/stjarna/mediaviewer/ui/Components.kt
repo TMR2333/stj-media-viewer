@@ -138,7 +138,7 @@ fun AssetCard(
     val scheme = MaterialTheme.colorScheme
     Card(
         modifier = Modifier
-            .width(cardWidthFor(density))
+            .fillMaxWidth()
             .padding(4.dp)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.extraLarge,

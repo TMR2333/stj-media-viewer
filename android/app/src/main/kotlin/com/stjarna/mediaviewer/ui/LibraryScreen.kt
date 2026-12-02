@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -187,9 +188,11 @@ fun LibraryScreen(
             ) { SelectionBar(vm) }
         },
     ) { padding ->
+        val screenDp = LocalConfiguration.current.screenWidthDp
+        val columns = ((screenDp - 16) / (cardWidthFor(state.density).value + 4)).toInt().coerceAtLeast(2)
         Box(Modifier.padding(padding).fillMaxSize()) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(cardWidthFor(state.density) + 8.dp),
+                columns = GridCells.Fixed(columns),
                 contentPadding = PaddingValues(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
