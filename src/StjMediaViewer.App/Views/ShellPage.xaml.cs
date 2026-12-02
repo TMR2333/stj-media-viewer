@@ -506,7 +506,7 @@ public sealed partial class ShellPage : Page
                     Percent = p.Percent,
                     Text = $"{library.Name} · {p.Phase} · {p.Processed}/{p.Total}",
                 }));
-                var result = await AppServices.Library.ScanLibraryAsync(library, new ScanOptions(), progress);
+                var result = await AppServices.Library.ScanLibraryAsync(library, AppServices.NewScanOptions(), progress);
                 added += result.Added;
                 found += result.MediaFound;
             }
@@ -554,7 +554,7 @@ public sealed partial class ShellPage : Page
                 Text = $"{p.Phase} · {p.Processed}/{p.Total} · {Path.GetFileName(p.CurrentPath ?? "")}",
             }));
 
-            var result = await AppServices.Library.ScanLibraryAsync(root, new ScanOptions(), progress);
+            var result = await AppServices.Library.ScanLibraryAsync(root, AppServices.NewScanOptions(), progress);
             AppEvents.ReportScan(new ScanStatus
             {
                 IsActive = false,

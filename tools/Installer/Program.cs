@@ -34,6 +34,7 @@ internal static class Program
 <<<<<<< ours
 <<<<<<< ours
 <<<<<<< ours
+<<<<<<< ours
     private const string Version = "1.36.4";
 =======
     private const string Version = "1.37.1";
@@ -46,6 +47,9 @@ internal static class Program
 >>>>>>> theirs
 =======
     private const string Version = "1.37.4";
+>>>>>>> theirs
+=======
+    private const string Version = "1.37.5";
 >>>>>>> theirs
     private const string Publisher = "Stjarna Perspective";
     private const string ExeName = "StjMediaViewer.exe";

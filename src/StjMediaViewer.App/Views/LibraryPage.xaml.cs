@@ -2430,7 +2430,7 @@ public sealed partial class LibraryPage : Page
                 Text = $"{p.Phase} · {p.Processed}/{p.Total} · {Path.GetFileName(p.CurrentPath ?? "")}",
             }));
 
-            var result = await AppServices.Library.ScanLibraryAsync(root, new ScanOptions(), progress);
+            var result = await AppServices.Library.ScanLibraryAsync(root, AppServices.NewScanOptions(), progress);
 
             AppEvents.ReportScan(new ScanStatus
             {

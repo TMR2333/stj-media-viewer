@@ -279,6 +279,24 @@ public sealed class LibraryScanner : ILibraryScanner
         public int Skipped;
     }
 
+    /// <summary>路径是否落在用户排除的文件夹里（自身或子目录）。</summary>
+    private static bool IsExcluded(string path, ScanOptions options)
+    {
+        if (options.ExcludedFolders.Count == 0) return false;
+        string full;
+        try { full = Path.GetFullPath(path).TrimEnd('\\'); } catch { return false; }
+        foreach (var raw in options.ExcludedFolders)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string root;
+            try { root = Path.GetFullPath(raw).TrimEnd('\\'); } catch { continue; }
+            if (root.Length == 0) continue;
+            if (full.Equals(root, StringComparison.OrdinalIgnoreCase)) return true;
+            if (full.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
     private List<Candidate> Enumerate(
         string rootPath, ScanOptions options, Action<ScanProgress> report, ScanCounters counter, CancellationToken ct)
     {
@@ -291,6 +309,7 @@ public sealed class LibraryScanner : ILibraryScanner
         {
             ct.ThrowIfCancellationRequested();
             var dir = stack.Pop();
+            if (IsExcluded(dir, options)) { counter.Skipped++; continue; }
 
             string[] files;
             string[] subdirs;

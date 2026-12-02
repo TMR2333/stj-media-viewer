@@ -290,7 +290,7 @@ public sealed partial class OnboardingPage : Page
                 LibraryHint.Text = $"{p.Phase} · {p.Processed}/{p.Total} · {Path.GetFileName(p.CurrentPath ?? "")}";
             });
 
-            var result = await AppServices.Library.ScanLibraryAsync(root, new ScanOptions(), progress);
+            var result = await AppServices.Library.ScanLibraryAsync(root, AppServices.NewScanOptions(), progress);
             LibraryHint.Text = $"扫描完成：{result.MediaFound} 个媒体文件（新增 {result.Added}）";
             AppEvents.RaiseLibraryContentChanged();
             AppEvents.SetStatus($"素材库已建立索引：{result.MediaFound} 个文件");
