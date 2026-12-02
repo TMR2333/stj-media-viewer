@@ -61,6 +61,9 @@ public sealed class ScanOptions
     /// <summary>超过它就不要了（0 = 不限）。</summary>
     public int MaxFiles { get; set; }
     public List<string> ExtraIgnorePatterns { get; set; } = new();
+
+    /// <summary>排除的文件夹（递归跳过，且这些路径下的旧索引会在扫描后清理）。</summary>
+    public List<string> ExcludedFolders { get; set; } = new();
 }
 
 /// <summary>解码后的位图（BGRA8 紧密排列）。</summary>

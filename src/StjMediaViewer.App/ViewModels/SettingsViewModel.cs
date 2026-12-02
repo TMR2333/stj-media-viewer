@@ -265,6 +265,51 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ==================================================================================
     public ObservableCollection<LibraryItemViewModel> Libraries { get; } = new();
 
+    /// <summary>媒体库扫描时排除的文件夹。</summary>
+    public ObservableCollection<string> ExcludedFolders { get; } = new();
+
+    [ObservableProperty] private string _excludedFoldersStatus = "未排除任何文件夹";
+
+    public Visibility ExcludedEmptyVisibility => ExcludedFolders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public void LoadExcludedFolders()
+    {
+        ExcludedFolders.Clear();
+        foreach (var folder in AppServices.Settings.Current.ExcludedFolders) ExcludedFolders.Add(folder);
+        RefreshExcludedStatus();
+    }
+
+    public async Task AddExcludedFolderAsync(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        var list = AppServices.Settings.Current.ExcludedFolders;
+        if (list.Any(f => string.Equals(f, folder, StringComparison.OrdinalIgnoreCase))) return;
+        // 如果已有父目录被排除，子目录不必重复添加
+        if (list.Any(f => folder.StartsWith(f.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) return;
+        list.Add(folder);
+        await SaveAsync();
+        LoadExcludedFolders();
+        ExcludedFoldersStatus = "已排除，点「刷新」重新扫描后生效";
+    }
+
+    public async Task RemoveExcludedFolderAsync(string folder)
+    {
+        var list = AppServices.Settings.Current.ExcludedFolders;
+        var removed = list.RemoveAll(f => string.Equals(f, folder, StringComparison.OrdinalIgnoreCase));
+        if (removed == 0) return;
+        await SaveAsync();
+        LoadExcludedFolders();
+        ExcludedFoldersStatus = "已移除排除，点「刷新」重新扫描后生效";
+    }
+
+    private void RefreshExcludedStatus()
+    {
+        ExcludedFoldersStatus = ExcludedFolders.Count == 0
+            ? "未排除任何文件夹"
+            : $"已排除 {ExcludedFolders.Count} 个文件夹（扫描时跳过，重新扫描后生效）";
+        OnPropertyChanged(nameof(ExcludedEmptyVisibility));
+    }
+
     [ObservableProperty]
     private string _librarySummary = "";
 
@@ -364,6 +409,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ==================================================================================
     public async Task LoadAsync()
     {
+        LoadExcludedFolders();
         _loading = true;
         try
         {
@@ -1074,7 +1120,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 Text = $"{p.Phase} · {p.Processed}/{p.Total} · {Path.GetFileName(p.CurrentPath ?? "")}",
             }));
 
-            var result = await AppServices.Library.ScanLibraryAsync(root, new ScanOptions(), progress);
+            var result = await AppServices.Library.ScanLibraryAsync(root, AppServices.NewScanOptions(), progress);
             AppEvents.ReportScan(new ScanStatus
             {
                 IsActive = false,
@@ -1133,7 +1179,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 Percent = p.Percent,
                 Text = $"{p.Phase} · {p.Processed}/{p.Total}",
             }));
-            var result = await AppServices.Library.ScanLibraryAsync(item.Root, new ScanOptions(), progress);
+            var result = await AppServices.Library.ScanLibraryAsync(item.Root, AppServices.NewScanOptions(), progress);
             AppEvents.ReportScan(new ScanStatus { IsActive = false, Text = $"重新扫描完成：{result.MediaFound} 个媒体文件" });
             AppEvents.RaiseLibraryContentChanged();
             await RefreshLibrariesAsync();

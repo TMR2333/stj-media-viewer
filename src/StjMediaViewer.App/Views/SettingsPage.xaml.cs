@@ -123,6 +123,31 @@ public sealed partial class SettingsPage : Page
     // ==================================================================================
     //  媒体库
     // ==================================================================================
+    private async void AddExcludedFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new Windows.Storage.Pickers.FolderPicker();
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow!);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+            picker.FileTypeFilter.Add("*");
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is null) return;
+            await ViewModel.AddExcludedFolderAsync(folder.Path);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("选择排除文件夹失败", ex);
+            AppEvents.SetError($"选择文件夹失败：{ex.Message}");
+        }
+    }
+
+    private async void RemoveExcludedFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string folder })
+            await ViewModel.RemoveExcludedFolderAsync(folder);
+    }
+
     private async void AddLibrary_Click(object sender, RoutedEventArgs e)
     {
         try

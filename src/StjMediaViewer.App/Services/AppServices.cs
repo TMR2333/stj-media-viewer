@@ -29,6 +29,14 @@ namespace StjMediaViewer.App.Services;
 public static class AppServices
 {
     public static ISettingsService Settings { get; private set; } = null!;
+
+    /// <summary>统一构造扫描选项：带上设置里的排除文件夹。</summary>
+    public static StjMediaViewer.Core.Models.ScanOptions NewScanOptions()
+    {
+        var opts = new StjMediaViewer.Core.Models.ScanOptions();
+        try { opts.ExcludedFolders.AddRange(Settings.Current.ExcludedFolders); } catch { }
+        return opts;
+    }
     public static IAssetStore Store { get; private set; } = null!;
     public static ILibraryScanner Scanner { get; private set; } = null!;
     public static ILibraryService Library { get; private set; } = null!;

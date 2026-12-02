@@ -199,7 +199,7 @@ public sealed partial class CloudViewModel
             AlbumStatus = "已导入素材库：" + result.Describe();
             if (result.Messages.Count > 0) AlbumStatus += " · " + result.Messages[0];
             AppEvents.RaiseLibraryContentChanged();
-            await AppServices.Library.ScanLibraryAsync(library, new ScanOptions());
+            await AppServices.Library.ScanLibraryAsync(library, AppServices.NewScanOptions());
             AppEvents.RaiseLibraryContentChanged();
         }
         catch (Exception ex)

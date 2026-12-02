@@ -464,6 +464,61 @@
                                Style="{ThemeResource AppCaptionTextStyle}"
                                TextWrapping="Wrap"
                                Visibility="{x:Bind ViewModel.LibraryEmptyVisibility, Mode=OneWay}" />
+
+                    <Border Height="1" Background="{ThemeResource AppDividerBrush}" Margin="0,6" />
+
+                    <TextBlock Text="排除的文件夹" Style="{ThemeResource AppCaptionTextStyle}" />
+                    <TextBlock Text="这些文件夹不会进入素材库：扫描时直接跳过；已经索引过的记录会在下一次扫描时清掉。"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Background="{ThemeResource AccentSubtleBrush}"
+                                BorderBrush="{ThemeResource AccentBorderBrush}"
+                                Style="{ThemeResource AppSubtleButtonStyle}"
+                                Padding="12,2,12,2" MinHeight="30"
+                                Click="AddExcludedFolder_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8F4;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="排除文件夹" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="{x:Bind ViewModel.ExcludedFoldersStatus, Mode=OneWay}"
+                                   Style="{ThemeResource AppMicroTextStyle}"
+                                   Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="还没有排除任何文件夹。"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Foreground="{ThemeResource TextTertiaryBrush}"
+                               Visibility="{x:Bind ViewModel.ExcludedEmptyVisibility, Mode=OneWay}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.ExcludedFolders, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Background="{ThemeResource AppSurfaceAltBrush}"
+                                        BorderBrush="{ThemeResource AppCardStrokeBrush}"
+                                        BorderThickness="{ThemeResource AppCardStrokeThickness}"
+                                        CornerRadius="{ThemeResource AppRadiusMedium}"
+                                        Padding="12,6" Margin="0,0,0,6">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE8B7;" FontSize="{ThemeResource AppFontCaptionSize}"
+                                                  Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind}"
+                                                   Style="{ThemeResource AppCaptionTextStyle}"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Button Grid.Column="2" Style="{ThemeResource AppSubtleButtonStyle}"
+                                                Padding="8,2,8,2" MinHeight="26"
+                                                Tag="{x:Bind}" Click="RemoveExcludedFolder_Click">
+                                            <TextBlock Text="移除" Style="{ThemeResource AppMicroTextStyle}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </uic:SectionCard>
 
