@@ -38,6 +38,7 @@ public sealed partial class SettingsPage : Page
         {
             await ViewModel.LoadAsync();
             ApiKeyBox.Password = ViewModel.ApiKey;
+            MapApiKeyBox.Password = ViewModel.MapApiKey;
             ThemeModeBox.SelectedIndex = ViewModel.ThemeMode switch
             {
                 "light" => 1,
@@ -64,6 +65,25 @@ public sealed partial class SettingsPage : Page
     private void Provider_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string id }) ViewModel.ApplyProviderPreset(id);
+    }
+
+    private void MapApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        ViewModel.SetMapApiKey(MapApiKeyBox.Password);
+        ViewModel.ScheduleSave();
+    }
+
+    private async void GeoInfDel_Click(object sender, RoutedEventArgs e)
+    {
+        try { await ViewModel.DeleteAllGeoListAsync(); }
+        catch (Exception ex) { Log.Warn("清理地图数据失败", ex); }
+    }
+
+    private async void Backfill_Click(object sender, RoutedEventArgs e)
+    {
+        try { await ViewModel.ToggleBackfillAsync(); }
+        catch (Exception ex) { Log.Warn("补齐地图位置失败", ex); }
     }
 
     private void ApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)

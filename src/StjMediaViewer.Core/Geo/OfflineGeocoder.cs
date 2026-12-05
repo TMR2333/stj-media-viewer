@@ -11,11 +11,11 @@ namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
 /// 离线反向地理编码：嵌入 GeoNames cities15000 的紧凑数据（见 <c>Geo/Data/cities.g.cs</c>，
-/// 由 <c>Geo/Data/tools/gen_cities.py</c> 生成），内存 0.25° 网格索引 + Haversine 最近邻。
+/// 由 <c>Geo/Data/tools/gen_cities.py</c> 生成），内存 0.25° 网格索引 + Haversine 最近邻
 /// <para>城市名统一为简体中文（東京→东京、紐約→纽约）；<see cref="GeoPlace.Country"/> 返回中文国家名
-///（"中国"/"日本"/"冰岛"…，见 <c>PlaceNames.g.cs</c>），中国城市的 Province 返回中文省名。</para>
+///（"中国"/"日本"/"冰岛"…，见 <c>PlaceNames.g.cs</c>），中国城市的 Province 返回中文省名</para>
 /// <para>默认完全离线，不联网；<see cref="ReverseOnlineAsync"/> 是可选的 Nominatim 精修，
-/// 失败一律返回 null（不影响离线结果）。</para>
+/// 失败一律返回 null（不影响离线结果）</para>
 /// </summary>
 public sealed class OfflineGeocoder : IGeocoder
 {
@@ -44,19 +44,19 @@ public sealed class OfflineGeocoder : IGeocoder
     private volatile bool _loadFailed;
     private volatile string? _loadError;
 
-    /// <param name="httpClient">可注入 HttpClient（代理/测试）；离线路径完全不需要它。</param>
+    /// <param name="httpClient">可注入 HttpClient（代理/测试）；离线路径完全不需要它</param>
     public OfflineGeocoder(HttpClient? httpClient = null)
     {
         _httpClient = httpClient ?? SharedHttpClient;
     }
 
-    /// <summary>城市库是否已加载完成。</summary>
+    /// <summary>城市库是否已加载完成</summary>
     public bool IsReady => _loaded;
 
-    /// <summary>已加载的城市数量（未加载为 0）。</summary>
+    /// <summary>已加载的城市数量（未加载为 0）</summary>
     public int CityCount => _cities.Length;
 
-    /// <summary>加载失败原因（成功时为 null）。</summary>
+    /// <summary>加载失败原因（成功时为 null）</summary>
     public string? LoadError => _loadError;
 
     private static HttpClient CreateSharedHttpClient()
@@ -187,8 +187,7 @@ public sealed class OfflineGeocoder : IGeocoder
         return value < 0 ? value + LonCellCount : value;
     }
 
-    // ============================ 离线反查 ============================
-
+    //离线反查
     public GeoPlace? Reverse(double latitude, double longitude)
     {
         try
@@ -199,7 +198,7 @@ public sealed class OfflineGeocoder : IGeocoder
             if (latitude is < -90.0 or > 90.0) return null;
             if (longitude is < -180.0 or > 180.0) return null;
 
-            // 同步 API 首次调用时懒加载（~100ms，一般 SelfCheck/扫描流程会先 EnsureLoadedAsync）。
+            // 同步 API 首次调用时懒加载（~100ms，一般 SelfCheck/扫描流程会先 EnsureLoadedAsync）
             if (!_loaded && !_loadFailed) EnsureLoadedAsync().GetAwaiter().GetResult();
             if (!_loaded || _cities.Length == 0) return null;
 
@@ -213,7 +212,7 @@ public sealed class OfflineGeocoder : IGeocoder
             if (string.IsNullOrWhiteSpace(cityName)) cityName = city.AsciiName;
 
             // 取值口径（Lead 约定）：Country 返回中文国家名（"中国"/"日本"/"冰岛"），
-            // Province 对中国返回中文省名、其他国家/地区暂保留 admin1 代码。
+            // Province 对中国返回中文省名、其他国家/地区暂保留 admin1 代码
             var countryIso = NullIfEmpty(city.Country);
             var country = PlaceNames.CountryChinese(countryIso) ?? countryIso;
             var province = PlaceNames.Admin1Chinese(countryIso, city.Admin1) ?? NullIfEmpty(city.Admin1);
@@ -293,7 +292,7 @@ public sealed class OfflineGeocoder : IGeocoder
             }
 
             // 环外任意点的距离下界（保守估计，保证最近邻正确）：
-            // 至少相隔 (ring-1) 个格子宽度，再减去格子对角线。
+            // 至少相隔 (ring-1) 个格子宽度，再减去格子对角线
             var maxAbsLat = Math.Min(89.0, Math.Abs(latitude) + (ring + 1) * CellSizeDegrees);
             var kmPerDegreeLon = KmPerDegreeLat * Math.Cos(maxAbsLat * DegToRad);
             var kmPerGridDegree = Math.Min(KmPerDegreeLat, Math.Max(kmPerDegreeLon, 0.1));
@@ -307,7 +306,7 @@ public sealed class OfflineGeocoder : IGeocoder
 
         if (!proven)
         {
-            // 稀疏区域（远洋/极地）兜底：全球暴力最近邻，34k 城市约几毫秒。
+            // 稀疏区域（远洋/极地）兜底：全球暴力最近邻，34k 城市约几毫秒
             for (var i = 0; i < cities.Length; i++)
             {
                 var candidate = cities[i];
@@ -328,9 +327,9 @@ public sealed class OfflineGeocoder : IGeocoder
     /// 1) 先取半径 (最近距离 + 8km) 内的候选，按距离排序取最近 K=8 个；
     /// 2) 在候选中按"行政等级（feature code rank）+ 人口"选一个：
     ///    等级高 ≥2 级直接优先（上海 vs 黄浦、东京 vs 中野），等级接近时比人口，
-    ///    人口也接近时取更近的。
+    ///    人口也接近时取更近的
     /// 这样 Reverse(成都天府广场) 返回"成都"而不是同一条数据的旧别名"天府"，
-    /// Reverse(上海) 返回"上海"而不是"黄浦区"。
+    /// Reverse(上海) 返回"上海"而不是"黄浦区"
     /// </summary>
     private (int Index, double DistanceKm) PreferProminent(
         double latitude, double longitude, double latRad, int nearestIndex, double nearestDistanceKm)
@@ -388,7 +387,7 @@ public sealed class OfflineGeocoder : IGeocoder
         {
             // 取最近 K 个，但始终保留半径内的行政中心（PPLA/PPLC）：
             // 例如埃菲尔铁塔附近最近的是 8 个"Paris xx"区，真正的"Paris"在 4km 外，
-            // 只按 K 截断会把城市本体漏掉。
+            // 只按 K 截断会把城市本体漏掉
             var kept = new List<(int Index, double DistanceKm)>(MaxProminenceCandidates + 4);
             for (var i = 0; i < candidates.Count; i++)
             {
@@ -415,7 +414,7 @@ public sealed class OfflineGeocoder : IGeocoder
         return (bestIndex, bestDistanceKm);
     }
 
-    /// <summary>候选比较：等级差 ≥2 以等级优先；否则人口为主，人口接近时取更近者。</summary>
+    /// <summary>候选比较：等级差 ≥2 以等级优先；否则人口为主，人口接近时取更近者</summary>
     private static bool IsMoreProminent(CityEntry candidate, double candidateDistance, CityEntry best, double bestDistance)
     {
         var rankDelta = (int)candidate.Prominence - (int)best.Prominence;
@@ -429,7 +428,7 @@ public sealed class OfflineGeocoder : IGeocoder
         return candidateDistance < bestDistance;
     }
 
-    /// <summary>人口为主、行政重要性为辅的城市"显著度"。</summary>
+    /// <summary>人口为主、行政重要性为辅的城市"显著度"</summary>
     private static double ProminenceScore(CityEntry city) =>
         Math.Max(city.Population, 1) * (1.0 + 0.35 * Math.Clamp((int)city.Prominence, 0, 9));
 
@@ -448,8 +447,7 @@ public sealed class OfflineGeocoder : IGeocoder
         return distance * distance;
     }
 
-    // ============================ 在线精修（可选） ============================
-
+    //在线精修（可选）
     public async Task<GeoPlace?> ReverseOnlineAsync(double latitude, double longitude, CancellationToken ct = default)
     {
         try
@@ -502,7 +500,7 @@ public sealed class OfflineGeocoder : IGeocoder
                 city = displayName.Split(',')[0].Trim();
             }
 
-            // 用离线结果兜底，保证 Country/Province/City 尽量齐全。
+            // 用离线结果兜底，保证 Country/Province/City 尽量齐全
             var offline = Reverse(latitude, longitude);
             return new GeoPlace(
                 country ?? offline?.Country,

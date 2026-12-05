@@ -7,6 +7,13 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.38.0 — 2026-12-05
+
+- 合并 CNFGE 分支的地图页：MapPage（MapLibre WebView）+ `Assets/Map`，按 GPS 自动分层聚合、窗口内图集渲染、缩略图预览；
+- Core/Geo 新增 GeoStore、GeoBackfill、POI/POIHub、AmapAroundSearch、GeoZoom、坐标转换与城市库更新；
+- 设置页新增「地图与定位」：高德 Web 服务 key（DPAPI 加密保存）、立即补齐地图位置（可停止、断点继续）、清理地图数据；
+- Shell 导航「地图」接入 MapPage。
+
 ## v1.37.6 — 2026-12-05
 
 - 水印品牌 `STJARNA` 的标识换成应用图标的 SD 卡标记（从 icon-light 提取的透明图形），不再使用网页 logo；

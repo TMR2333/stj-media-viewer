@@ -301,6 +301,7 @@ public sealed partial class ShellPage : Page
         "batch" => typeof(BatchEditPage),
         "duplicates" => typeof(DuplicatesPage),
         "cloud" => typeof(CloudPage),
+        "map" => typeof(MapPage),
         "aiqueue" => typeof(AiQueuePage),
         "watermark" => typeof(WatermarkPage),
         "organize" => typeof(OrganizePage),

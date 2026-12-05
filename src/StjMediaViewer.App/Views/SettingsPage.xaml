@@ -828,6 +828,51 @@
             <!-- ==================================================================
                  设置与图片数据迁移（跨平台交换文件 v1）
                  ================================================================== -->
+            <uic:SectionCard Header="地图与定位" Subtitle="按拍摄位置分组；补齐需要你自己的高德 Web 服务 key" Glyph="&#xE707;">
+                <StackPanel Spacing="10">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="地图 Web 服务 key" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                        <PasswordBox x:Name="MapApiKeyBox" Grid.Row="0" Grid.Column="1"
+                                     PasswordChanged="MapApiKeyBox_PasswordChanged"
+                                     PlaceholderText="高德 Web 服务 key（可选，仅用于补齐位置）" />
+                    </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.MapApiKeyStatusText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="BackfillButton"
+                                AutomationProperties.AutomationId="BackfillButton"
+                                Style="{ThemeResource AppSubtleButtonStyle}"
+                                Padding="12,2,12,2" MinHeight="30" Click="Backfill_Click"
+                                ToolTipService.ToolTip="按拍摄位置补齐地图分组（可随时停止，下次继续）">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE895;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="{x:Bind ViewModel.BackfillButtonText, Mode=OneWay}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="GeoInfDelButton"
+                                AutomationProperties.AutomationId="GeoInfDelButton"
+                                Style="{ThemeResource AppSubtleButtonStyle}"
+                                Padding="12,2,12,2" MinHeight="30" Click="GeoInfDel_Click"
+                                ToolTipService.ToolTip="删除所有缓存的地图信息数据，下次补齐时重新联网请求定位点">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE74D;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="{x:Bind ViewModel.GeoInfDelButtonText, Mode=OneWay}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <ProgressBar Value="{x:Bind ViewModel.BackfillProgress, Mode=OneWay}"
+                                 Visibility="{x:Bind ViewModel.BackfillProgressVisibility, Mode=OneWay}" />
+                    <TextBlock Text="{x:Bind ViewModel.BackfillText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </uic:SectionCard>
+
             <uic:SectionCard Header="设置与图片数据迁移"
                              Subtitle="在 Windows / macOS 之间搬运界面偏好、图片编辑成果与合集；不含任何密钥"
                              Glyph="&#xE8B7;">
