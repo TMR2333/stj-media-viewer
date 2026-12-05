@@ -674,8 +674,7 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 - 安装包：`.dmg`（macOS，Universal）与 `.ipa`（iPadOS/iOS，未签名）都放在同一个发行版里，见 [§3.5 下载](#35-下载四端统一发行版)。
 - 数据兼容：两端共用同一份 `catalog.db`（同 schema、同筛选语义：`is_pick` 三态、`__unset__` 空值并集、多主题），
   素材库目录可以共用（同一时刻只让一端写库）；另有跨平台的「设置与图片数据导入导出」。
-- 历史：macOS 版最初在独立仓库 `stj-media-viewer-macos` 维护，`v1.25.0-macos` … `v1.42.1-macos` 等历史发行版仍保留在那里；
-  源码与后续开发已并入本仓库 `macos` 分支。
+- 历史：macOS/iPadOS 版最初在独立仓库 `stj-media-viewer-macos` 维护；该仓库的**源码历史、全部标签与发行版**（macOS `v1.36.0-macos`…`v1.42.1-macos`、iPadOS/iOS `v0.1.1-ios`…`v0.3.1-ios`）已整体并入本仓库，可直接在本仓库 releases 下载；独立仓库仅作只读存档。更早的 `v1.25.0-macos`…`v1.35.0-macos` 仍可在存档仓库查到。
 
 ## 3.5 下载（四端统一发行版）
 
