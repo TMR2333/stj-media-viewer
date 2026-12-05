@@ -7,6 +7,10 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.38.1 — 2026-12-05
+
+- 修复：水印工作台的水印标记恢复原来的 `STJARNA` 字标（v1.37.6 误把水印本身也换了）；只保留界面图标换成应用图标这一点。
+
 ## v1.38.0 — 2026-12-05
 
 - 合并 CNFGE 分支的地图页：MapPage（MapLibre WebView）+ `Assets/Map`，按 GPS 自动分层聚合、窗口内图集渲染、缩略图预览；
