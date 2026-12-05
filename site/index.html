@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>STJ Media Viewer — 一个全面的素材整理软件</title>
+<meta name="description" content="STJ Media Viewer：本地优先的摄影素材管理工具，RAW+JPG 配对、网格筛选、云相册、地点与 XMP、音效库、AI 整理、格式转换，支持 Windows、Android、macOS 与 iPadOS。" />
+<link rel="icon" href="assets/icon.png" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="site-header" id="top">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top">
+      <img src="assets/icon.png" alt="STJ Media Viewer" width="34" height="34" />
+      <span>STJ Media Viewer</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#features">功能</a>
+      <a href="#screens">截图</a>
+      <a href="#platforms">平台</a>
+      <a href="#download">下载</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="header-actions">
+      <button class="theme-toggle" id="themeToggle" aria-label="切换明暗主题" title="切换明暗主题">◐</button>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/TMR2333/stj-media-viewer" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="#download">立即下载</a>
+      <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false">
+        <span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-copy reveal">
+        <div class="eyebrow"></span>功能全面 · RAW友好 · 支持上云</div>
+        <h1>STJ Media Viewer</h1>
+        <p class="hero-tagline">更专业的素材库</p>
+        <p class="hero-sub">功能强、可筛选、跨平台<br />导入后RAW 与 JPG 自动配对；拍摄地点、评分、色标、XMP 全部可编辑</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#download">立即下载</a>
+          <a class="btn btn-outline" href="#features">看看功能</a>
+        </div>
+        <div class="platform-line">
+          <span>支持</span>
+          <strong>Windows 10/11</strong><i>·</i><strong>Android 8+</strong><i>·</i><strong>macOS 13+</strong><i>·</i><strong>iPadOS 16+</strong>
+        </div>
+      </div>
+      <div class="hero-visual reveal">
+        <div class="app-window">
+          <div class="app-titlebar">
+            <span class="app-glyph">◈</span>
+            <span class="app-title">STJ Media Viewer</span>
+            <span class="caption-group">
+              <span class="caption-btn">—</span><span class="caption-btn">□</span><span class="caption-btn close">✕</span>
+            </span>
+          </div>
+          <img src="assets/library.jpg" alt="STJ Media Viewer 素材库界面" loading="eager" />
+        </div>
+        <div class="hero-badges">
+          <span class="pill">RAW + JPG 配对</span>
+          <span class="pill">XMP 非破坏写入</span>
+          <span class="pill">云相册</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feature intro -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <p class="hash">#素材库</p>
+      <h2 class="section-title">一个更专业的图库</h2>
+      <p class="section-lead">按地点、设备、年份、主题、影调、评分、色标筛选；RAW 与 JPG 合并显示，可标注、可拖拽，可以直接当文件管理器用</p>
+
+      <div class="feature-grid">
+        <article class="feature reveal">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg></div>
+          <h3>网格与筛选</h3>
+          <p>自适应网格、合并组折叠、快速筛选条；RAW+JPG自动合并</p>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="9" height="12" rx="1.5"/><path d="M7 3.5h9.5a1 1 0 0 1 1 1V15"/></svg></div>
+          <h3>RAW + JPG 配对</h3>
+          <p>扫描时按同目录同基名自动成组，封面优先 JPG；删除、拖拽、导出都按整组处理。</p>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 17s5.5-4.7 5.5-8.5a5.5 5.5 0 1 0-11 0C4.5 12.3 10 17 10 17Z"/><circle cx="10" cy="8.5" r="1.8"/></svg></div>
+          <h3>地点与 XMP</h3>
+          <p>城市/省份/国家写入 XMP ，Lightroom、Bridge 等专业软件可读取；永久保留在计算机内</p>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 15.5h8.2a3.3 3.3 0 0 0 .5-6.56A4.6 4.6 0 0 0 5.9 8.2 3.7 3.7 0 0 0 6 15.5Z"/></svg></div>
+          <h3>云相册</h3>
+          <p>WebDAV 浏览、缩略图按需下载、上传原文件与xmp；桌面端支持断点同步与对比预览</p>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 14.5V5.2l7-1.4v9.4"/><circle cx="6.4" cy="14.6" r="1.8"/><circle cx="13.6" cy="13.4" r="1.8"/></svg></div>
+          <h3>音效库</h3>
+          <p>音频文件夹一键入库，ffmpeg 生成波形；卡片即时间轴，可拖动的时间轴，双击或空格播放</p>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h10l-2.5-2.5M16 13H6l2.5 2.5"/></svg></div>
+          <h3>格式转换</h3>
+          <p>图片 / 音频 / 视频就地转格式，输出到原目录或指定文件夹，包含同步成功失败详情</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Showcase rows -->
+  <section class="section section-alt" id="screens">
+    <div class="wrap">
+      <p class="hash">#界面</p>
+      <h2 class="section-title">符合各平台设计语言，不将就</h2>
+
+      <div class="showcase">
+        <div class="showcase-copy reveal">
+          <p class="hash">#网格</p>
+          <h3>信息密度刚好</h3>
+          <p>文件名、设备、日期、RAW&JPEG 徽标、评分一目了然；双击进全屏预览，空格快速预览，关掉后焦点回到网格。</p>
+          <ul class="ticks">
+            <li>左侧分栏 + 顶部搜索/排序，筛选条件可组合</li>
+            <li>框选后批量移动、删除、转格式</li>
+            <li>F5 增量刷新，修图后的新 JPG 自动入库</li>
+          </ul>
+        </div>
+        <figure class="showcase-media reveal">
+          <img src="assets/library.jpg" alt="素材库网格" loading="lazy" />
+        </figure>
+      </div>
+
+      <div class="showcase reverse">
+        <div class="showcase-copy reveal">
+          <p class="hash">#云相册</p>
+          <h3>可预览的快速同步功能</h3>
+          <p>浏览云端的目录结构，按需拉取缩略图；选中的文件下载到本地素材库，也可以连同 XMP 一起上传</p>
+          <ul class="ticks">
+            <li>失败有错误条和重试，不吞异常</li>
+            <li>下载/上传进度进入系统实况通知（Android）</li>
+            <li>账号只存在本机设置里，不写进交换文件</li>
+          </ul>
+        </div>
+        <figure class="showcase-media reveal">
+          <img src="assets/cloud.jpg" alt="云相册界面" loading="lazy" />
+        </figure>
+      </div>
+
+      <div class="showcase">
+        <div class="showcase-copy reveal">
+          <p class="hash">#音效库</p>
+          <h3>波形就在卡片里</h3>
+          <p>每张音效卡自带刻度与可拖动播放头，悬停预览落点、按下定位；底部只有一个统一的播放/暂停面板。</p>
+          <ul class="ticks">
+            <li>ffmpeg 生成波形并缓存，缩略图不重复算</li>
+            <li>支持 wav / mp3 / flac / m4a / ogg / aiff…</li>
+            <li>拖出到 DAW 或剪辑软件，带真实文件</li>
+          </ul>
+        </div>
+        <figure class="showcase-media reveal">
+          <img src="assets/sound.jpg" alt="音效库界面" loading="lazy" />
+        </figure>
+      </div>
+
+      <div class="showcase reverse">
+        <div class="showcase-copy reveal">
+          <p class="hash">#AI 整理</p>
+          <h3>快速省事的筛选</h3>
+          <p>接入本地或远程 AI 后，可以按主题、影调、场景给出建议，批量确认即可</p>
+          <ul class="ticks">
+            <li>废片/选用一键标记，批量改评分与色标</li>
+            <li>AI 结果进入队列，失败可重试</li>
+            <li>所有推断都可回溯</li>
+          </ul>
+        </div>
+        <figure class="showcase-media reveal">
+          <img src="assets/ai.jpg" alt="AI 队列界面" loading="lazy" />
+        </figure>
+      </div>
+
+      <div class="showcase">
+        <div class="showcase-copy reveal">
+          <p class="hash">#地点</p>
+          <h3>拍摄地点，写回照片本身</h3>
+          <p>城市、省份、国家写进 XMP 边车，换电脑、重装、换软件都能读回来；旧版本丢过的地点可以从索引备份或目录名一键恢复。</p>
+          <ul class="ticks">
+            <li>离线反查 + 手动修正，支持批量改</li>
+            <li>边车与 RAW/JPG 同名共用一份，不重复堆叠</li>
+            <li>恢复后自动重建分面与地图筛选</li>
+          </ul>
+        </div>
+        <figure class="showcase-media reveal">
+          <img src="assets/city.jpg" alt="地点筛选界面" loading="lazy" />
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Platforms -->
+  <section class="section" id="platforms">
+    <div class="wrap">
+      <p class="hash">#多端</p>
+      <h2 class="section-title">不妥协的软件框架和设计语言</h2>
+      <p class="section-lead">桌面和平板端负责批量整理与交付，移动端负责快速筛选与预览；索引与标注可以互相导入导出</p>
+
+      <div class="platform-grid">
+        <article class="platform-card reveal">
+          <h3>Windows</h3>
+          <p class="platform-meta">WinUI 3 · .NET 10 · x64</p>
+          <p>功能最全，更新最快，但是包含运行库软件体积偏大</p>
+        </article>
+        <article class="platform-card reveal">
+          <h3>Android</h3>
+          <p class="platform-meta">Kotlin · Jetpack Compose · Material 3</p>
+          <p>我说md3设计规范牛逼有人懂吗，仅适用于快速预览编辑和云同步场景</p>
+        </article>
+        <article class="platform-card reveal">
+          <h3>macOS</h3>
+          <p class="platform-meta">SwiftUI · Apple Silicon / Intel</p>
+          <p>功能大部分与Windows端对齐，最精简，软件界面符合原生设计</p>
+        </article>
+        <article class="platform-card reveal">
+          <h3>iPadOS</h3>
+          <p class="platform-meta">SwiftUI · iPad</p>
+          <p>功能同步macos，但是我们没有使用liquidglass相关设计</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section class="section section-alt" id="download">
+    <div class="wrap">
+      <p class="hash">#下载</p>
+      <h2 class="section-title">选一个平台开始</h2>
+      <p class="section-lead">安装包发布在 GitCode 与 GitHub Releases；两个源内容一致，国内建议 GitCode</p>
+
+      <div class="download-grid">
+        <article class="download-card reveal">
+          <h3>Windows</h3>
+          <p class="platform-meta">安装版 / 便携版</p>
+          <div class="download-links">
+            <a class="btn btn-primary" href="https://gitcode.com/TMR2333/stj-media-viewer/releases/latest" target="_blank" rel="noopener">GitCode 下载</a>
+            <a class="btn btn-outline" href="https://github.com/TMR2333/stj-media-viewer/releases/latest" target="_blank" rel="noopener">GitHub 下载</a>
+          </div>
+        </article>
+        <article class="download-card reveal">
+          <h3>Android</h3>
+          <p class="platform-meta">APK · 0.6.x</p>
+          <div class="download-links">
+            <a class="btn btn-primary" href="https://gitcode.com/TMR2333/stj-media-viewer/releases/latest" target="_blank" rel="noopener">GitCode 下载</a>
+            <a class="btn btn-outline" href="https://github.com/TMR2333/stj-media-viewer/releases/latest" target="_blank" rel="noopener">GitHub 下载</a>
+          </div>
+        </article>
+        <article class="download-card reveal">
+          <h3>macOS / iPadOS</h3>
+          <p class="platform-meta">dmg / ipa · 独立发版</p>
+          <div class="download-links">
+            <a class="btn btn-primary" href="https://gitcode.com/TMR2333/stj-media-viewer/releases" target="_blank" rel="noopener">GitCode 下载</a>
+            <a class="btn btn-outline" href="https://github.com/TMR2333/stj-media-viewer/releases" target="_blank" rel="noopener">GitHub 下载</a>
+          </div>
+        </article>
+      </div>
+      <p class="download-note">版本号与更新说明见仓库的 CHANGELOG；安装包较大（约 148MB），请预留磁盘空间</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section" id="faq">
+    <div class="wrap">
+      <p class="hash">#FAQ</p>
+      <h2 class="section-title">几个常见问题</h2>
+      <div class="faq">
+        <details class="reveal">
+          <summary>软件收费吗</summary>
+          <p>开源的喵，如果你有钱可以给我们捐一点喵</p>
+        </details>
+        <details class="reveal">
+          <summary>为什么有些功能需要 ffmpeg？</summary>
+          <p>视频抽帧、音效波形、格式转换依赖 ffmpeg，可以在设置里指定 ffmpeg 路径，或把它放进 PATH；没有它时基础浏览、筛选与试听仍然可用。</p>
+        </details>
+        <details class="reveal">
+          <summary>编辑的信息会在软件删除后保留吗</summary>
+          <p>会。所有编辑以 XMP 边车形式写回素材源文件</p>
+        </details>
+        <details class="reveal">
+          <summary>遇到软件bug和相关问题怎么办</summary>
+          <p>可以去GitHub或gitcode提issue，或者在b站上给我留评论和私信</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-final">
+    <div class="wrap cta-inner">
+      <h2>开始使用更优雅的素材管理方式</h2>
+      <p>本地优先 · AI加持 · 支持 Windows / Android / macOS / iPadOS</p>
+      <div class="hero-actions center">
+        <a class="btn btn-primary" href="#download">立即下载</a>
+        <a class="btn btn-outline" href="https://github.com/TMR2333/stj-media-viewer" target="_blank" rel="noopener">查看源码</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <img src="assets/icon.png" alt="" width="26" height="26" />
+      <span>STJ Media Viewer</span>
+    </div>
+    <nav class="footer-nav">
+      <a href="https://gitcode.com/TMR2333/stj-media-viewer" target="_blank" rel="noopener">GitCode</a>
+      <a href="https://github.com/TMR2333/stj-media-viewer" target="_blank" rel="noopener">GitHub</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <p class="copyright">© 2023–2026 STJ Media Viewer · 本地优先的摄影素材管理工具</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
