@@ -4,7 +4,7 @@
 >
 > 文档：[项目手册（功能 + 踩坑 + 经验）](docs/PROJECT-HANDBOOK.md) ·
 > [架构](docs/ARCHITECTURE.md) · [设计令牌](docs/THEME-TOKENS.md) · [更新日志](CHANGELOG.md) ·
-> [macOS 独立仓库](https://gitcode.com/TMR2333/stj-media-viewer-macos)
+> [macOS / iPadOS 分支](https://gitcode.com/TMR2333/stj-media-viewer/tree/macos)
 
 面向专业创作者的 **Windows 原生素材整理软件**。选一个媒体库文件夹，它递归扫描、排除非媒体、解析元数据、自动分类，并给你一个能按 9 个维度检索的素材库。界面遵循**微软 Fluent 设计语言**（WinUI 3 原生、Mica 背板、Segoe UI Variable 字阶），支持跟随系统 / 浅色 / 深色。
 
@@ -664,18 +664,18 @@ STJMediaViewer-1.37.5-portable.exe /D=D:\STJ 便携版解压到指定目录
 - 快捷方式 / 卸载项写入失败不影响安装完成，只记日志（安装包同目录 `stj-setup.log`）；
 - 发布只保留 `zh-Hans` / `en` 框架资源，日期选择器等系统控件保持中文。
 
-## 3.3 macOS 版（已迁至独立仓库）
+## 3.3 macOS / iPadOS 版（本仓库 `macos` 分支）
 
-macOS 版是独立的 SwiftUI 原生应用（NavigationSplitView 三栏、Liquid Glass、SwiftPM 多 target），
-已于 2026-11 从本仓库迁出、单独维护：
+macOS 版是原生 SwiftUI 应用（NavigationSplitView 三栏、Liquid Glass、SwiftPM 多 target），
+iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。源码在本仓库 **`macos` 分支**：
+<https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（GitHub 同步分支：
+<https://github.com/TMR2333/stj-media-viewer/tree/macos>）。
 
-- 仓库：<https://gitcode.com/TMR2333/stj-media-viewer-macos>
-- 最新发行版（`.dmg`，Universal）：<https://gitcode.com/TMR2333/stj-media-viewer-macos/releases>
+- 安装包：`.dmg`（macOS，Universal）与 `.ipa`（iPadOS/iOS，未签名）都放在同一个发行版里，见 [§3.5 下载](#35-下载四端统一发行版)。
 - 数据兼容：两端共用同一份 `catalog.db`（同 schema、同筛选语义：`is_pick` 三态、`__unset__` 空值并集、多主题），
-  素材库目录可以共用（同一时刻只让一端写库）。
-
-本仓库（Windows / WinUI 3 主版本）不再包含 macOS 源码、构建脚本与相关文档；
-历史上发布过的 macOS 版本（`v1.25.0-macos` … `v1.35.0-macos`）仍可从原发行版页面下载。
+  素材库目录可以共用（同一时刻只让一端写库）；另有跨平台的「设置与图片数据导入导出」。
+- 历史：macOS 版最初在独立仓库 `stj-media-viewer-macos` 维护，`v1.25.0-macos` … `v1.42.1-macos` 等历史发行版仍保留在那里；
+  源码与后续开发已并入本仓库 `macos` 分支。
 
 ## 3.5 下载（四端统一发行版）
 
@@ -694,7 +694,7 @@ macOS/iPadOS 源码在主仓库 `macos` 分支；历史版本仍保留各自的�
 
 用 BadGoods 四技能做的快速体检与文案审查在 [`docs/skills/`](docs/skills/README.md)：
 文案策略卡、Windows/Android quick review、走查用例、页面地图，以及给 macOS 的
-[`docs/MACOS-SKILLS-PROMPT.md`](docs/MACOS-SKILLS-PROMPT.md)。
+[`docs/MACOS-SKILLS-PROMPT.md`](https://gitcode.com/TMR2333/stj-media-viewer/blob/master/docs/MACOS-SKILLS-PROMPT.md)。
 
 ## 3.6 Android 移动伴生版（Material 3 Expressive）
 

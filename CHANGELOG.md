@@ -3,9 +3,9 @@
 版本号规则：`主版本.次版本.修订号`。**每次对外更新都要 +1 修订号**（功能/修复都算），
 然后同步 GitCode 仓库并打 `v<版本>` 标签、创建发行版。
 
-> **说明（2026-11-21）**：macOS 原生版已迁至独立仓库
-> <https://gitcode.com/TMR2333/stj-media-viewer-macos>。
-> 本文件中涉及 macOS 的条目均为历史记录，不再随本仓库更新。
+> **说明**：macOS / iPadOS 原生版源码现位于本仓库 `macos` 分支
+> <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
+> 保留历史发行版）。早期 macOS 条目为历史记录。
 
 ## v1.37.5 — 2026-12-02
 
