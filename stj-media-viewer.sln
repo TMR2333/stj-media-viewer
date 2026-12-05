@@ -1,0 +1,42 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.12.12405.243
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StjMediaViewer.App", "src\StjMediaViewer.App\StjMediaViewer.App.csproj", "{D08059C9-61BF-4973-AA74-56E87C1BDCD9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StjMediaViewer.Core", "src\StjMediaViewer.Core\StjMediaViewer.Core.csproj", "{84F8A90A-C0D9-4B8E-8DFA-784F56C13C1A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GeoLab", "tools\GeoLab\GeoLab.csproj", "{3FEC4FEE-EDB8-41D8-ADA4-ACC10AC84F91}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{6E8B1D6E-8F4A-4C7E-9C51-1A2B3C4D5E01}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{6E8B1D6E-8F4A-4C7E-9C51-1A2B3C4D5E02}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D08059C9-61BF-4973-AA74-56E87C1BDCD9}.Debug|x64.ActiveCfg = Debug|x64
+		{D08059C9-61BF-4973-AA74-56E87C1BDCD9}.Debug|x64.Build.0 = Debug|x64
+		{D08059C9-61BF-4973-AA74-56E87C1BDCD9}.Release|x64.ActiveCfg = Release|x64
+		{D08059C9-61BF-4973-AA74-56E87C1BDCD9}.Release|x64.Build.0 = Release|x64
+		{84F8A90A-C0D9-4B8E-8DFA-784F56C13C1A}.Debug|x64.ActiveCfg = Debug|x64
+		{84F8A90A-C0D9-4B8E-8DFA-784F56C13C1A}.Debug|x64.Build.0 = Debug|x64
+		{84F8A90A-C0D9-4B8E-8DFA-784F56C13C1A}.Release|x64.ActiveCfg = Release|x64
+		{84F8A90A-C0D9-4B8E-8DFA-784F56C13C1A}.Release|x64.Build.0 = Release|x64
+		{3FEC4FEE-EDB8-41D8-ADA4-ACC10AC84F91}.Debug|x64.ActiveCfg = Debug|x64
+		{3FEC4FEE-EDB8-41D8-ADA4-ACC10AC84F91}.Debug|x64.Build.0 = Debug|x64
+		{3FEC4FEE-EDB8-41D8-ADA4-ACC10AC84F91}.Release|x64.ActiveCfg = Release|x64
+		{3FEC4FEE-EDB8-41D8-ADA4-ACC10AC84F91}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{D08059C9-61BF-4973-AA74-56E87C1BDCD9} = {6E8B1D6E-8F4A-4C7E-9C51-1A2B3C4D5E01}
+		{84F8A90A-C0D9-4B8E-8DFA-784F56C13C1A} = {6E8B1D6E-8F4A-4C7E-9C51-1A2B3C4D5E01}
+		{3FEC4FEE-EDB8-41D8-ADA4-ACC10AC84F91} = {6E8B1D6E-8F4A-4C7E-9C51-1A2B3C4D5E02}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "StjMediaViewer.App": {
+      "commandName": "Project",
+      "jsWebView2Debugging": false
+    }
+  }
+}

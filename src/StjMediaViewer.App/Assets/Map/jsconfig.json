@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": [ "**/*.js", "**/*.mjs", "**/*.d.ts" ]
+}

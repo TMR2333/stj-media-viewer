@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <title>地图</title>
+    <link rel="stylesheet" href="./maplibre-gl.css" />
+    <link rel="stylesheet" href="./loadingAnimate.css" />
+    <link rel="stylesheet" href="./AtlasMarker.css" />
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            background: #1a1a1c;
+            color: #dedede;
+            font: 14px/1.6 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+        }
+
+        #statusText {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 6px 12px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.55);
+            font-size: 12px;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        #map {
+            position: absolute;
+            inset: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="container">
+        <div class="loader">
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </div>
+    <div id="statusText">正在加载引擎…</div>
+    <script type="module" src="./map.js"></script>
+</body>
+</html>

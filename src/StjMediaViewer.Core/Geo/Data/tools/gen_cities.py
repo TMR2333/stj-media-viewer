@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成离线反向地理编码用的嵌入数据源 (Geo/Data/cities.g.cs)。
+"""生成离线反向地理编码用的嵌入数据源 (Geo/Data/cities.g.cs)
 
-数据来源：GeoNames cities15000（https://download.geonames.org/export/dump/），授权 CC BY 4.0。
+数据来源：GeoNames cities15000（https://download.geonames.org/export/dump/），授权 CC BY 4.0
 为什么生成 .cs 而不是 .tsv 嵌入资源：Core 的 csproj 是 Lead 冻结的，不允许新增
-<EmbeddedResource>；把 gzip+base64 的 TSV 写成 C# 常量可以做到零 csproj 改动。
+<EmbeddedResource>；把 gzip+base64 的 TSV 写成 C# 常量可以做到零 csproj 改动
 
 用法（仓库任意位置执行均可）：
     python src/StjMediaViewer.Core/Geo/Data/tools/gen_cities.py
@@ -18,15 +18,15 @@
 关键口径：
 * population 取 GeoNames 第 15 列（索引 14；文件布局是
   geonameid,name,asciiname,alternatenames,lat,lon,fclass,fcode,country,cc2,
-  admin1,admin2,admin3,admin4,population,elevation,dem,timezone,moddate）。
-  注意不是索引 11（那是 admin2 代码）。
+  admin1,admin2,admin3,admin4,population,elevation,dem,timezone,moddate）
+  注意不是索引 11（那是 admin2 代码）
 * cjkName 优先取 alternatenames 里的 CJK 名，并统一转成**简体中文**：
   优先"官方短名"（是"官方全称"前缀的那个，如 成都 ⊂ 成都市、东京 ⊂ 东京都），
-  避免 geonames 别名顺序里的昵称（如成都的首个别名是"天府"）。
+  避免 geonames 别名顺序里的昵称（如成都的首个别名是"天府"）
   繁→简映射来自同目录 ts_characters.txt（OpenCC TSCharacters 的子集，Apache-2.0），
-  缺文件时退回脚本内置常用字表 + 日文新字体表。
+  缺文件时退回脚本内置常用字表 + 日文新字体表
 * rank 是 GeoNames feature code 映射出的重要性等级（1~9，见 FEATURE_RANK），
-  用于在很近的距离内优先返回行政中心/大城市，而不是大城市内部的居民点碎片。
+  用于在很近的距离内优先返回行政中心/大城市，而不是大城市内部的居民点碎片
 """
 
 import argparse
@@ -49,7 +49,7 @@ DATASETS = {
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002a6df]")
 CHUNK_SIZE = 10000  # 每个 C# 字符串字面量的长度
 
-# 这些 feature code 是"大城市内部的区/街道/居民点碎片"，不适合作为反向地理编码的最近城市。
+# 这些 feature code 是"大城市内部的区/街道/居民点碎片"，不适合作为反向地理编码的最近城市
 SKIP_FEATURE_CODES = {
     "PPLX",   # section of populated place（如上海的黄浦区、巴黎的某街区）
     "PPLQ",   # abandoned populated place
@@ -63,9 +63,9 @@ SKIP_FEATURE_CODES = {
     "STLMT",  # Israeli settlement
 }
 
-# feature code → 重要性等级（第 9 列）。反向地理编码在很近的距离内偏好行政中心
-# （例如上海坐标最近的是普通居民点"黄浦"，但应该返回"上海"这个 PPLA 行政中心）。
-# 注意 PPLA3/PPLA4 是区/县级碎片，权重低于普通城市 PPL。
+# feature code → 重要性等级（第 9 列）反向地理编码在很近的距离内偏好行政中心
+# （例如上海坐标最近的是普通居民点"黄浦"，但应该返回"上海"这个 PPLA 行政中心）
+# 注意 PPLA3/PPLA4 是区/县级碎片，权重低于普通城市 PPL
 FEATURE_RANK = {
     "PPLC": 9,   # 首都
     "PPLA": 8,   # 一级行政区中心（省会/直辖市）
@@ -85,7 +85,7 @@ FEATURE_RANK = {
     "PPLR": 1,
 }
 
-# ts_characters.txt 缺失时的兜底繁→简表（城市名常见字 + Lead 指定字 + 日文新字体）。
+# ts_characters.txt 缺失时的兜底繁→简表（城市名常见字 + Lead 指定字 + 日文新字体）
 BUILTIN_T2S = {
     "東": "东", "亞": "亚", "紐": "纽", "約": "约", "爾": "尔", "維": "维", "魯": "鲁",
     "羅": "罗", "聖": "圣", "薩": "萨", "門": "门", "灣": "湾", "島": "岛", "廣": "广",
@@ -107,14 +107,14 @@ BUILTIN_T2S = {
 
 
 def repo_paths() -> tuple[str, str]:
-    """返回 (仓库里 Data 目录, 默认输出文件)。脚本位于 .../Geo/Data/tools/。"""
+    """返回 (仓库里 Data 目录, 默认输出文件)脚本位于 .../Geo/Data/tools/"""
     here = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.dirname(here)
     return data_dir, os.path.join(data_dir, "cities.g.cs")
 
 
 def load_t2s(script_dir: str) -> dict:
-    """加载繁→简映射：内置表打底，ts_characters.txt 覆盖。"""
+    """加载繁→简映射：内置表打底，ts_characters.txt 覆盖"""
     mapping = dict(BUILTIN_T2S)
     path = os.path.join(script_dir, "ts_characters.txt")
     if os.path.isfile(path):
@@ -166,7 +166,7 @@ def fetch_zip(dataset: str, zip_path: str) -> str:
         except Exception as exc:  # noqa: BLE001 - 生成脚本，尽量给出可操作信息
             last_error = f"{url}: {exc}"
             print(f"[gen-cities] 下载失败：{last_error}", file=sys.stderr)
-    raise SystemExit(f"[gen-cities] 无法获取地理数据（{last_error}）。可手动下载后用 --zip 指定。")
+    raise SystemExit(f"[gen-cities] 无法获取地理数据（{last_error}）可手动下载后用 --zip 指定")
 
 
 def is_pure_cjk(text: str) -> bool:
@@ -174,10 +174,10 @@ def is_pure_cjk(text: str) -> bool:
 
 
 def pick_cjk_name(alternatenames: str, name: str, asciiname: str, t2s: dict) -> str:
-    """从 alternatenames 挑中文名：统一简体，并优先"官方短名"。
+    """从 alternatenames 挑中文名：统一简体，并优先"官方短名"
 
     经验：geonames 的别名顺序不保证第一项是官方名（例如成都的首个中文别名是"天府"），
-    但官方短名通常是官方全称的前缀（成都 ⊂ 成都市、东京 ⊂ 东京都、纽约 ⊂ 纽约市）。
+    但官方短名通常是官方全称的前缀（成都 ⊂ 成都市、东京 ⊂ 东京都、纽约 ⊂ 纽约市）
     """
     name_simplified = to_simplified(name, t2s)
     ascii_simplified = to_simplified(asciiname, t2s)
@@ -201,11 +201,11 @@ def pick_cjk_name(alternatenames: str, name: str, asciiname: str, t2s: dict) -> 
         return ""
 
     pure = [c for c in candidates if is_pure_cjk(c)]
-    # 规则 1：官方短名（是另一个候选的前缀，且至少 2 字）优先，取最短者。
+    # 规则 1：官方短名（是另一个候选的前缀，且至少 2 字）优先，取最短者
     prefixed = [c for c in pure if len(c) >= 2 and any(other != c and other.startswith(c) for other in candidates)]
     if prefixed:
         return min(prefixed, key=len)
-    # 规则 2：优先纯 CJK 名字（避免 "上海 Shanghai" 这类混合形式）。
+    # 规则 2：优先纯 CJK 名字（避免 "上海 Shanghai" 这类混合形式）
     if pure:
         return pure[0]
     return candidates[0]
@@ -228,14 +228,14 @@ def build_tsv(raw_bytes: bytes, t2s: dict) -> tuple[bytes, int]:
         if fclass != "P":  # 只要居民点，排除机场/山峰之类
             skipped += 1
             continue
-        # 反向地理编码要的是"最近的城/镇"，而不是大城市的区/街道。
+        # 反向地理编码要的是"最近的城/镇"，而不是大城市的区/街道
         # PPLX=section of populated place、PPLQ=abandoned、PPLL=locality 等会干扰最近邻
-        #（例如上海坐标最近的是"黄浦区"而不是"上海"），生成时剔除。
+        #（例如上海坐标最近的是"黄浦区"而不是"上海"），生成时剔除
         if fcode in SKIP_FEATURE_CODES:
             skipped += 1
             continue
         country, admin1 = fields[8], fields[10]
-        # GeoNames cities15000.txt 共 19 列，population 在索引 14（索引 11 是 admin2 代码）。
+        # GeoNames cities15000.txt 共 19 列，population 在索引 14（索引 11 是 admin2 代码）
         population = fields[14] if len(fields) >= 19 else fields[11]
         try:
             lat_f, lon_f = float(lat), float(lon)
@@ -273,7 +273,7 @@ def build_tsv(raw_bytes: bytes, t2s: dict) -> tuple[bytes, int]:
             )
         )
 
-    # 按纬度/经度数值排序：让相邻行坐标相近，gzip 压缩率更高（也便于人工核对）。
+    # 按纬度/经度数值排序：让相邻行坐标相近，gzip 压缩率更高（也便于人工核对）
     rows.sort(key=lambda r: (float(r.split("\t")[0]), float(r.split("\t")[1])))
     tsv = ("\n".join(rows) + "\n").encode("utf-8")
     print(f"[gen-cities] 有效城市 {len(rows)} 行，跳过 {skipped} 行；TSV {len(tsv) / 1e6:.2f} MB")
@@ -288,10 +288,10 @@ def write_csharp(out_path: str, tsv: bytes, count: int) -> None:
 
     lines = [
         "// <auto-generated>",
-        "// 本文件由 Geo/Data/tools/gen_cities.py 生成，请勿手工修改。",
-        "// 数据来源：GeoNames cities15000（https://download.geonames.org/export/dump/），授权 CC BY 4.0。",
-        "// 中文别名已统一为简体（繁→简映射来自 OpenCC TSCharacters 子集，Apache-2.0）。",
-        "// 内容为 gzip 压缩的紧凑 TSV，再经 base64 编码后按块存放，运行时解码为内存网格索引。",
+        "// 本文件由 Geo/Data/tools/gen_cities.py 生成，请勿手工修改",
+        "// 数据来源：GeoNames cities15000（https://download.geonames.org/export/dump/），授权 CC BY 4.0",
+        "// 中文别名已统一为简体（繁→简映射来自 OpenCC TSCharacters 子集，Apache-2.0）",
+        "// 内容为 gzip 压缩的紧凑 TSV，再经 base64 编码后按块存放，运行时解码为内存网格索引",
         "// TSV 列：lat, lon, name, asciiname, country, admin1, population, cjkName, rank",
         f"// 城市数量：{count}；gzip {len(gz) / 1024:.1f} KB；base64 {len(b64) / 1024:.1f} KB；sha256(gzip)={sha}",
         "// </auto-generated>",

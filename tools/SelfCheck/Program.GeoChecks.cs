@@ -1,3 +1,4 @@
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Import;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Write;
@@ -12,7 +13,7 @@ public static partial class Program
     private static async Task CheckGeoClustering(Services s, string tempData)
     {
         // 1) 距离：上海人民广场附近两点 ~ 200 米
-        var d = GeoClusterer.DistanceMeters(31.2304, 121.4737, 31.2322, 121.4737);
+        var d = GeoMath.DistanceMeters(31.2304, 121.4737, 31.2322, 121.4737);
         Check("GPS：距离计算", d > 150 && d < 260, $"{d:0} 米");
 
         // 2) 500 米半径：两个近点 + 一个远点 → 2 个片区

@@ -1,12 +1,17 @@
 using System.Globalization;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Util;
 
 namespace StjMediaViewer.Core.Import;
 
-/// <summary>一个带 GPS 的定位点（GroupKey / 素材 id 之类的外部键 + 经纬度）。</summary>
+/// <summary>一个带 GPS 的定位点：外部键（素材 id / 分组键等）+ 经纬度</summary>
 public sealed record GeoPoint(string Key, double Latitude, double Longitude);
 
-/// <summary>一个地理簇：一个半径范围内的一组定位点。</summary>
+/// <summary>
+/// 一个地理簇：一组落在同一个半径内的定位点
+/// <see cref="Latitude"/>/<see cref="Longitude"/> 是成员的**质心**，会随成员增删而移动，
+/// 所以它是"这批照片大致在哪"，不是"稳定不动的锚点"
+/// </summary>
 public sealed record GeoCluster(
     double Latitude,
     double Longitude,
@@ -15,39 +20,22 @@ public sealed record GeoCluster(
     List<string> Keys);
 
 /// <summary>
-/// GPS 聚类：把"同一个范围（默认 500 米）里拍的"照片归成一个文件夹。
+/// GPS 聚类：把"同一个范围（默认 500 米）里拍的"照片归成一个文件夹
 ///
-/// 用途：导卡模板里的 `{geo}`、整理页的「细分位置」分类。
-/// 簇名优先用离线城市库反查出的「城市-区县」，查不到就用坐标（保留 3 位小数，约 100 米精度）。
+/// 用途：导卡模板的 `{geo}`、整理页的「细分位置」
+///
+/// 距离计算不在这个类里，见 <see cref="GeoMath.DistanceMeters"/>：
+/// 地图定位依赖 GeoMath
+/// 簇名优先用离线城市库反查出的「城市-区县」，查不到就用坐标（保留 3 位小数，约 100 米精度）
 /// </summary>
 public static class GeoClusterer
 {
-    /// <summary>没有 GPS 的文件放的文件夹名。</summary>
+    /// <summary>没有 GPS 的文件放的文件夹名</summary>
     public const string UnknownLocationFolder = "未定位";
 
-    /// <summary>地球半径（米）。</summary>
-    private const double EarthRadiusMeters = 6_371_000d;
-
-    /// <summary>
-    /// 两点球面距离（米）。
-    /// </summary>
-    public static double DistanceMeters(double lat1, double lon1, double lat2, double lon2)
-    {
-        static double Rad(double deg) => deg * Math.PI / 180.0;
-        var dLat = Rad(lat2 - lat1);
-        var dLon = Rad(lon2 - lon1);
-        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
-                Math.Cos(Rad(lat1)) * Math.Cos(Rad(lat2)) *
-                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-        return 2 * EarthRadiusMeters * Math.Asin(Math.Min(1, Math.Sqrt(a)));
-    }
-
-    /// <summary>
-    /// 把定位点聚成簇（贪心：先按坐标排序保证稳定，再就近分配 / 新开簇）。
-    /// </summary>
-    /// <param name="points">所有带 GPS 的点。</param>
-    /// <param name="radiusMeters">一个"范围"的半径，米（&lt;= 0 时按 500 米）。</param>
-    /// <param name="placeResolver">坐标 → 地点名（通常是「城市-区县」）；返回 null 时用坐标兜底。</param>
+    /// <param name="points">所有带 GPS 的点，坐标为 NaN 或越界的会被跳过</param>
+    /// <param name="radiusMeters">一个"范围"的半径，米（&lt;= 0 时按 500 米）</param>
+    /// <param name="placeResolver">坐标 → 地点名（通常是「城市-区县」）；返回 null 或抛异常时用坐标兜底</param>
     public static IReadOnlyList<GeoCluster> Cluster(
         IEnumerable<GeoPoint> points,
         double radiusMeters = 500,
@@ -68,7 +56,7 @@ public static class GeoClusterer
             var bestDistance = double.MaxValue;
             foreach (var cluster in clusters)
             {
-                var distance = DistanceMeters(cluster.CentroidLat, cluster.CentroidLon, point.Latitude, point.Longitude);
+                var distance = GeoMath.DistanceMeters(cluster.CentroidLat, cluster.CentroidLon, point.Latitude, point.Longitude);
                 if (distance <= radius && distance < bestDistance)
                 {
                     best = cluster;
@@ -113,7 +101,10 @@ public static class GeoClusterer
         return result;
     }
 
-    /// <summary>按外部键查簇名；没有 GPS 的键不在结果里（调用方用 <see cref="UnknownLocationFolder"/>）。</summary>
+    /// <summary>
+    /// 把 <see cref="Cluster"/> 的结果摊平成「外部键 → 簇名」的字典，导出时按文件夹名用
+    /// 没有 GPS 的键不会出现在结果里，调用方自己用 <see cref="UnknownLocationFolder"/> 兜底
+    /// </summary>
     public static Dictionary<string, string> FolderNames(
         IEnumerable<GeoPoint> points,
         double radiusMeters = 500,

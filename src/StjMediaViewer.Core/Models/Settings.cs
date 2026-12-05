@@ -78,6 +78,13 @@ public sealed class AppSettings
     public string? FfprobePath { get; set; }
     public bool UseFfmpegWhenAvailable { get; set; } = true;
     public bool UseOnlineGeocoding { get; set; }
+
+    /// <summary>地图 Web 服务 key 的 DPAPI 密文（Base64），空表示未配置。</summary>
+    public string? ProtectedMapApiKey { get; set; }
+    public bool HasMapApiKey => !string.IsNullOrWhiteSpace(ProtectedMapApiKey);
+
+    /// <summary>最近一次地图位置补齐的结果说明。</summary>
+    public string LastGeoBackfillReport { get; set; } = "还没有补齐过";
     public bool WriteXmpOnSave { get; set; } = true;
 
     /// <summary>拖到外部软件时带哪些文件：all=RAW+JPEG（默认）/ raw / jpeg / main（只主文件）。</summary>
