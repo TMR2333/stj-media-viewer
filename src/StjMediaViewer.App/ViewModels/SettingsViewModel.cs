@@ -4,6 +4,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using StjMediaViewer.App.Services;
 using StjMediaViewer.Core.Exchange;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 #pragma warning disable MVVMTK0045 // 本应用未启用 AOT；[ObservableProperty] 字段写法在 WinUI 3 下等价且更易读
@@ -431,6 +432,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             CustomPrompt = ai.CustomPrompt ?? "";
 
             ApiKey = DecryptKey(ai.ProtectedApiKey);
+            MapApiKey = DecryptKey(settings.ProtectedMapApiKey);
+            MapApiKeyStatusText = string.IsNullOrWhiteSpace(MapApiKey)
+                ? "尚未配置地图 Web 服务 key（高德 Web 服务 key）"
+                : "已配置（DPAPI 加密保存）";
+            BackfillText = string.IsNullOrWhiteSpace(settings.LastGeoBackfillReport)
+                ? "还没有补齐过" : settings.LastGeoBackfillReport;
             HasApiKey = !string.IsNullOrWhiteSpace(ApiKey);
             KeyStatusText = HasApiKey ? "已配置（DPAPI 加密保存）" : "尚未配置 API Key";
             KeyConfiguredVisibility = HasApiKey ? Visibility.Visible : Visibility.Collapsed;
@@ -706,6 +713,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             ai.DailyCallLimit = Math.Max(0, DailyCallLimit);
             ai.CustomPrompt = string.IsNullOrWhiteSpace(CustomPrompt) ? null : CustomPrompt;
             ai.ProtectedApiKey = string.IsNullOrWhiteSpace(ApiKey) ? null : AppServices.Settings.ProtectSecret(ApiKey);
+            AppServices.Settings.Current.ProtectedMapApiKey =
+                string.IsNullOrWhiteSpace(MapApiKey) ? null : AppServices.Settings.ProtectSecret(MapApiKey);
 
             AppServices.Settings.Current.FfmpegPath = string.IsNullOrWhiteSpace(FfmpegPath) ? null : FfmpegPath.Trim();
 
@@ -1355,6 +1364,156 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>立即按当前规则清理一次缓存（设置页按钮）。</summary>
+
+    // ==================================================================================
+    //  地图与定位
+    // ==================================================================================
+    /// <summary>地图 Web 服务 key 明文，只在内存；落盘走 ProtectSecret</summary>
+    public string MapApiKey { get; private set; } = "";
+
+    [ObservableProperty] private string _mapApiKeyStatusText = "尚未配置地图 Web 服务 key（高德 Web 服务 key）";
+
+    public void SetMapApiKey(string? key)
+    {
+        MapApiKey = key ?? "";
+        MapApiKeyStatusText = string.IsNullOrWhiteSpace(MapApiKey)
+            ? "尚未配置地图 Web 服务 key（高德 Web 服务 key）"
+            : "已配置（DPAPI 加密保存）";
+        AppServices.Settings.Current.ProtectedMapApiKey =
+            string.IsNullOrWhiteSpace(MapApiKey) ? null : AppServices.Settings.ProtectSecret(MapApiKey);
+    }
+
+    [ObservableProperty] private bool _backfillRunning;
+    [ObservableProperty] private string _geoInfDelButtonText = "清理地图数据";
+    [ObservableProperty] private string _backfillButtonText = "立即补齐地图位置";
+    [ObservableProperty] private string _backfillText = "还没有补齐过";
+    [ObservableProperty] private double _backfillProgress;
+    [ObservableProperty] private Visibility _backfillProgressVisibility = Visibility.Collapsed;
+
+    private CancellationTokenSource? _backfillCts;
+    private int _backfillRunId;
+
+    /// <summary>开始或取消地图位置回填</summary>
+    public async Task ToggleBackfillAsync()
+    {
+        if (BackfillRunning)
+        {
+            _backfillCts?.Cancel();
+            BackfillText = "正在停止…";
+            return;
+        }
+
+        if (!AppServices.Settings.Current.HasMapApiKey)
+        {
+            BackfillText = "还没填地图 Web 服务 key，先把上面的 key 填上";
+            AppEvents.SetStatus("地图位置补齐：未配置地图 Web 服务 key，先到「地图与定位」里填写并保存");
+            Log.Warn("[geo] backfill 跳过：未配置地图 Web 服务 key");
+            return;
+        }
+
+        _backfillCts = new CancellationTokenSource();
+        var runId = ++_backfillRunId;
+        var ct = _backfillCts.Token;
+        BackfillRunning = true;
+        BackfillButtonText = "停止补齐";
+        BackfillProgressVisibility = Visibility.Visible;
+        BackfillProgress = 0;
+        BackfillText = "正在读取有位置信息的素材…";
+
+        try
+        {
+            var targets = await LoadGeoTargetsAsync(ct);
+            Log.Info($"[geo] backfill 开始：待补齐素材 {targets.Count} 张");
+            if (targets.Count == 0)
+            {
+                BackfillText = "没有带定位信息的素材，先添加媒体库并扫描";
+                AppEvents.SetStatus("地图位置补齐：库里没有带 GPS 的素材");
+                return;
+            }
+            BackfillText = $"共 {targets.Count} 张待补齐，正在获取地标…";
+            AppEvents.SetStatus($"开始补齐地图位置：{targets.Count} 张");
+            using var store = new GeoStore(AppServices.LibraryDatabasePath);
+            await store.InitializeAsync(ct);
+
+            using var transport = AmapAroundSearch.FromSettings(AppServices.Settings);
+            var poiHub = new POIHub(store, transport);
+            var backfill = new GeoBackfill(store, poiHub, AppServices.Geocoder);
+
+            var progress = new Progress<double>(ratio =>
+            {
+                var dispatcher = App.MainWindow?.DispatcherQueue;
+                void Apply()
+                {
+                    if (runId != _backfillRunId) return;
+                    BackfillProgress = Math.Clamp(ratio * 100, 0, 100);
+                    BackfillText = $"已补齐 {BackfillProgress:0}%";
+                }
+                if (dispatcher is null) Apply(); else dispatcher.TryEnqueue(Apply);
+            });
+            GeoBackfillReport report = await backfill.RunAsync(targets, progress, ct);
+            BackfillText = $"已完成位置信息补齐，共 {report.Total} 张，" +
+                $"其中 {report.HaveLandmark} 张有精确定位信息，" +
+                $"{report.WithoutLandmark} 张定位到商圈/社区，" +
+                $"{report.Failed} 张获取失败";
+            AppServices.Settings.Current.LastGeoBackfillReport = BackfillText;
+            AppEvents.SetStatus($"地图位置补齐完成：共 {report.HaveLandmark} 张有精确定位");
+        }
+        catch (OperationCanceledException)
+        {
+            BackfillText = $"已取消（{BackfillProgress:0}%）";
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("地图位置回填失败", ex);
+            BackfillText = "补齐失败：" + ex.Message;
+        }
+        finally
+        {
+            _backfillRunId++;
+            BackfillRunning = false;
+            BackfillButtonText = "立即补齐地图位置";
+            BackfillProgressVisibility = Visibility.Collapsed;
+        }
+    }
+
+    public async Task DeleteAllGeoListAsync()
+    {
+        try
+        {
+            using var store = new GeoStore(AppServices.LibraryDatabasePath);
+            await store.InitializeAsync();
+            BackfillText = "正在删除所有缓存的地理位置信息...";
+            await store.DeleteAllGeoList();
+            BackfillText = "地理位置信息清空成功";
+        }
+        catch (Exception ex)
+        {
+            BackfillText = "地理位置信息清空失败";
+            Log.Warn("地理位置删除失败", ex);
+        }
+    }
+
+    private static async Task<List<GeoAssetPoint>> LoadGeoTargetsAsync(CancellationToken ct)
+    {
+        var points = new List<GeoAssetPoint>();
+        const int roundLimit = 1145;
+        int offset = 0;
+        while (true)
+        {
+            var round = await AppServices.Store.QueryAsync(
+                new AssetQuery { HasGps = true, CollapseGroups = true, Limit = roundLimit, Offset = offset }, ct);
+            if (round.Count == 0) break;
+            foreach (var asset in round)
+            {
+                if (asset.Latitude is not { } latitude || asset.Longitude is not { } longitude) continue;
+                points.Add(new GeoAssetPoint(asset.Id, latitude, longitude));
+            }
+            offset += roundLimit;
+            if (round.Count < roundLimit) break;
+        }
+        return points;
+    }
+
     public async Task CleanCacheNowAsync()
     {
         try
