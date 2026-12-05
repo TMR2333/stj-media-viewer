@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:StjMediaViewer.App.ViewModels"
+    xmlns:controls="using:StjMediaViewer.App.Controls"
     Background="{ThemeResource AppTransparentBrush}">
 
     <Page.Resources>
@@ -161,6 +162,17 @@
                                          PlaceholderText="具体地点（如 上海·外滩 / 西湖断桥 / 巴黎）"
                                          Style="{StaticResource FieldBoxStyle}" />
                             </StackPanel>
+                        </Grid>
+
+                        <!-- 经纬度（地图选点） -->
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox Content="经纬度" Style="{StaticResource FieldLabelStyle}"
+                                      IsChecked="{x:Bind ViewModel.UseCoordinates, Mode=TwoWay}" />
+                            <controls:LocationEditor x:Name="BatchLocation" Grid.Column="1" />
                         </Grid>
 
                         <!-- 设备 -->

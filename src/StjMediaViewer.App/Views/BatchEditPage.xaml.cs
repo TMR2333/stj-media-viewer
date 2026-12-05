@@ -17,8 +17,19 @@ public sealed partial class BatchEditPage : Page
         Loaded += OnLoaded;
     }
 
+    private void HookLocationEditor()
+    {
+        BatchLocation.LocationChanged += (_, _) =>
+        {
+            ViewModel.UserLatitude = BatchLocation.Latitude;
+            ViewModel.UserLongitude = BatchLocation.Longitude;
+            ViewModel.UseCoordinates = true;
+        };
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        HookLocationEditor();
         try
         {
             // 导入页跳过来时带着刚导入的素材 id

@@ -218,12 +218,8 @@
                            Style="{ThemeResource AppMicroTextStyle}"
                            TextWrapping="Wrap" />
 
-                <TextBlock Text="具体地点" Style="{ThemeResource AppMicroTextStyle}" Margin="0,8,0,0" />
-                <TextBox x:Name="CityBox"
-                         PlaceholderText="可填任意具体地点（上海·外滩 / 西湖断桥 / 巴黎）"
-                         Text="{x:Bind ViewModel.CityText, Mode=TwoWay}"
-                         LostFocus="CityBox_LostFocus"
-                         KeyDown="CityBox_KeyDown" />
+                <TextBlock Text="拍摄位置（经纬度）" Style="{ThemeResource AppMicroTextStyle}" Margin="0,8,0,0" />
+                <uic:LocationEditor x:Name="LocationEdit" />
 
                 <!-- 自定义类别：用户自建维度，值自由填写；每行可删 -->
                 <TextBlock Text="自定义类别" Style="{ThemeResource AppMicroTextStyle}" Margin="0,10,0,0" />

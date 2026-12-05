@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="StjMediaViewer.App.Controls.LocationEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="6">
+        <Grid ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="LatBox" PlaceholderText="纬度（如 31.239700）" TextChanged="Box_TextChanged" />
+            <TextBox x:Name="LonBox" Grid.Column="1" Width="150" PlaceholderText="经度（如 121.499000）" TextChanged="Box_TextChanged" />
+        </Grid>
+        <Button x:Name="PickButton" Click="PickButton_Click">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon Glyph="&#xE707;" FontSize="12" />
+                <TextBlock Text="在地图上选点…" />
+            </StackPanel>
+        </Button>
+    </StackPanel>
+</UserControl>

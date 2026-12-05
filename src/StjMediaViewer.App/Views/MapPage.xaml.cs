@@ -403,24 +403,46 @@ public sealed partial class MapPage : Page
         public override string ToString() => Display;
     }
 
-    private void DetailsToggle_Click(object sender, RoutedEventArgs e)
+    private void DetailsToggle_Click(object sender, RoutedEventArgs e) => SetInspectorOpen(!_inspectorOpen);
+
+    /// <summary>右侧详情栏展开/收起（淡入 + 轻微滑入，Fluent 缓动）</summary>
+    private void SetInspectorOpen(bool open)
     {
-        _inspectorOpen = !_inspectorOpen;
-        DetailsHost.Visibility = _inspectorOpen ? Visibility.Visible : Visibility.Collapsed;
-        DetailsToggleText.Text = _inspectorOpen ? "收起详情" : "详情";
+        _inspectorOpen = open;
+        DetailsToggleText.Text = open ? "收起详情" : "详情";
+        DetailsHost.Visibility = Visibility.Visible;
+        var transform = new TranslateTransform { X = open ? 18 : 0 };
+        DetailsHost.RenderTransform = transform;
+        var ease = new Microsoft.UI.Xaml.Media.Animation.CubicEase
+        {
+            EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut,
+        };
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        var opacity = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = open ? 0 : 1, To = open ? 1 : 0, Duration = TimeSpan.FromMilliseconds(160), EasingFunction = ease
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(opacity, DetailsHost);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(opacity, "Opacity");
+        var slide = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = open ? 18 : 0, To = 0, Duration = TimeSpan.FromMilliseconds(180), EasingFunction = ease
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(slide, transform);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(slide, "X");
+        storyboard.Children.Add(opacity);
+        storyboard.Children.Add(slide);
+        if (!open)
+            storyboard.Completed += (_, _) => { if (!_inspectorOpen) DetailsHost.Visibility = Visibility.Collapsed; };
+        storyboard.Begin();
     }
 
     private void ShowInspector(MediaAsset asset)
     {
         _selectedAsset = asset;
         EditLocationButton.IsEnabled = true;
-        InspectorViewModel.Shared.CurrentAsset = asset;
-        if (!_inspectorOpen)
-        {
-            _inspectorOpen = true;
-            DetailsHost.Visibility = Visibility.Visible;
-            DetailsToggleText.Text = "收起详情";
-        }
+        InspectorViewModel.Shared.Show(asset);
+        if (!_inspectorOpen) SetInspectorOpen(true);
     }
 
     private async Task OpenAtlasAsync(JsonElement root)
@@ -518,76 +540,44 @@ public sealed partial class MapPage : Page
     {
         var asset = _selectedAsset ?? InspectorViewModel.Shared.CurrentAsset;
         if (asset is null) return;
-        if (!AppServices.Settings.Current.HasMapApiKey)
+        var result = await LocationPickerWindow.PickAsync(asset.Latitude, asset.Longitude);
+        if (result is not { } point) return;
+        await ApplyLocationWgsAsync(point.Lat, point.Lon);
+    }
+
+    /// <summary>写入 WGS-84 坐标（索引库 + 地图分组），并刷新详情</summary>
+    private async Task ApplyLocationWgsAsync(double wgsLat, double wgsLon)
+    {
+        var asset = _selectedAsset ?? InspectorViewModel.Shared.CurrentAsset;
+        if (asset is null) return;
+        try
         {
-            AppEvents.SetStatus("编辑位置：请先在 设置 → 地图与定位 里填写高德 Web 服务 key");
-            return;
+            var place = AppServices.Geocoder?.Reverse(wgsLat, wgsLon);
+            var patch = new BatchEditPatch
+            {
+                Latitude = wgsLat,
+                Longitude = wgsLon,
+                Country = place?.Country ?? "",
+                Province = place?.Province ?? "",
+                City = place?.City ?? "",
+            };
+            await AppServices.Store.ApplyBatchEditAsync(new[] { asset.Id }, patch);
+            using (var geo = new GeoStore(AppServices.LibraryDatabasePath))
+            {
+                await geo.InitializeAsync();
+                var path = GeoPath.FromSegments(place?.Country, place?.Province, place?.City, place?.District);
+                await geo.SetAssetGeoAsync(asset.Id, path, wgsLat, wgsLon, "manual");
+            }
+            var updated = await GetAssetAsync(asset.Id);
+            if (updated is not null) ShowInspector(updated);
+            AppEvents.SetStatus($"已更新位置：{asset.FileName} → {place?.DisplayCity ?? $"{wgsLat:F5}, {wgsLon:F5}"}");
+            await PushGeoLevelsAsync();
         }
-
-        var keywordBox = new TextBox { PlaceholderText = "输入地点关键字，如：上海外滩", Width = 300 };
-        var searchButton = new Button { Content = "搜索" };
-        var resultList = new ListView { Height = 180, SelectionMode = ListViewSelectionMode.Single, DisplayMemberPath = "Display" };
-        var status = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Text = "搜索结果取自高德 POI；也可以直接在地图上点选。" };
-        var pickButton = new Button { Content = "在地图上点击选点…" };
-        var searchRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        searchRow.Children.Add(keywordBox);
-        searchRow.Children.Add(searchButton);
-        var panel = new StackPanel { Spacing = 8, Width = 360 };
-        panel.Children.Add(searchRow);
-        panel.Children.Add(resultList);
-        panel.Children.Add(pickButton);
-        panel.Children.Add(status);
-
-        var dialog = new ContentDialog
+        catch (Exception ex)
         {
-            XamlRoot = XamlRoot,
-            Title = $"编辑位置 · {asset.FileName}",
-            Content = panel,
-            PrimaryButtonText = "使用该位置",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Primary,
-            IsPrimaryButtonEnabled = false,
-        };
-
-        var hits = new List<PlaceSearchHitView>();
-        searchButton.Click += async (_, _) =>
-        {
-            var keyword = keywordBox.Text?.Trim();
-            if (string.IsNullOrWhiteSpace(keyword)) return;
-            status.Text = "正在搜索…";
-            try
-            {
-                using var transport = AmapAroundSearch.FromSettings(AppServices.Settings);
-                var results = await transport.SearchPlacesAsync(keyword);
-                hits.Clear();
-                foreach (var r in results)
-                    hits.Add(new PlaceSearchHitView(
-                        string.IsNullOrWhiteSpace(r.Address) ? r.Name : $"{r.Name} · {r.Address}",
-                        r.Address, r.Latitude, r.Longitude));
-                resultList.ItemsSource = null;
-                resultList.ItemsSource = hits;
-                status.Text = hits.Count == 0 ? "没搜到结果，换个关键字试试。" : $"找到 {hits.Count} 个地点，选一个后点「使用该位置」。";
-            }
-            catch (Exception ex)
-            {
-                status.Text = "搜索失败：" + ex.Message;
-                Log.Warn("[map] 地点搜索失败", ex);
-            }
-        };
-
-        resultList.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = resultList.SelectedItem is PlaceSearchHitView;
-
-        pickButton.Click += (_, _) =>
-        {
-            _awaitingPick = true;
-            dialog.Hide();
-            HintHost.Visibility = Visibility.Visible;
-            PostToMap(new { type = "pickMode", on = true });
-        };
-
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && resultList.SelectedItem is PlaceSearchHitView chosen)
-            await ApplyLocationAsync(chosen.Latitude, chosen.Longitude);
+            Log.Warn("[map] 保存位置失败", ex);
+            AppEvents.SetStatus("保存位置失败：" + ex.Message);
+        }
     }
 
     private sealed record PlaceSearchHitView(string Display, string? Address, double Latitude, double Longitude);

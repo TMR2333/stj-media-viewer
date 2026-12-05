@@ -145,6 +145,10 @@ public sealed partial class BatchEditViewModel : ObservableObject
 
     public void OnItemCheckedChanged() => RefreshSummary();
 
+    [ObservableProperty] private bool _useCoordinates;
+    [ObservableProperty] private double? _userLatitude;
+    [ObservableProperty] private double? _userLongitude;
+
     private BatchEditPatch BuildPatch(bool checkedOnly = true)
     {
         var patch = new BatchEditPatch();
@@ -152,6 +156,11 @@ public sealed partial class BatchEditViewModel : ObservableObject
         {
             var d = CapturedDate.Date + CapturedTime;
             patch.CapturedAt = new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Local));
+        }
+        if (UseCoordinates)
+        {
+            patch.Latitude = UserLatitude;
+            patch.Longitude = UserLongitude;
         }
         if (UseLocation)
         {

@@ -30,6 +30,8 @@ public sealed partial class InspectorPanel : UserControl
         if (_subscribed) return;
         _subscribed = true;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        LocationEdit.LocationChanged += (_, _) => ViewModel.SetLocation(LocationEdit.Latitude, LocationEdit.Longitude);
+        SyncLocationEditor();
         UpdateLabelDots();
     }
 
@@ -44,6 +46,8 @@ public sealed partial class InspectorPanel : UserControl
     {
         if (e.PropertyName is nameof(InspectorViewModel.ColorLabel) or null or "")
             UpdateLabelDots();
+        if (e.PropertyName is nameof(InspectorViewModel.CurrentAsset) or nameof(InspectorViewModel.Latitude) or nameof(InspectorViewModel.Longitude))
+            SyncLocationEditor();
     }
 
     /// <summary>当前色标用"描边环"标出来，颜色仍然全部由 token 提供。</summary>
@@ -107,7 +111,10 @@ public sealed partial class InspectorPanel : UserControl
     private void Reject_Click(object sender, RoutedEventArgs e) => ViewModel.SetPick(false);
     private void PickClear_Click(object sender, RoutedEventArgs e) => ViewModel.SetPick(null);
 
-    private void CityBox_LostFocus(object sender, RoutedEventArgs e) => ViewModel.SetCity(CityBox.Text);
+    private void SyncLocationEditor()
+    {
+        LocationEdit.SetLocation(ViewModel.Latitude, ViewModel.Longitude);
+    }
 
     private async void AddCustomField_Click(object sender, RoutedEventArgs e)
     {
@@ -125,10 +132,4 @@ public sealed partial class InspectorPanel : UserControl
         catch (Exception ex) { Core.Util.Log.Warn("删除自定义类别失败", ex); }
     }
 
-    private void CityBox_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        ViewModel.SetCity(CityBox.Text);
-        e.Handled = true;
-    }
 }

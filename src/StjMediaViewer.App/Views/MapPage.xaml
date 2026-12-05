@@ -10,7 +10,7 @@
                   VerticalAlignment="Stretch" />
 
         <!-- 顶部工具栏：搜索素材 / 地名，编辑位置，详情开关 -->
-        <Border HorizontalAlignment="Center"
+        <Border HorizontalAlignment="Left"
                 VerticalAlignment="Top"
                 Margin="16"
                 Padding="8"
@@ -55,7 +55,11 @@
                 CornerRadius="{ThemeResource AppCardRadius}"
                 Background="{ThemeResource AppSurfaceRaisedBrush}"
                 BorderBrush="{ThemeResource AppCardStrokeBrush}"
-                BorderThickness="1">
+                BorderThickness="1"
+                Opacity="0">
+            <Border.RenderTransform>
+                <TranslateTransform X="18" />
+            </Border.RenderTransform>
             <ScrollViewer VerticalScrollMode="Enabled"
                           VerticalScrollBarVisibility="Auto"
                           Padding="12">

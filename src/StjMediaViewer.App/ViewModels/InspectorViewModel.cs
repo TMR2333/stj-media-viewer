@@ -239,6 +239,8 @@ public sealed partial class InspectorViewModel : ObservableObject
                 _ => null,
             };
             CityText = asset.City ?? "";
+            Latitude = asset.Latitude;
+            Longitude = asset.Longitude;
             AiSubject = asset.AiSubject ?? "";
             AiMood = asset.AiMood ?? "";
             SelectedTheme = ThemeOptions.FirstOrDefault(o => string.Equals(o.Id, asset.Theme, StringComparison.OrdinalIgnoreCase));
@@ -556,6 +558,53 @@ public sealed partial class InspectorViewModel : ObservableObject
         CurrentAsset.PostProcess = state;
         CurrentAsset.Provenance[ClassDimension.PostProcess] = FieldProvenance.Of(ClassSource.Manual);
         MarkDirty();
+    }
+
+    [ObservableProperty] private double? _latitude;
+    [ObservableProperty] private double? _longitude;
+
+    /// <summary>写入经纬度：同时更新索引库与地图分组（GeoStore），并反向解析城市。</summary>
+    public async void SetLocation(double? latitude, double? longitude)
+    {
+        if (CurrentAsset is null) return;
+        try
+        {
+            var place = latitude is { } la && longitude is { } lo
+                ? AppServices.Geocoder?.Reverse(la, lo)
+                : null;
+            var patch = new BatchEditPatch
+            {
+                Latitude = latitude,
+                Longitude = longitude,
+                Country = place?.Country ?? "",
+                Province = place?.Province ?? "",
+                City = place?.City ?? "",
+            };
+            await AppServices.Store.ApplyBatchEditAsync(new[] { CurrentAsset.Id }, patch);
+            CurrentAsset.Latitude = latitude;
+            CurrentAsset.Longitude = longitude;
+            if (place is not null)
+            {
+                CurrentAsset.Country = place.Country;
+                CurrentAsset.Province = place.Province;
+                CurrentAsset.City = place.City;
+                CityText = place.City ?? "";
+            }
+            Latitude = latitude;
+            Longitude = longitude;
+            using (var geo = new StjMediaViewer.Core.Geo.GeoStore(AppServices.LibraryDatabasePath))
+            {
+                await geo.InitializeAsync();
+                var path = StjMediaViewer.Core.Geo.GeoPath.FromSegments(place?.Country, place?.Province, place?.City, place?.District);
+                await geo.SetAssetGeoAsync(CurrentAsset.Id, path, latitude, longitude, "manual");
+            }
+            MarkDirty();
+            AssetChanged?.Invoke(this, CurrentAsset);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("保存位置失败", ex);
+        }
     }
 
     public void SetCity(string? city)
