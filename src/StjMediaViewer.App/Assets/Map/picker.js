@@ -9,6 +9,7 @@ const TILES = [
 ];
 
 let map = null;
+let maplibregl = null;
 let marker = null;
 let picked = null;
 
@@ -44,7 +45,7 @@ function setPoint(lat, lon, notify, label) {
 }
 
 try {
-    const maplibregl = await import('./maplibre-gl.mjs');
+    maplibregl = await import('./maplibre-gl.mjs');
     map = new maplibregl.Map({
         container: 'map',
         style: {

@@ -117,6 +117,7 @@ public sealed class LocationPickerWindow : Window
         confirm.Click += (_, _) => CloseWith(_lat, _lon);
         cancel.Click += (_, _) => CloseWith(null, null);
         //联想词模板：左侧定位图标 + 地点名/地址，明确这条结果带经纬度
+        _search.TextMemberPath = "Display";
         _search.ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
             "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
             "<StackPanel Orientation='Horizontal' Spacing='8'>" +
