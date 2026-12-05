@@ -67,7 +67,28 @@ public sealed class GeoStore : IDisposable
         //旧版 geo_poi 一个地标只能挂一个区块，跨区块会互相覆盖；它是纯缓存，直接丢掉重建（已存在时这句是空操作）
         Execute("DROP TABLE IF EXISTS geo_poi;");
         Execute(DdlGeoChunkPoi);
+        //旧库没有这三列，cpid 解析父楼要用；纯缓存列，补上即可，不用重建表
+        AddColumnIfMissing("geo_chunk_poi", "type_name", "TEXT");
+        AddColumnIfMissing("geo_chunk_poi", "cpid", "TEXT");
+        AddColumnIfMissing("geo_chunk_poi", "parent", "TEXT");
         Execute(DdlGeoChunk);
+    }
+
+    /// <summary>表里缺某列就补上  [实例函数]<br/>
+    /// 参数：表名 列名 列定义<br/>
+    /// SQLite 的 ALTER ADD 不支持 IF NOT EXISTS，先查 table_info 再决定
+    /// </summary>
+    private void AddColumnIfMissing(string table, string column, string declaration)
+    {
+        using var probe = _conn!.CreateCommand();
+        probe.CommandText = $"PRAGMA table_info({table});";
+        using var reader = probe.ExecuteReader();
+        while (reader.Read())
+        {
+            if (reader.GetString(1) == column) return;
+        }
+        reader.Close();
+        Execute($"ALTER TABLE {table} ADD COLUMN {column} {declaration};");
     }
 
     private void Execute(string sql)
@@ -241,6 +262,9 @@ public sealed class GeoStore : IDisposable
             lat           REAL NOT NULL,
             lon           REAL NOT NULL,
             typecode      TEXT,
+            type_name     TEXT,
+            cpid          TEXT,
+            parent        TEXT,
             address       TEXT,
             pname         TEXT,
             cityname      TEXT,
@@ -325,13 +349,16 @@ public sealed class GeoStore : IDisposable
                 cmd.Transaction = tx;
                 cmd.CommandText =
                     """
-                    INSERT INTO geo_chunk_poi(chunk_key, poi_id, name, lat, lon, typecode, address, pname, cityname, adname, business_area, fetched_at)
-                    VALUES($chunk, $id, $name, $lat, $lon, $type, $addr, $pname, $city, $adname, $biz, $at)
+                    INSERT INTO geo_chunk_poi(chunk_key, poi_id, name, lat, lon, typecode, type_name, cpid, parent, address, pname, cityname, adname, business_area, fetched_at)
+                    VALUES($chunk, $id, $name, $lat, $lon, $type, $typeName, $cpid, $parent, $addr, $pname, $city, $adname, $biz, $at)
                     ON CONFLICT(chunk_key, poi_id) DO UPDATE SET
                         name          = excluded.name,
                         lat           = excluded.lat,
                         lon           = excluded.lon,
                         typecode      = excluded.typecode,
+                        type_name     = excluded.type_name,
+                        cpid          = excluded.cpid,
+                        parent        = excluded.parent,
                         address       = excluded.address,
                         pname         = excluded.pname,
                         cityname      = excluded.cityname,
@@ -345,6 +372,9 @@ public sealed class GeoStore : IDisposable
                 cmd.Parameters.AddWithValue("$lat", poi.Latitude);
                 cmd.Parameters.AddWithValue("$lon", poi.Longitude);
                 cmd.Parameters.AddWithValue("$type", (object?)poi.TypeCode ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("$typeName", (object?)poi.TypeName ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("$cpid", (object?)poi.Cpid ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("$parent", (object?)poi.Parent ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("$addr", (object?)poi.Address ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("$pname", (object?)poi.Province ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("$city", (object?)poi.City ?? DBNull.Value);
@@ -374,7 +404,7 @@ public sealed class GeoStore : IDisposable
             using var cmd = conn.CreateCommand();
             cmd.CommandText =
                 """
-                SELECT poi_id, name, lat, lon, typecode, address, pname, cityname, adname, business_area
+                SELECT poi_id, name, lat, lon, typecode, type_name, cpid, parent, address, pname, cityname, adname, business_area
                 FROM geo_chunk_poi WHERE chunk_key = $key ORDER BY rowid;
                 """;
             cmd.Parameters.AddWithValue("$key", chunkKey);
@@ -389,11 +419,14 @@ public sealed class GeoStore : IDisposable
                     Latitude: reader.GetDouble(2),
                     Longitude: reader.GetDouble(3),
                     TypeCode: reader.IsDBNull(4) ? null : reader.GetString(4),
-                    Address: reader.IsDBNull(5) ? null : reader.GetString(5),
-                    Province: reader.IsDBNull(6) ? null : reader.GetString(6),
-                    City: reader.IsDBNull(7) ? null : reader.GetString(7),
-                    District: reader.IsDBNull(8) ? null : reader.GetString(8),
-                    BusinessArea: reader.IsDBNull(9) ? null : reader.GetString(9)));
+                    TypeName: reader.IsDBNull(5) ? null : reader.GetString(5),
+                    Cpid: reader.IsDBNull(6) ? null : reader.GetString(6),
+                    Parent: reader.IsDBNull(7) ? null : reader.GetString(7),
+                    Address: reader.IsDBNull(8) ? null : reader.GetString(8),
+                    Province: reader.IsDBNull(9) ? null : reader.GetString(9),
+                    City: reader.IsDBNull(10) ? null : reader.GetString(10),
+                    District: reader.IsDBNull(11) ? null : reader.GetString(11),
+                    BusinessArea: reader.IsDBNull(12) ? null : reader.GetString(12)));
             }
             return list;
         }

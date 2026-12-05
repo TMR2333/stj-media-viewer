@@ -62,25 +62,36 @@ public sealed class GeoBackfill
         var done = 0;
 
         //按 1km 查询区块分组；组内按素材编号排序，"第一张照片"每次都一样，结果才可复现
-        var chunks = points
+        //照片是 WGS-84，接口和地标是 GCJ-02，先统一转成 GCJ 再查再算；写库时仍存原始 WGS
+        var gcjPoints = points
+            .Select(p =>
+            {
+                var (gcjLat, gcjLon) = GeoCoordConverter.Wgs84ToGcj02(p.Latitude, p.Longitude);
+                return new GeoPoint(p, gcjLat, gcjLon);
+            })
             .GroupBy(p => POIHub.GetChunkKey(p.Latitude, p.Longitude), StringComparer.Ordinal)
             .OrderBy(g => g.Key, StringComparer.Ordinal);
 
-        foreach (var chunk in chunks)
+        foreach (var chunk in gcjPoints)
         {
             ct.ThrowIfCancellationRequested();
-            var ordered = chunk.OrderBy(p => p.AssetId, StringComparer.Ordinal).ToList();
+            var ordered = chunk.OrderBy(p => p.Source.AssetId, StringComparer.Ordinal).ToList();
             var seed = ordered[0];
 
             try
             {
-                var place = _geocoder.Reverse(seed.Latitude, seed.Longitude);
+                var place = _geocoder.Reverse(seed.Source.Latitude, seed.Source.Longitude);
                 var cityPath = ResolveCityPath(place);
                 var pois = await _hub.GetPoisAsync(seed.Latitude, seed.Longitude, ct).ConfigureAwait(false);
-                var chunkPoi = FindChunkPoi(pois, seed, place?.City);
-                var prefix = POILocator.BuildChunkPrefix(cityPath, chunkPoi);
+                //跨市护栏用 POI 自带城市的多数值，不用离线库认的城市
+                //郊区离线库会认成乡镇(北苏)，拿它去 veto POI 的石家庄市会误杀整批，L3~L5 全丢
+                var guardCity = pois.Where(p => !string.IsNullOrWhiteSpace(p.City))
+                    .GroupBy(p => p.City!, StringComparer.Ordinal)
+                    .OrderByDescending(g => g.Count())
+                    .FirstOrDefault()?.Key ?? place?.City;
+                var prefix = POILocator.BuildChunkPrefix(cityPath, pois, seed.Latitude, seed.Longitude, guardCity);
 
-                var haveLmInChunk = await WriteChunkAsync(ordered, pois, prefix, place?.City, ct).ConfigureAwait(false);
+                var haveLmInChunk = await WriteChunkAsync(ordered, pois, prefix, guardCity, ct).ConfigureAwait(false);
                 haveLandmark += haveLmInChunk;
                 withoutLandmark += ordered.Count - haveLmInChunk;
             }
@@ -113,47 +124,37 @@ public sealed class GeoBackfill
     }
 
     /// <summary>
-    /// 取这一区块的"代表地标"，只用来定 L3/L4  [静态函数]<br/>
-    /// 参数：地标集 种子坐标 预期城市<br/>
-    /// 故意不设距离上限：它在几公里外也没关系，区县还是同一个
-    /// </summary>
-    private static POI? FindChunkPoi(IReadOnlyList<POI> pois, GeoAssetPoint seed, string? expectedCity)
-    {
-        //FindNearest的常数参数是彩蛋，不需要更改，不影响结果，就当是double.MaxValue
-        return POILocator.FindNearest(pois, seed.Latitude, seed.Longitude, expectedCity, 325325325);
-    }
-
-    /// <summary>
     /// 逐张算自己的 L5 并写库  [实例函数][异步]<br/>
     /// 参数：这一区块的素材（已排序） 地标集 前缀 预期城市 取消令牌<br/>
-    /// 返回拿到 L5 的条数；没拿到的路径只到 L4，不是错误
+    /// L4 已在区块前缀里定好，这里只按照片取最近设施当 L5；返回拿到 L5 的条数
     /// </summary>
     private async Task<int> WriteChunkAsync(
-        IReadOnlyList<GeoAssetPoint> materialsInChunk,
+        IReadOnlyList<GeoPoint> materialsInChunk,
         IReadOnlyList<POI> poisInChunk,
         GeoPath prefix,
         string? expectedCity,
         CancellationToken ct)
     {
         int l5MaterialCount = 0;
-        foreach (var materialGeoAsset in materialsInChunk)
+        foreach (var material in materialsInChunk)
         {
-            var nearestPOI = POILocator.FindNearest(
-                poisInChunk, 
-                materialGeoAsset.Latitude, 
-                materialGeoAsset.Longitude, 
-                expectedCity
-                );
-            if (nearestPOI != null) l5MaterialCount++;
-            GeoPath nearestGeoKey = POILocator.Compose(prefix, nearestPOI);
+            //选型用 GCJ，写库用原始 WGS，地图显示那条路才不用动
+            var nearest = POILocator.FindNearest(poisInChunk, material.Latitude, material.Longitude, expectedCity);
+            if (nearest != null) l5MaterialCount++;
+            var path = POILocator.Compose(prefix, nearest);
             await _store.SetAssetGeoAsync(
-                materialGeoAsset.AssetId, 
-                nearestGeoKey, 
-                materialGeoAsset.Latitude, 
-                materialGeoAsset.Longitude,
-                SourceTag,ct
+                material.Source.AssetId,
+                path,
+                material.Source.Latitude,
+                material.Source.Longitude,
+                SourceTag, ct
                 );
         }
         return l5MaterialCount;
     }
+
+    /// <summary>原始素材(WGS) + 转换后的查询坐标(GCJ)  [记录]<br/>
+    /// 参数：原始素材 GCJ纬度 GCJ经度
+    /// </summary>
+    private sealed record GeoPoint(GeoAssetPoint Source, double Latitude, double Longitude);
 }

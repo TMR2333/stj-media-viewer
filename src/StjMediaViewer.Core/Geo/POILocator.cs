@@ -1,5 +1,3 @@
-using StjMediaViewer.Core.Import;
-
 namespace StjMediaViewer.Core.Geo;
 
 /// <summary>
@@ -34,6 +32,8 @@ public static class POILocator
             {
                 continue;
             }
+            //停车场/公交站这类噪音离得再近也不当 L5
+            if (IsNoise(nowLandmarkInf)) continue;
             //当前遍历的候选地标与素材坐标的距离，来自"GeoMath"方法计算
             var landmarkDistance = GeoMath.DistanceMeters(latitude, longitude, nowLandmarkInf.Latitude, nowLandmarkInf.Longitude);
             if (landmarkDistance >= minLandmarkDistance || landmarkDistance > maxMeters) continue;
@@ -84,16 +84,113 @@ public static class POILocator
     }
 
     /// <summary>
-    /// 获取提交的坐标所在的区/县(L3)和道路/商圈(L4)  [静态函数]<br/>
-    /// 参数：素材所在城市(L2) 选定坐标的信息(POI)
+    /// 铺区块前缀(L0~L4)：一个区块选一个容器地标当 L4  [静态函数]<br/>
+    /// 参数：城市前缀(L0~L2) 区块候选集 种子纬度 种子经度 预期城市<br/>
+    /// 同区块照片共享 L4 才会合并；容器优先级 交通枢纽>商场>公共地标>生活区
     /// </summary>
-    public static GeoPath BuildChunkPrefix(GeoPath cityPath, POI? chunkPOI)
+    public static GeoPath BuildChunkPrefix(
+        GeoPath cityPath,
+        IReadOnlyList<POI> candidates,
+        double latitude,
+        double longitude,
+        string? expectedCity)
     {
-        if (chunkPOI == null) return cityPath;
-        var L3L4Path = cityPath;
-        if(chunkPOI.District != null) L3L4Path = L3L4Path.WithNameAt(3, chunkPOI.District);
-        if (!string.IsNullOrWhiteSpace(chunkPOI.BusinessArea)) L3L4Path = L3L4Path.WithNameAt(4, chunkPOI.BusinessArea);
-        return L3L4Path;
+        var container = FindContainer(candidates, latitude, longitude, expectedCity);
+        var representative = container ?? FindNearest(candidates, latitude, longitude, expectedCity, 325325325);
+        if (representative == null) return cityPath;
+
+        var path = cityPath;
+        if (representative.District != null) path = path.WithNameAt(3, representative.District);
+
+        //没有容器才退到商圈，且必须有名有实，避免翟营/中山这类大片区
+        var l4 = container?.Name;
+        if (l4 == null && !string.IsNullOrWhiteSpace(representative.BusinessArea) &&
+            candidates.Any(p => p.Name == representative.BusinessArea))
+        {
+            l4 = representative.BusinessArea;
+        }
+        if (l4 != null) path = path.WithNameAt(4, l4);
+        return path;
+    }
+
+    /// <summary>
+    /// 选区块的容器地标  [静态函数]<br/>
+    /// 参数：候选集 纬度 经度 预期城市<br/>
+    /// 先比优先级(交通>商场>公共>生活区)，同级取最近；小场馆/噪音不算容器
+    /// </summary>
+    public static POI? FindContainer(
+        IReadOnlyList<POI> candidates,
+        double latitude,
+        double longitude,
+        string? expectedCity)
+    {
+        POI? best = null;
+        var bestRank = int.MaxValue;
+        var bestDistance = double.MaxValue;
+        foreach (var poi in candidates)
+        {
+            if (IsNoise(poi) || !SameCity(poi.City, expectedCity)) continue;
+            var rank = ContainerRank(poi);
+            if (rank == 0) continue;
+            var distance = GeoMath.DistanceMeters(latitude, longitude, poi.Latitude, poi.Longitude);
+            if (rank < bestRank || (rank == bestRank && distance < bestDistance))
+            {
+                best = poi;
+                bestRank = rank;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// 是不是不该当名字的噪音  [静态函数]<br/>
+    /// 参数：地标<br/>
+    /// 停车场/公交站/出租车/上下客区/地铁出入口/纯公司，离得再近也不取
+    /// </summary>
+    public static bool IsNoise(POI poi)
+    {
+        foreach (var code in TypeCodes(poi))
+        {
+            if (code.StartsWith("1507") || code.StartsWith("1509") ||
+                code.StartsWith("1511") || code.StartsWith("1514") ||
+                code.StartsWith("150501") || code.StartsWith("1702")) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 容器优先级，1 最高  [静态函数]<br/>
+    /// 参数：地标<br/>
+    /// 1 交通枢纽本体 2 公共地标 3 商场/商业街 4 生活区/楼宇 0 不是容器<br/>
+    /// 运动场馆/影剧院这类小场馆只当 L5，不当容器；站点子设施(非00结尾)也不算
+    /// </summary>
+    public static int ContainerRank(POI poi)
+    {
+        var rank = 0;
+        foreach (var code in TypeCodes(poi))
+        {
+            int now;
+            if ((code.StartsWith("1501") || code.StartsWith("1502") || code.StartsWith("1503") ||
+                 code.StartsWith("1504") || code.StartsWith("1505") || code.StartsWith("1506") ||
+                 code.StartsWith("1512")) && code.EndsWith("00")) now = 1;
+            else if (code.StartsWith("1101") || code.StartsWith("1102") || code.StartsWith("1401") ||
+                     code.StartsWith("1402") || code.StartsWith("1403") || code.StartsWith("1404") ||
+                     code.StartsWith("1405") || code.StartsWith("1406") || code.StartsWith("1906")) now = 2;
+            else if (code.StartsWith("0601") || code.StartsWith("0610")) now = 3;
+            else if (code.StartsWith("1203") || code.StartsWith("1201") || code.StartsWith("1202")) now = 4;
+            else now = 0;
+            if (now >= 1 && (rank == 0 || now < rank)) rank = now;
+        }
+        return rank;
+    }
+
+    /// <summary>复合 typecode 拆成单段  [静态函数]<br/>参数：地标</summary>
+    private static IEnumerable<string> TypeCodes(POI poi)
+    {
+        if (string.IsNullOrEmpty(poi.TypeCode)) yield break;
+        foreach (var code in poi.TypeCode.Split('|', StringSplitOptions.RemoveEmptyEntries))
+            yield return code;
     }
 
     /// <summary>

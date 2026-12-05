@@ -13,15 +13,16 @@ public sealed class AmapAroundSearch : IAroundSearchTransport, IDisposable
 {
     /// <summary>key 所在的环境变量名（通用名，不绑服务商）</summary>
     public const string KeyEnvironmentVariable = "STJ_MAP_API_KEY";
-    /// <summary>只搜"容器型"POI：商务住宅 购物 公司企业 风景名胜，避免便利店抢了楼的名</summary>
-    private const string ContainerTypes = "120000|060000|170000|110000";
+    /// <summary>主候选类型：商务住宅 购物 公司企业 风景名胜 科教文化 交通设施 体育休闲 政府机构<br/>
+    /// 政府机构(130000)纳入是为了村大队/村委会这类；道路名/路口名(1903xx)不进主池</summary>
+    private const string ContainerTypes = "120000|060000|170000|110000|140000|150000|080000|130000";
     /// <summary>搜索半径（米），配合 1km 查询区块，能覆盖区块对角 707 米</summary>
     private const int SearchRadiusMeters = 800;
-    /// <summary>两次请求最小间隔（毫秒），个人配额 QPS 有限，留足余量</summary>
-    private const int MinIntervalMs = 320;
+    /// <summary>两次请求最小间隔（毫秒），v5 的 QPS 更紧，留足余量</summary>
+    private const int MinIntervalMs = 400;
 
-    //周边搜索API服务地址
-    private const string MAP_AROUND_SEARCH_SERVICE_PATH = "https://restapi.amap.com/v3/place/around?";
+    //周边搜索API服务地址（POI 2.0）
+    private const string MAP_AROUND_SEARCH_SERVICE_PATH = "https://restapi.amap.com/v5/place/around?";
 
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
@@ -77,16 +78,17 @@ public sealed class AmapAroundSearch : IAroundSearchTransport, IDisposable
 
     /// <summary>
     /// 拼周边搜索的请求地址  [静态函数]<br/>
-    /// 参数：key 纬度 经度 是否只搜容器型<br/>
-    /// 注意 location 是"经度,纬度"，跟读坐标的习惯相反
+    /// 参数：key 纬度 经度 是否只搜主候选类型<br/>
+    /// 传入坐标须已是 GCJ-02；location 是"经度,纬度"，跟读坐标的习惯相反<br/>
+    /// show_fields 要 business 和 indoor，才有商圈名和 cpid(父楼)
     /// </summary>
     public static string BuildRequestUrl(string APIkey, double latitude, double longitude, bool filterTypes)
     {
-        string requestUrl = MAP_AROUND_SEARCH_SERVICE_PATH + 
-            "key=" + Uri.EscapeDataString(APIkey) + 
+        string requestUrl = MAP_AROUND_SEARCH_SERVICE_PATH +
+            "key=" + Uri.EscapeDataString(APIkey) +
             "&location=" + longitude.ToString("0.000000",CultureInfo.InvariantCulture) + "," + latitude.ToString("0.000000", CultureInfo.InvariantCulture) +
-            "&radius=" + SearchRadiusMeters.ToString(CultureInfo.InvariantCulture) + 
-            "&offset=25&page=1&sortrule=weight&extensions=all";
+            "&radius=" + SearchRadiusMeters.ToString(CultureInfo.InvariantCulture) +
+            "&page_size=25&page_num=1&sortrule=weight&show_fields=business,indoor";
 
         if (filterTypes)
         {

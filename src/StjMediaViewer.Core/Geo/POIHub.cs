@@ -90,13 +90,14 @@ public sealed class POIHub
                     Longitude: longtitude,
                     TypeCode: Str(postbackPOI, "typecode"),
                     TypeName: Str(postbackPOI, "type"),
-                    Cpid: Str(postbackPOI, "cpid"),
+                    //v5 把 cpid 放进 indoor、business_area 放进 business；v3 是平铺，两种都读
+                    Cpid: Str(postbackPOI, "cpid") ?? NestedStr(postbackPOI, "indoor", "cpid"),
                     Parent: Str(postbackPOI, "parent"),
                     Address: Str(postbackPOI, "address"),
                     Province: Str(postbackPOI, "pname"),
                     City: Str(postbackPOI, "cityname"),
                     District: Str(postbackPOI, "adname"),
-                    BusinessArea: Str(postbackPOI, "business_area"));
+                    BusinessArea: Str(postbackPOI, "business_area") ?? NestedStr(postbackPOI, "business", "business_area"));
                 responsePOIS.Add(responsePOI);
             }
             return responsePOIS;
@@ -121,14 +122,8 @@ public sealed class POIHub
         }
         var postbackPOIS_JSON = await _transport.GetAroundJsonAsync(latitude, longitude, true, ct);
         var postbackPOIS = ParseAroundResponse(postbackPOIS_JSON);
-        var POISNum = postbackPOIS.Count;
-        if (POISNum == 0)
-        {
-            postbackPOIS_JSON = await _transport.GetAroundJsonAsync(latitude, longitude, false, ct);
-            postbackPOIS = ParseAroundResponse(postbackPOIS_JSON);
-        }
+        //不再做"空结果换不带类型重查"：查空多半是真没地标，重查只是白耗额度
         await _store.UpsertPoisAsync(chunkKey, postbackPOIS, ct);
-        //重查可能拿到了新结果，这里必须用最终条数，否则空结果重查成功后 poi_count 会被记成 0
         await _store.MarkChunkQueriedAsync(chunkKey, postbackPOIS.Count, ct);
         return postbackPOIS;
     }
@@ -143,5 +138,16 @@ public sealed class POIHub
         if (value.ValueKind != JsonValueKind.String) return null;
         var text = value.GetString();
         return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
+    /// <summary>
+    /// 取嵌套对象里的字符串字段  [静态函数]<br/>
+    /// 参数：JSON对象 外层字段名 内层字段名<br/>
+    /// v5 的 show_fields 把字段塞进子对象，外层不存在或不是对象时返回 null
+    /// </summary>
+    private static string? NestedStr(JsonElement element, string outer, string name)
+    {
+        if (!element.TryGetProperty(outer, out var child) || child.ValueKind != JsonValueKind.Object) return null;
+        return Str(child, name);
     }
 }

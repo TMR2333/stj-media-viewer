@@ -96,12 +96,12 @@ Check("z16.0 ≈ 1.9 米/像素", () => Math.Round(GeoZoom.MetersPerPixel(Shijia
 Check("纬度越高 米/像素越小", () => GeoZoom.MetersPerPixel(50, 14) < GeoZoom.MetersPerPixel(20, 14), true);
 
 Console.WriteLine("== GeoZoom：缩放落到哪一级 ==");
-Check("z4 → 国(0)", () => GeoZoom.LevelFor(ShijiazhuangLat, 4), 0);
-Check("z8 → 省(1)", () => GeoZoom.LevelFor(ShijiazhuangLat, 8), 1);
-Check("z11 → 市(2)", () => GeoZoom.LevelFor(ShijiazhuangLat, 11), 2);
-Check("z13 → 市(2)", () => GeoZoom.LevelFor(ShijiazhuangLat, 13), 2);
-Check("z15 → 区(3)", () => GeoZoom.LevelFor(ShijiazhuangLat, 15), 3);
-Check("z17 → 街道(4)", () => GeoZoom.LevelFor(ShijiazhuangLat, 17), 4);
+Check("z4 → 省(1)", () => GeoZoom.LevelFor(ShijiazhuangLat, 4), 1);
+Check("z8 → 市(2)", () => GeoZoom.LevelFor(ShijiazhuangLat, 8), 2);
+Check("z11 → 区(3)", () => GeoZoom.LevelFor(ShijiazhuangLat, 11), 3);
+Check("z13 → 区(3)", () => GeoZoom.LevelFor(ShijiazhuangLat, 13), 3);
+Check("z15 → 街道(4)", () => GeoZoom.LevelFor(ShijiazhuangLat, 15), 4);
+Check("z17 → 点位(5)", () => GeoZoom.LevelFor(ShijiazhuangLat, 17), 5);
 Check("z20 → 点位(5)", () => GeoZoom.LevelFor(ShijiazhuangLat, 20), 5);
 
 Console.WriteLine("== GeoStore：建表 + 读写往返（临时库，跑完就删）==");
@@ -152,10 +152,10 @@ try
         TypeCode: "120200", Province: "河北省", City: "石家庄市", District: "桥西区", BusinessArea: "湾里庙步行街");
     var POIs = new[] { POITaihe, POITianyuan, POIPinhui };
 
-    var chunkPrefix = POILocator.BuildChunkPrefix(cityPath, POITaihe);
+    var chunkPrefix = POILocator.BuildChunkPrefix(cityPath, POIs, 38.04482, 114.51195, "石家庄市");
     Check("区块前缀 L2 市", () => chunkPrefix.NameAt(2), "石家庄市");
     Check("区块前缀 L3 区", () => chunkPrefix.NameAt(3), "桥西区");
-    Check("区块前缀 L4 商圈", () => chunkPrefix.NameAt(4), "湾里庙步行街");
+    Check("区块前缀 L4 容器", () => chunkPrefix.NameAt(4), "太和电子城");
     Check("区块前缀没有 L5", () => chunkPrefix.NameAt(5), null);
 
     // 三张照片，各自贴在自家楼下几米处
@@ -172,9 +172,9 @@ try
 
     var full1 = POILocator.Compose(chunkPrefix, shot1);
     Check("完整分组键 L3", () => full1.NameAt(3), "桥西区");
-    Check("完整分组键 L4", () => full1.NameAt(4), "湾里庙步行街");
+    Check("完整分组键 L4 地标", () => full1.NameAt(4), "太和电子城");
     Check("完整分组键 L5", () => full1.NameAt(5), "太和电子城");
-    Check("完整分组键可读", () => full1.ToString(), "中国 / 河北省 / 石家庄市 / 桥西区 / 湾里庙步行街 / 太和电子城");
+    Check("完整分组键可读", () => full1.ToString(), "中国 / 河北省 / 石家庄市 / 桥西区 / 太和电子城 / 太和电子城");
 
     var POIBeijing = new POI("B0FF9", "西单大悦城", 39.91000, 116.37400,
         City: "北京市", District: "西城区", BusinessArea: "西单");
@@ -186,7 +186,7 @@ try
     Check("超过 300 米 → 不归属", () => POILocator.FindNearest(new[] { POITaihe }, 38.04950, 114.51200, "石家庄市"), null);
 
     var vaguePOI = new POI("B0FFA", "某村口小卖部", 38.20000, 114.30000, City: "石家庄市");
-    Check("区/商圈缺失时保留城市级", () => POILocator.BuildChunkPrefix(cityPath, vaguePOI).NameAt(3), null);
+    Check("区/商圈缺失时保留城市级", () => POILocator.BuildChunkPrefix(cityPath, new[] { vaguePOI }, 38.20000, 114.30000, "石家庄市").NameAt(3), null);
 }
 catch (Exception ex)
 {
@@ -267,13 +267,14 @@ try
     Check("二次命中缓存不再请求", () => transport.Calls, 1);
     Check("二次结果一致", () => second.Count, 2);
 
-    //换一区块：第一次返回空，触发不带类型重查
+    //换一区块：返回空，不再重查，空结果也缓存
     var emptyThenHits = new FakeAroundTransport("""{"status":"1","pois":[]}""", cannedAroundJson);
     var hub2 = new POIHub(hubStore, emptyThenHits);
     var reduced = await hub2.GetPoisAsync(38.30000, 114.10000);
-    Check("空结果后重查一次", () => emptyThenHits.Calls, 2);
-    Check("重查拿到地标", () => reduced.Count, 2);
-    Check("重查是不带类型过滤的", () => emptyThenHits.LastFilterTypes, false);
+    var emptyMarked = await hubStore.IsChunkQueriedAsync(POIHub.GetChunkKey(38.30000, 114.10000));
+    Check("空结果只查一次", () => emptyThenHits.Calls, 1);
+    Check("空结果返回 0 条", () => reduced.Count, 0);
+    Check("空结果也标记已查", () => emptyMarked, true);
 
     hubStore.Dispose();
     foreach (var f in new[] { hubDb, hubDb + "-wal", hubDb + "-shm" })
@@ -302,8 +303,9 @@ try
     Check("URL 有 key 参数名", () => urlWithTypes.Contains("?key="), true);
     Check("URL 带半径、分页与权重排序",
         () => urlWithTypes.Contains("radius=800")
-           && urlWithTypes.Contains("offset=25")
-           && urlWithTypes.Contains("sortrule=weight"), true);
+           && urlWithTypes.Contains("page_size=25")
+           && urlWithTypes.Contains("sortrule=weight")
+           && urlWithTypes.Contains("show_fields=business,indoor"), true);
 
     //失败不缓存：传输层抛异常时，区块必须保持"没查过"，否则配额恢复后也不会重查
     var failDb = Path.Combine(Path.GetTempPath(), "geolab-fail-" + Guid.NewGuid().ToString("N")[..8] + ".db");
@@ -357,17 +359,18 @@ if (args.Contains("--live"))
 Console.WriteLine("== 回填：坐标 → 地理分组键写库 ==");
 try
 {
-    //三栋楼，跟前面用的坐标一致
+    //三栋地标楼 + 一个挂在 B1 下的商铺(cpid 指向 B1)，坐标按 GCJ-02 给
     const string backfillAroundJson =
         """
         {
           "status": "1",
           "info": "OK",
-          "count": "3",
+          "count": "4",
           "pois": [
-            { "id": "B1", "name": "太和电子城", "location": "114.5120,38.0448", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" },
-            { "id": "B2", "name": "天元名品",   "location": "114.5133,38.0455", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" },
-            { "id": "B3", "name": "品汇大厦",   "location": "114.5146,38.0462", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" }
+            { "id": "B1", "name": "太和电子城", "location": "114.5120,38.0448", "typecode": "060101", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" },
+            { "id": "B2", "name": "天元名品",   "location": "114.5133,38.0455", "typecode": "060101", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" },
+            { "id": "B3", "name": "品汇大厦",   "location": "114.5146,38.0462", "typecode": "120201", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" },
+            { "id": "C1", "name": "快印店",     "location": "114.5121,38.0449", "typecode": "060200", "cpid": "B1_SUB_1", "pname": "河北省", "cityname": "石家庄市", "adname": "桥西区", "business_area": "湾里庙步行街" }
           ]
         }
         """;
@@ -383,18 +386,25 @@ try
     var shijiazhuang = new GeoPlace("中国", "河北省", "石家庄市", null, 0, "offline");
     var backfill = new GeoBackfill(backfillStore, backfillHub, new FakeGeocoder(shijiazhuang));
 
+    //照片给 WGS-84：由目标 GCJ 位置反解，回填转回 GCJ 后正好对齐地标
+    static GeoAssetPoint Wgs(string id, double gcjLat, double gcjLon)
+    {
+        var (lat, lon) = GeoCoordConverter.Gcj02ToWgs84(gcjLat, gcjLon);
+        return new GeoAssetPoint(id, lat, lon);
+    }
     var points = new List<GeoAssetPoint>
     {
-        new("a1", 38.04482, 114.51195),
-        new("a2", 38.04552, 114.51328),
-        new("a3", 38.04618, 114.51455),
-        new("b1", 38.30000, 114.10000),
-        new("b2", 38.30100, 114.10100),
+        Wgs("a1", 38.04482, 114.51195),
+        Wgs("a2", 38.04552, 114.51328),
+        Wgs("a3", 38.04618, 114.51455),
+        Wgs("a4", 38.04490, 114.51210),
+        Wgs("b1", 38.30000, 114.10000),
+        Wgs("b2", 38.30100, 114.10100),
     };
 
     var report = await backfill.RunAsync(points);
-    Check("回填总数", () => report.Total, 5);
-    Check("拿到 L5 的条数", () => report.HaveLandmark, 3);
+    Check("回填总数", () => report.Total, 6);
+    Check("拿到 L5 的条数", () => report.HaveLandmark, 4);
     Check("只有前缀的条数", () => report.WithoutLandmark, 2);
     Check("没有区块出错", () => report.Failed, 0);
     Check("三个区块各请求一次", () => backfillTransport.Calls, 3);
@@ -402,23 +412,25 @@ try
     var geoA1 = await backfillStore.TryGetAssetGeoAsync("a1");
     var geoA2 = await backfillStore.TryGetAssetGeoAsync("a2");
     var geoA3 = await backfillStore.TryGetAssetGeoAsync("a3");
+    var geoA4 = await backfillStore.TryGetAssetGeoAsync("a4");
     var geoB1 = await backfillStore.TryGetAssetGeoAsync("b1");
 
     Check("a1 的 L2 市", () => geoA1?.NameAt(2), "石家庄市");
     Check("a1 的 L3 区", () => geoA1?.NameAt(3), "桥西区");
-    Check("a1 的 L4 商圈", () => geoA1?.NameAt(4), "湾里庙步行街");
+    Check("a1 的 L4 地标", () => geoA1?.NameAt(4), "太和电子城");
     Check("a1 的 L5", () => geoA1?.NameAt(5), "太和电子城");
     Check("a2 的 L5", () => geoA2?.NameAt(5), "天元名品");
     Check("a3 的 L5", () => geoA3?.NameAt(5), "品汇大厦");
-    Check("a1~a3 的 L4 相同", () => geoA1?.NameAt(4) == geoA2?.NameAt(4) && geoA2?.NameAt(4) == geoA3?.NameAt(4), true);
+    Check("a4 的 L5 是商铺", () => geoA4?.NameAt(5), "快印店");
+    Check("a4 的 L4 是区块容器", () => geoA4?.NameAt(4), "太和电子城");
     Check("远处照片没有 L5", () => geoB1?.NameAt(5), null);
     Check("远处照片仍有 L3", () => geoB1?.NameAt(3), "桥西区");
-    Check("完整分组键可读", () => geoA1?.ToString(), "中国 / 河北省 / 石家庄市 / 桥西区 / 湾里庙步行街 / 太和电子城");
+    Check("完整分组键可读", () => geoA1?.ToString(), "中国 / 河北省 / 石家庄市 / 桥西区 / 太和电子城 / 太和电子城");
 
-    //再跑一次：两个区块都查过了，不该再发任何请求
+    //再跑一次：区块都查过了，不该再发任何请求
     var secondReport = await backfill.RunAsync(points);
     Check("二次回填不再请求", () => backfillTransport.Calls, 3);
-    Check("二次回填结果一致", () => secondReport.HaveLandmark, 3);
+    Check("二次回填结果一致", () => secondReport.HaveLandmark, 4);
 
     backfillStore.Dispose();
     foreach (var f in new[] { backfillDb, backfillDb + "-wal", backfillDb + "-shm" })
@@ -537,7 +549,7 @@ if (args.Contains("--probe"))
                         var parentName = hasParentInBatch
                             ? pois.First(p => p.Id == poi.Cpid).Name
                             : (poi.Cpid is null ? "-" : "(不在本批)");
-                        Console.WriteLine($"  {Trim(poi.Name, 18),-18} {poi.TypeCode ?? "-",-8} {Trim(parentName, 22),-22} {Trim(poi.BusinessArea ?? "-", 12),-12} {poi.TypeName ?? "-"}");
+                        Console.WriteLine($"  {Cut(poi.Name, 18),-18} {poi.TypeCode ?? "-",-8} {Cut(parentName, 22),-22} {Cut(poi.BusinessArea ?? "-", 12),-12} {poi.TypeName ?? "-"}");
                     }
                     Console.WriteLine($"  共 {pois.Count} 条；前 12 条里父楼同批可见 {linked} 条");
                 }
@@ -550,7 +562,465 @@ if (args.Contains("--probe"))
     }
 }
 
-static string Trim(string text, int max)
+//v5 探查：POI 2.0 用 show_fields 控制返回字段，business_area 与 cpid 都在里面
+//用法： $env:STJ_MAP_API_KEY="key"; dotnet run --project tools\GeoLab -c Release -- --probe5
+if (args.Contains("--probe5"))
+{
+    Console.WriteLine();
+    Console.WriteLine("== 探针 v5（POI 2.0 / place/around）==");
+
+    var v5key = Environment.GetEnvironmentVariable(AmapAroundSearch.KeyEnvironmentVariable);
+    if (string.IsNullOrWhiteSpace(v5key))
+    {
+        Console.WriteLine("  未设置环境变量 " + AmapAroundSearch.KeyEnvironmentVariable);
+    }
+    else
+    {
+        var v5points = new (string Label, double Lat, double Lon)[]
+        {
+            ("石家庄站",     38.010372, 114.484285),
+            ("博物院",       38.049100, 114.518565),
+            ("新百广场",     38.042924, 114.477480),
+            ("万达广场",     38.024225, 114.545088),
+            ("龙湖星悦荟",   38.016747, 114.563914),
+            ("工业遗址公园", 38.057767, 114.563962),
+            ("位同",         38.010972, 114.563257),
+            ("翟营附近",     38.012302, 114.565614),
+        };
+
+        //放宽类型：补交通枢纽、科教文化、体育休闲
+        //190000 地名地址(道路名/路口名)不进主池，只做兜底，否则会挤掉地标本体
+        const string v5Types = "120000|060000|170000|110000|140000|150000|080000";
+        using var v5http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+
+        foreach (var v5 in v5points)
+        {
+            //v5 的 QPS 限制更严，连发会报 CUQPS_HAS_EXCEEDED_THE_LIMIT
+            await Task.Delay(400);
+
+            //探针输入按 WGS-84 处理，转 GCJ-02 再查（与生产回填应有的行为一致）
+            var (v5GcjLat, v5GcjLon) = GeoCoordConverter.Wgs84ToGcj02(v5.Lat, v5.Lon);
+
+            Console.WriteLine();
+            Console.WriteLine($"--- {v5.Label}  WGS({v5.Lat}, {v5.Lon}) → GCJ({v5GcjLat:0.000000}, {v5GcjLon:0.000000}) ---");
+            try
+            {
+                var v5url = "https://restapi.amap.com/v5/place/around?key="
+                    + Uri.EscapeDataString(v5key)
+                    + "&location=" + v5GcjLon.ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture)
+                    + "," + v5GcjLat.ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture)
+                    + "&radius=2000&sortrule=distance&page_size=25&page_num=1"
+                    + "&types=" + v5Types
+                    + "&show_fields=business,indoor";
+
+                var v5json = await v5http.GetStringAsync(v5url);
+                using var v5doc = System.Text.Json.JsonDocument.Parse(v5json);
+                var v5root = v5doc.RootElement;
+
+                if (!v5root.TryGetProperty("status", out var v5status) || v5status.GetString() != "1")
+                {
+                    Console.WriteLine("  接口失败：" + v5json.Substring(0, Math.Min(200, v5json.Length)));
+                    continue;
+                }
+                if (!v5root.TryGetProperty("pois", out var v5pois) || v5pois.ValueKind != System.Text.Json.JsonValueKind.Array)
+                {
+                    Console.WriteLine("  没有 pois 字段");
+                    continue;
+                }
+
+                //先建 id → 名称表，用来把 cpid 翻译成父楼名字
+                var v5names = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var item in v5pois.EnumerateArray())
+                {
+                    if (item.TryGetProperty("id", out var idEl) && idEl.ValueKind == System.Text.Json.JsonValueKind.String &&
+                        item.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        var idText = idEl.GetString();
+                        var nameText = nameEl.GetString();
+                        if (!string.IsNullOrEmpty(idText) && !string.IsNullOrEmpty(nameText)) v5names[idText] = nameText;
+                    }
+                }
+
+                Console.WriteLine($"  {"#",-3} {"距离m",-7} {"名称",-24} {"typecode",-9} {"父楼(cpid 解析)",-16} {"商圈",-10} type");
+                var v5total = 0;
+                var v5kept = 0;
+                var v5noise = 0;
+                var v5indoor = 0;
+                var v5resolved = 0;
+                var v5seen = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var item in v5pois.EnumerateArray())
+                {
+                    v5total++;
+
+                    string? S(string name)
+                    {
+                        if (!item.TryGetProperty(name, out var el) || el.ValueKind != System.Text.Json.JsonValueKind.String) return null;
+                        var text = el.GetString();
+                        return string.IsNullOrWhiteSpace(text) ? null : text;
+                    }
+
+                    var cpid = S("cpid");
+                    if (cpid is null && item.TryGetProperty("indoor", out var indoor) && indoor.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                        indoor.TryGetProperty("cpid", out var indoorCpid) && indoorCpid.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        cpid = indoorCpid.GetString();
+                    }
+                    var biz = S("business_area");
+                    if (biz is null && item.TryGetProperty("business", out var business) && business.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                        business.TryGetProperty("business_area", out var bizEl) && bizEl.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        biz = bizEl.GetString();
+                    }
+
+                    //噪音直接跳过，不再打印：停车场/公交站/出租车/上下客区/地铁出入口/纯公司
+                    var code = S("typecode") ?? "";
+                    var noise = code.StartsWith("1509") || code.StartsWith("1507") ||
+                                code.StartsWith("1511") || code.StartsWith("1514") ||
+                                code.StartsWith("150501") ||
+                                code.StartsWith("1702");
+                    if (noise) { v5noise++; continue; }
+
+                    //cpid 形如 B01370Y3C6_B0M6J9GSST_2，逐段拆开看哪一段能对上同批 POI 的 id
+                    string? parentName = null;
+                    if (!string.IsNullOrEmpty(cpid))
+                    {
+                        v5indoor++;
+                        foreach (var piece in cpid.Split('_', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            if (v5names.TryGetValue(piece, out var found)) { parentName = found; break; }
+                        }
+                        if (parentName is not null) v5resolved++;
+                    }
+
+                    var name = S("name") ?? "-";
+                    v5seen[name] = v5seen.TryGetValue(name, out var dup) ? dup + 1 : 1;
+
+                    //POI 中心点到查询点的实际距离，用来核对"最近"到底是不是真的最近
+                    var loc = S("location")?.Split(',');
+                    var dist = -1.0;
+                    if (loc is { Length: >= 2 } &&
+                        double.TryParse(loc[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var plon) &&
+                        double.TryParse(loc[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var plat))
+                    {
+                        dist = GeoMath.DistanceMeters(v5GcjLat, v5GcjLon, plat, plon);
+                    }
+
+                    v5kept++;
+                    var parentText = parentName ?? (string.IsNullOrEmpty(cpid) ? "(本体)" : "(父楼不在本批)");
+                    var distText = dist < 0 ? "-" : dist.ToString("0");
+                    Console.WriteLine($"  {v5kept,-3} {distText,-7} {Cut(name, 24),-24} {Cut(code, 9),-9} {Cut(parentText, 16),-16} {Cut(biz ?? "-", 10),-10} {S("type") ?? "-"}");
+                }
+
+                Console.WriteLine($"  请求 {v5total} 条，过滤噪音 {v5noise} 条，保留 {v5kept} 条；室内设施 {v5indoor} 条，其中能解析到父楼 {v5resolved} 条");
+                var v5dups = v5seen.Where(kv => kv.Value > 1).Select(kv => kv.Key + "×" + kv.Value).ToArray();
+                if (v5dups.Length > 0) Console.WriteLine("  重名：" + string.Join("、", v5dups));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("  查询失败：" + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+    }
+}
+
+//逆地理编码探查：看 regeo 返回的 addressComponent 里有没有乡镇/村名
+//用法： $env:STJ_MAP_API_KEY="key"; dotnet run --project tools\GeoLab -c Release -- --regeo
+if (args.Contains("--regeo"))
+{
+    Console.WriteLine();
+    Console.WriteLine("== 逆地理编码 regeo（寺下村，GCJ 直接用）==");
+    var rkey = Environment.GetEnvironmentVariable(AmapAroundSearch.KeyEnvironmentVariable);
+    if (string.IsNullOrWhiteSpace(rkey))
+    {
+        Console.WriteLine("  未设置环境变量 " + AmapAroundSearch.KeyEnvironmentVariable);
+    }
+    else
+    {
+        using var rhttp = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var rurl = "https://restapi.amap.com/v3/geocode/regeo?key=" + Uri.EscapeDataString(rkey)
+            + "&location=114.820613,38.213053&extensions=all&radius=1000&output=JSON";
+        try
+        {
+            var rjson = await rhttp.GetStringAsync(rurl);
+            using var rdoc = System.Text.Json.JsonDocument.Parse(rjson);
+            var rroot = rdoc.RootElement;
+            var indent = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
+            if (rroot.TryGetProperty("regeocode", out var regeo))
+            {
+                if (regeo.TryGetProperty("addressComponent", out var ac))
+                {
+                    Console.WriteLine("  addressComponent:");
+                    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(ac, indent));
+                }
+                if (regeo.TryGetProperty("pois", out var rpois) && rpois.ValueKind == System.Text.Json.JsonValueKind.Array)
+                {
+                    Console.WriteLine($"  pois 共 {rpois.GetArrayLength()} 条，前 8：");
+                    var n = 0;
+                    foreach (var p in rpois.EnumerateArray())
+                    {
+                        if (n++ >= 8) break;
+                        string? F(string k) => p.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+                        Console.WriteLine($"    {F("name")}  |  {F("type")}  |  {F("distance")}m");
+                    }
+                }
+            }
+            else
+            {
+                Console.WriteLine("  原始返回：" + rjson.Substring(0, Math.Min(400, rjson.Length)));
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("  失败：" + ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+}
+
+//排查：同一坐标用不同查法，看 place/around 到底能不能搜出寺下村
+//用法： $env:STJ_MAP_API_KEY="key"; dotnet run --project tools\GeoLab -c Release -- --why
+if (args.Contains("--why"))
+{
+    Console.WriteLine();
+    Console.WriteLine("== 排查 place/around 为何搜不到寺下村（GCJ 114.820613,38.213053）==");
+    var wkey = Environment.GetEnvironmentVariable(AmapAroundSearch.KeyEnvironmentVariable);
+    if (string.IsNullOrWhiteSpace(wkey))
+    {
+        Console.WriteLine("  未设置环境变量 " + AmapAroundSearch.KeyEnvironmentVariable);
+    }
+    else
+    {
+        using var whttp = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var configs = new (string Label, string Query)[]
+        {
+            ("types=190108(村庄级)", "&types=190108"),
+            ("types=190100(普通地名)", "&types=190100"),
+            ("types=190000(地名大类)", "&types=190000"),
+            ("不带types", ""),
+            ("keywords=寺下村", "&keywords=" + Uri.EscapeDataString("寺下村")),
+        };
+        foreach (var cfg in configs)
+        {
+            await Task.Delay(450);
+            Console.WriteLine();
+            Console.WriteLine($"--- {cfg.Label} ---");
+            try
+            {
+                var wurl = "https://restapi.amap.com/v5/place/around?key=" + Uri.EscapeDataString(wkey)
+                    + "&location=114.820613,38.213053&radius=2000&sortrule=distance&page_size=25&page_num=1&show_fields=business,indoor"
+                    + cfg.Query;
+                var wjson = await whttp.GetStringAsync(wurl);
+                using var wdoc = System.Text.Json.JsonDocument.Parse(wjson);
+                var wroot = wdoc.RootElement;
+                if (!wroot.TryGetProperty("status", out var ws) || ws.GetString() != "1")
+                {
+                    Console.WriteLine("  接口失败：" + wjson.Substring(0, Math.Min(160, wjson.Length)));
+                    continue;
+                }
+                if (!wroot.TryGetProperty("pois", out var wpois) || wpois.ValueKind != System.Text.Json.JsonValueKind.Array)
+                {
+                    Console.WriteLine("  无 pois");
+                    continue;
+                }
+                var wcount = wpois.GetArrayLength();
+                var hasVillage = false;
+                var wn = 0;
+                foreach (var p in wpois.EnumerateArray())
+                {
+                    string? F(string k) => p.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+                    var nm = F("name");
+                    if (nm == "寺下村") hasVillage = true;
+                    if (wn++ < 6) Console.WriteLine($"    {nm}  |  {F("typecode")}  |  {F("distance")}m");
+                }
+                Console.WriteLine($"  共 {wcount} 条；含「寺下村」本体：{(hasVillage ? "是" : "否")}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("  失败：" + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        //再试关键字搜索 place/text（与 around 同属 POI 搜索，共用额度池）
+        var textConfigs = new (string Label, string Query)[]
+        {
+            ("text keywords=寺下村", "&keywords=" + Uri.EscapeDataString("寺下村")),
+            ("text keywords=寺下村 types=190108", "&keywords=" + Uri.EscapeDataString("寺下村") + "&types=190108"),
+            ("text keywords=寺下村 city=石家庄", "&keywords=" + Uri.EscapeDataString("寺下村") + "&city=" + Uri.EscapeDataString("石家庄")),
+        };
+        foreach (var cfg in textConfigs)
+        {
+            await Task.Delay(450);
+            Console.WriteLine();
+            Console.WriteLine($"--- {cfg.Label} ---");
+            try
+            {
+                var turl = "https://restapi.amap.com/v5/place/text?key=" + Uri.EscapeDataString(wkey)
+                    + "&page_size=25&page_num=1&show_fields=business,indoor" + cfg.Query;
+                var tjson = await whttp.GetStringAsync(turl);
+                using var tdoc = System.Text.Json.JsonDocument.Parse(tjson);
+                var troot = tdoc.RootElement;
+                if (!troot.TryGetProperty("status", out var ts) || ts.GetString() != "1")
+                {
+                    Console.WriteLine("  接口失败：" + tjson.Substring(0, Math.Min(160, tjson.Length)));
+                    continue;
+                }
+                if (!troot.TryGetProperty("pois", out var tpois) || tpois.ValueKind != System.Text.Json.JsonValueKind.Array)
+                {
+                    Console.WriteLine("  无 pois");
+                    continue;
+                }
+                var tcount = tpois.GetArrayLength();
+                var hasVillage = false;
+                var tn = 0;
+                foreach (var p in tpois.EnumerateArray())
+                {
+                    string? F(string k) => p.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+                    var nm = F("name");
+                    if (nm == "寺下村") hasVillage = true;
+                    if (tn++ < 8) Console.WriteLine($"    {nm}  |  {F("typecode")}  |  {F("cityname")}{F("adname")}");
+                }
+                Console.WriteLine($"  共 {tcount} 条；含「寺下村」本体：{(hasVillage ? "是" : "否")}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("  失败：" + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+    }
+}
+
+// dump POI 完整字段，看行政键(乡镇/村)是否藏在 address 或其它字段里
+if (args.Contains("--addr"))
+{
+    Console.WriteLine();
+    Console.WriteLine("== POI 完整字段（寺下村，GCJ 直接用）==");
+    var akey = Environment.GetEnvironmentVariable(AmapAroundSearch.KeyEnvironmentVariable);
+    if (string.IsNullOrWhiteSpace(akey))
+    {
+        Console.WriteLine("  未设置 key");
+    }
+    else
+    {
+        using var ahttp = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var aurl = "https://restapi.amap.com/v5/place/around?key=" + Uri.EscapeDataString(akey)
+            + "&location=114.820613,38.213053&radius=1000&sortrule=distance&page_size=10&page_num=1"
+            + "&types=090000|140000|130000|190000&show_fields=business,indoor,children,navi";
+        try
+        {
+            var ajson = await ahttp.GetStringAsync(aurl);
+            using var adoc = System.Text.Json.JsonDocument.Parse(ajson);
+            var indent = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
+            if (adoc.RootElement.TryGetProperty("pois", out var apois) && apois.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                var an = 0;
+                foreach (var p in apois.EnumerateArray())
+                {
+                    if (an++ >= 3) break;
+                    Console.WriteLine($"  --- POI {an} 完整字段 ---");
+                    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(p, indent));
+                }
+            }
+            else Console.WriteLine("  无 pois：" + ajson.Substring(0, Math.Min(200, ajson.Length)));
+        }
+        catch (Exception ex) { Console.WriteLine("  失败：" + ex.Message); }
+    }
+}
+
+//用当前生产参数(types/半径/排序)探郊区，看 L3 为何空
+if (args.Contains("--l3"))
+{
+    Console.WriteLine();
+    Console.WriteLine("== 生产参数探郊区（GCJ 114.820613,38.213053, radius800 weight）==");
+    var l3key = Environment.GetEnvironmentVariable(AmapAroundSearch.KeyEnvironmentVariable);
+    if (string.IsNullOrWhiteSpace(l3key))
+    {
+        Console.WriteLine("  未设置 key");
+    }
+    else
+    {
+        using var l3http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        //与 AmapAroundSearch 当前生产配置一致
+        var l3url = "https://restapi.amap.com/v5/place/around?key=" + Uri.EscapeDataString(l3key)
+            + "&location=114.820613,38.213053&radius=800&sortrule=weight&page_size=25&page_num=1"
+            + "&types=120000|060000|170000|110000|140000|150000|080000&show_fields=business,indoor";
+        try
+        {
+            var l3json = await l3http.GetStringAsync(l3url);
+            using var l3doc = System.Text.Json.JsonDocument.Parse(l3json);
+            var l3root = l3doc.RootElement;
+            if (!l3root.TryGetProperty("status", out var l3s) || l3s.GetString() != "1")
+            {
+                Console.WriteLine("  接口失败：" + l3json.Substring(0, Math.Min(160, l3json.Length)));
+            }
+            else if (!l3root.TryGetProperty("pois", out var l3pois) || l3pois.ValueKind != System.Text.Json.JsonValueKind.Array)
+            {
+                Console.WriteLine("  无 pois 字段");
+            }
+            else
+            {
+                Console.WriteLine($"  共 {l3pois.GetArrayLength()} 条：");
+                var l3n = 0;
+                foreach (var p in l3pois.EnumerateArray())
+                {
+                    if (l3n++ >= 12) break;
+                    string? F(string k) => p.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+                    Console.WriteLine($"    {F("name")}  |  {F("typecode")}  |  adname={F("adname")}  |  {F("distance")}m");
+                }
+            }
+        }
+        catch (Exception ex) { Console.WriteLine("  失败：" + ex.Message); }
+    }
+}
+
+//真实回填管线复现：原始 EXIF(WGS) → 真接口 → GeoBackfill，看写出的各级
+if (args.Contains("--backfill"))
+{
+    Console.WriteLine();
+    Console.WriteLine("== 真实回填复现（寺下村原始 EXIF WGS 38.212733,114.815072）==");
+    var bkey = Environment.GetEnvironmentVariable(AmapAroundSearch.KeyEnvironmentVariable);
+    if (string.IsNullOrWhiteSpace(bkey))
+    {
+        Console.WriteLine("  未设置 key");
+    }
+    else
+    {
+        var bdb = Path.Combine(Path.GetTempPath(), "geolab-bf-" + Guid.NewGuid().ToString("N")[..8] + ".db");
+        var bstore = new GeoStore(bdb);
+        await bstore.InitializeAsync();
+        try
+        {
+            using var btransport = new AmapAroundSearch(bkey);
+            var bhub = new POIHub(bstore, btransport);
+            var bgeocoder = new OfflineGeocoder();
+            await bgeocoder.EnsureLoadedAsync();
+            Console.WriteLine($"  离线库就绪={bgeocoder.IsReady} 城市数={bgeocoder.CityCount}");
+
+            var bbackfill = new GeoBackfill(bstore, bhub, bgeocoder);
+            var bpoints = new List<GeoAssetPoint> { new("test", 38.212733, 114.815072) };
+            var breport = await bbackfill.RunAsync(bpoints);
+            Console.WriteLine($"  回填报告: 总{breport.Total} 有地标{breport.HaveLandmark} 无地标{breport.WithoutLandmark} 失败{breport.Failed}");
+
+            var bpath = await bstore.TryGetAssetGeoAsync("test");
+            Console.WriteLine("  写出的地理分组键:");
+            for (var lv = 0; lv < 6; lv++) Console.WriteLine($"    L{lv} = {bpath?.NameAt(lv) ?? "(null)"}");
+            Console.WriteLine($"    可读 = {bpath}");
+
+            var (bGcjLat, bGcjLon) = GeoCoordConverter.Wgs84ToGcj02(38.212733, 114.815072);
+            var bchunk = POIHub.GetChunkKey(bGcjLat, bGcjLon);
+            var bpois = await bstore.ListPoisAsync(bchunk);
+            Console.WriteLine($"  区块 {bchunk}（GCJ {bGcjLat:0.000000},{bGcjLon:0.000000}）缓存 POI {bpois.Count} 条，前 6：");
+            foreach (var p in bpois.Take(6))
+                Console.WriteLine($"    {p.Name}  |  {p.TypeCode}  |  adname={p.District}  |  biz={p.BusinessArea}");
+        }
+        catch (Exception ex) { Console.WriteLine("  失败：" + ex.GetType().Name + ": " + ex.Message); }
+        finally
+        {
+            bstore.Dispose();
+            foreach (var f in new[] { bdb, bdb + "-wal", bdb + "-shm" }) { try { File.Delete(f); } catch { } }
+        }
+    }
+}
+
+static string Cut(string text, int max)
     => text.Length <= max ? text : text[..(max - 1)] + "…";
 
 Console.WriteLine();
