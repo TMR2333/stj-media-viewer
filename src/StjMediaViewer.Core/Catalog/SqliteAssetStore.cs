@@ -822,6 +822,10 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
             f.ByDevice = GroupText("device_key",
                 "SELECT device_key, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "device_key IS NOT NULL AND device_key<>''") + " GROUP BY device_key", w);
+            f.ByFolder = GroupText("folder",
+                "SELECT v, COUNT(DISTINCT pk) FROM (SELECT " + Pk + " AS pk, " +
+                "CASE WHEN instr(relative_path,'/')>0 THEN substr(relative_path,1,instr(relative_path,'/')-1) ELSE '' END AS v " +
+                "FROM assets" + w.Sql + ") WHERE v<>'' GROUP BY v", w);
             f.ByCity = GroupText("city",
                 "SELECT city, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "city IS NOT NULL AND city<>''") + " GROUP BY city", w);
@@ -1512,6 +1516,21 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
         if (q.Formats.Count > 0) AddIn(w, "format_code", q.Formats.Cast<object?>().ToList());
         if (q.Devices.Count > 0) AddIn(w, "device_key", q.Devices.Cast<object?>().ToList());
         AddInOrUnset(w, "city", q.Cities);
+        if (q.Folders.Count > 0)
+        {
+            // 取 relative_path 的第一级目录（"上海/2026-01/IMG.jpg" → "上海"），根目录文件不属于任何文件夹
+            var prefix = w.NextInPrefix();
+            var sb = new StringBuilder("CASE WHEN instr(relative_path,'/')>0 THEN substr(relative_path,1,instr(relative_path,'/')-1) ELSE '' END IN (");
+            for (int i = 0; i < q.Folders.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                var name = prefix + "_f" + i;
+                sb.Append(name);
+                w.Args.Add(new KeyValuePair<string, object?>(name, q.Folders[i]));
+            }
+            sb.Append(')');
+            w.And(sb.ToString());
+        }
         // 主题/影调支持"未填写"（__unset__）伪选项：选它 = 只要还没分类的素材
         ApplyThemeFilter(w, q.Themes);
         ApplyCollectionFilter(w, q.Collections);

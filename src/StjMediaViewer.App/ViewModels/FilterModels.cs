@@ -15,6 +15,8 @@ public enum FilterGroupKind
     Year,
     Month,
     City,
+    /// <summary>来源文件夹（媒体库根目录下的第一级目录）。</summary>
+    Folder,
     PostProcess,
     RawJpg,
     Log,
