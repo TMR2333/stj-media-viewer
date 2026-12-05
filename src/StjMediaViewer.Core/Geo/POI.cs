@@ -10,6 +10,9 @@ namespace StjMediaViewer.Core.Geo;
 /// <param name="Latitude">纬度，兼作图标锚点</param>
 /// <param name="Longitude">经度，兼作图标锚点</param>
 /// <param name="TypeCode">高德分类码(typecode)，仅用于排查</param>
+/// <param name="TypeName">高德分类中文三段式(type)，比数字编码稳定，可做档位判断</param>
+/// <param name="Cpid">父级建筑物 POI 编号：商铺指向其所在楼，建筑物指向自己</param>
+/// <param name="Parent">父 POI 编号，部分结果返回</param>
 /// <param name="Address">门牌文本，商圈名缺失时的备选(L4)</param>
 /// <param name="Province">省(pname)</param>
 /// <param name="City">市(cityname)，跨市拦截据此比对</param>
@@ -21,6 +24,9 @@ public sealed record POI(
     double Latitude,
     double Longitude,
     string? TypeCode = null,
+    string? TypeName = null,
+    string? Cpid = null,
+    string? Parent = null,
     string? Address = null,
     string? Province = null,
     string? City = null,

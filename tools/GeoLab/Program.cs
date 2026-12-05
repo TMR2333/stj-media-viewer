@@ -480,6 +480,79 @@ catch (Exception ex)
     Console.WriteLine($"  FAIL  城市名比较                         抛异常 {ex.GetType().Name}: {ex.Message}");
 }
 
+//真机探查：打印真实返回的 type / typecode / cpid / parent，用来决定 L4/L5 的命名策略
+//用法： $env:STJ_AMAP_KEY="你的key"; dotnet run --project tools\GeoLab -c Release -- --probe
+if (args.Contains("--probe"))
+{
+    Console.WriteLine();
+    Console.WriteLine("== 探针：真实 POI 字段 ==");
+    var probes = new (string Label, double Lat, double Lon)[]
+    {
+        ("石家庄站",     38.010372, 114.484285),
+        ("博物院",       38.049100, 114.518565),
+        ("新百广场",     38.042924, 114.477480),
+        ("万达广场",     38.024225, 114.545088),
+        ("龙湖星悦荟",   38.016747, 114.563914),
+        ("工业遗址公园", 38.057767, 114.563962),
+        ("位同",         38.010972, 114.563257),
+        ("翟营附近",     38.012302, 114.565614),
+    };
+
+    AmapAroundSearch? probeTransport = null;
+    try
+    {
+        probeTransport = new AmapAroundSearch();
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine("  无法建立传输层：" + ex.Message);
+    }
+
+    if (probeTransport is not null)
+    {
+        using (probeTransport)
+        {
+            foreach (var probe in probes)
+            {
+                Console.WriteLine();
+                Console.WriteLine($"--- {probe.Label}  ({probe.Lat}, {probe.Lon}) ---");
+                try
+                {
+                    var raw = await probeTransport.GetAroundJsonAsync(probe.Lat, probe.Lon, true, CancellationToken.None);
+                    var pois = POIHub.ParseAroundResponse(raw);
+                    if (pois.Count == 0)
+                    {
+                        Console.WriteLine("  （带类型过滤后为空）");
+                        continue;
+                    }
+
+                    var ids = new HashSet<string>(pois.Select(p => p.Id), StringComparer.Ordinal);
+                    Console.WriteLine($"  {"名称",-18} {"typecode",-8} {"父楼",-22} {"商圈",-12} type");
+                    var linked = 0;
+                    foreach (var poi in pois.Take(12))
+                    {
+                        //cpid 指向的楼是否就在同一批候选里，决定能不能一次请求内归并
+                        var hasParentInBatch = poi.Cpid is not null && ids.Contains(poi.Cpid);
+                        if (hasParentInBatch) linked++;
+                        var parentName = hasParentInBatch
+                            ? pois.First(p => p.Id == poi.Cpid).Name
+                            : (poi.Cpid is null ? "-" : "(不在本批)");
+                        Console.WriteLine($"  {Trim(poi.Name, 18),-18} {poi.TypeCode ?? "-",-8} {Trim(parentName, 22),-22} {Trim(poi.BusinessArea ?? "-", 12),-12} {poi.TypeName ?? "-"}");
+                    }
+                    Console.WriteLine($"  共 {pois.Count} 条；前 12 条里父楼同批可见 {linked} 条");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("  查询失败：" + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
+        }
+    }
+}
+
+static string Trim(string text, int max)
+    => text.Length <= max ? text : text[..(max - 1)] + "…";
+
 Console.WriteLine();
 Console.WriteLine($"通过 {passed}，失败 {failed}");
 return failed == 0 ? 0 : 1;

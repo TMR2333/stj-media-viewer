@@ -1,3 +1,6 @@
+// @ts-nocheck
+// 语言服务全开以便补全；本文件暂不做类型检查，避免一堆红
+
 const AMAP_TILES = [
     'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
     'https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
@@ -6,21 +9,25 @@ const AMAP_TILES = [
 ];
 
 //页面中的提示文字
-const status = document.getElementById('status');
+const status = document.getElementById('statusText');
 const show = (text) => {
     if (!status) return;
     status.style.display = '';
     status.textContent = text;
 };
 
-//地图实例
+//引擎与地图实例
+//引擎必须在模块级别声明：try 块里的 const 出了块就没了，后面建 Marker 要用它
+/** @type {any} */
+let maplibregl = null;
+/** @type {import('./maplibre-gl').Map} */
 let map = null;
 let zoomThresholds = [];
-let levelNames = [5][0];
+let levelNames = [];
 
+//导入引擎
 try {
-    //导入引擎
-    const maplibregl = await import('./maplibre-gl.mjs');
+    maplibregl = await import('./maplibre-gl.mjs');
 
     map = new maplibregl.Map({
         container: 'map',
@@ -57,90 +64,202 @@ try {
         }
     });
 } catch (error) {
-    //引擎导入失败
     show('引擎加载失败 TAT：' + (error && error.message ? error.message : error));
 }
 
-//⑤ 接收 C# 推来的分层数据
+//加载提示弹窗显隐控制
+const loadingOverlay = document.querySelector('.container')
+function hideLoading() {
+    if (loadingOverlay) loadingOverlay.classList.add('hidden');
+}
+function showLoading() {
+    if (loadingOverlay) loadingOverlay.classList.remove('hidden');
+}
+
+//接收 C# 推来的分层数据
 if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener('message', (event) => {
         const data = event.data;
         if (!data || data.type !== 'levels' || !map) return;
-        zoomThresholds = data.thresholds || []
-        levelNames = data.levelNames || [5][0]
-        drawLevels(data.levels);
+        zoomThresholds = data.thresholds || [];
+        levelNames = data.levelNames || [];
+        drawAtlases(data.levels);   //地理分组键(level) 的前端概念是 图集(atlas)
+    });
+    window.chrome.webview.addEventListener('message', (event) => {
+        const loadingMsg = event.data;
+        if (!loadingMsg || loadingMsg.type !== 'loading') return;
+        if (loadingMsg.done === true) hideLoading();
     });
 }
 
-//把每层数据画成圆点 + 数字
-function drawLevels(levels) {
-    for (const level of levels) {
-        const sourceId = 'lv' + level.level;
 
-        //转GeoJSON格式
-        const geojson = {
-            type: 'FeatureCollection',
-            features: level.points.map((p) => ({
-                type: 'Feature',
-                geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-                properties: { count: p.count, label: p.label }
-            }))
+const markers = new Map();      //assetId -> { marker, element }
+//一屏最多显示多少个
+const MAX_MARKERS = 200;
+let allAtlases = [];
+let currentLevelId = -1;
+
+
+/** 获取指定缩放级别对应的图集组序号(0~5)
+ *  参数：缩放级别 */
+function getCurrentLevel(zoom) {
+    for (let i = 0; i < zoomThresholds.length; i++) {
+        if (zoom < zoomThresholds[i]) return i;
+    }
+    return 5;
+}
+
+/** 取当前视口范围，向外扩一点，避免边缘闪烁
+ *  参数：外扩比例，0.15 表示扩大 15% */
+function screenBox(paddingRatio) {
+    const bounds = map.getBounds();
+    //新旧版本 API 不同：有的有 pad()，有的只有四个 get 方法
+    if (typeof bounds.pad === 'function') {
+        const padded = bounds.pad(paddingRatio);
+        return {
+            west: padded.getWest(), east: padded.getEast(),
+            south: padded.getSouth(), north: padded.getNorth()
         };
+    }
+    const west = bounds.getWest(), east = bounds.getEast();
+    const south = bounds.getSouth(), north = bounds.getNorth();
+    const dx = (east - west) * paddingRatio;
+    const dy = (north - south) * paddingRatio;
+    return { west: west - dx, east: east + dx, south: south - dy, north: north + dy };
+}
 
-        if (map.getSource(sourceId)) {
-            map.getSource(sourceId).setData(geojson);
-            continue;
-        }
+/** 从一层图集点里筛出落在窗口内的
+ *  参数：这一层的点数组 */
+function AtlasInScreen(points) {
+    if (!points || points.length === 0) return [];
+    const box = screenBox(0.15);
+    const visible = [];
+    for (let i = 0; i < points.length; i++) {
+        const point = points[i];
+        if (point.lon < box.west || point.lon > box.east) continue;
+        if (point.lat < box.south || point.lat > box.north) continue;
+        visible.push(point);
+    }
+    return visible;
+}
 
-        map.addSource(sourceId, { type: 'geojson', data: geojson });
+/** 建一个图集点并挂到地图上
+ *  参数：单个图集对象 */
+function addMarker(atlas) {
+    //DOM元素
+    const element = ((atlas) => {
+        const element = document.createElement('div');
+        element.className = 'atlas';
+        element.innerHTML = `
+        <div class="atlas-thumb-wrap">
+            <img class="atlas-thumb" src="https://stjthumb/thumb/${atlas.assetId}?s=96" alt="">
+            <span class="atlas-count">${atlas.count}</span>
+        </div>
+        <span class="atlas-name">${atlas.label || ''}</span>`;
 
-        //minzoom/maxzoom 决定这一层在哪个缩放区间显示，缩放时由 MapLibre 自动切换
-        map.addLayer({
-            id: sourceId + '-circle',
-            type: 'circle',
-            source: sourceId,
-            minzoom: level.minzoom,
-            maxzoom: level.maxzoom,
-            paint: {
-                'circle-radius': 20,
-                'circle-color': '#4c8bf5',
-                'circle-opacity': 1,
-                'circle-stroke-color': '#ffffff',
-                'circle-stroke-width': 3
+        //加载失败
+        element.querySelector('.atlas-thumb').addEventListener('error', (event) => {
+            event.target.style.visibility = 'hidden';
+            event.target.parentElement.classList.add('empty');
+        });
+
+        //点击回调
+        element.addEventListener('click', () => {
+            console.log(`${atlas.assetId} ${atlas.label} ${atlas.lon},${atlas.lat}`)
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
+                    type: 'openAtlas',
+                    assetId: atlas.assetId,
+                    label: atlas.label,
+                    count: atlas.count
+                });
             }
         });
 
-        //数字
-        map.addLayer({
-            id: sourceId + '-text',
-            type: 'symbol',
-            source: sourceId,
-            minzoom: level.minzoom,
-            maxzoom: level.maxzoom,
-            layout: {
-                'text-field': ['to-string', ['get', 'count']],
-                'text-size': 20,
-                'text-allow-overlap': true,
-                'text-ignore-placement': true
-            },
-            paint: { 'text-color': '#ffffff' }
-        });
+        return element;
+    })(atlas);
+
+    const marker = new maplibregl.Marker({ element: element, anchor: 'bottom' })
+        .setLngLat([atlas.lon, atlas.lat])
+        .addTo(map);
+    markers.set(atlas.assetId, { marker: marker, element: element });
+}
+
+/** 清空所有图集点 */
+function clearMarkers() {
+    for (const entry of markers.values()) entry.marker.remove();
+    markers.clear();
+}
+
+/** 整批重建，换层时用
+ *  参数：这一层要显示的点 */
+function rebuildMarkers(points) {
+    clearMarkers();
+    const visible = points.slice(0, MAX_MARKERS);
+    for (const point of visible) addMarker(point);
+}
+
+/** 增量刷新，同层时用：只增删视口边缘的
+ *  参数：这一层要显示的点 */
+function refreshMarkers(points) {
+    const visible = points.slice(0, MAX_MARKERS);
+    const keep = new Set(visible.map(p => p.assetId));
+
+    //删掉出窗口的
+    for (const [assetId, entry] of markers) {
+        if (keep.has(assetId)) continue;
+        entry.marker.remove();
+        markers.delete(assetId);
     }
 
-    //底部提示
-    show('已加载：' + levels.map((l) => l.level + '层' + l.points.length + '个').join(' / '));
+    //补上新进入的
+    for (const point of visible) {
+        if (markers.has(point.assetId)) continue;
+        addMarker(point);
+    }
+}
+
+/** 按当前缩放算出该显示哪一层，然后刷新 */
+function calculateRenderedContent() {
+    const level = getCurrentLevel(map.getZoom());
+    const levelData = allAtlases.find(l => l.level === level);
+    if (!levelData) return;
+
+    const points = AtlasInScreen(levelData.points);
+
+    if (level !== currentLevelId) {
+        currentLevelId = level;
+        rebuildMarkers(points);
+    } else {
+        refreshMarkers(points);
+    }
+}
+
+/** 收到数据：存住并画第一屏
+ *  参数：6 层图集数据 */
+function drawAtlases(atlases) {
+    allAtlases = atlases || [];
+    currentLevelId = -1; 
+
+    calculateRenderedContent();
+
+    show('已加载：' + allAtlases.map(l => l.level + '层' + l.points.length + '个').join(' / '));
     setTimeout(() => { if (status) status.style.display = 'none'; }, 2500);
+}
 
 
-    map.on('zoomend', () => {
-        const zoom = map.getZoom();
-        const mpp = 156543.03392 * Math.cos(map.getCenter().lat * Math.PI / 180) / Math.pow(2, zoom);
-        const level = ((zoom)=>{
-            for (let i = 0; i < zoomThresholds.length; i++){
-                if (zoom < zoomThresholds[i]) return i;
-            }
-            return 5;
-        })(zoom);
-        console.log(`缩放级别：${zoom} 缩放（米/像素）${mpp} 分组：${level} 分组键：${levelNames[level]}`)
-    })
+
+//动态加载（限制1秒10次刷新）
+let lastRefresh = 0;
+if (map) {
+    map.on('move', () => {
+        const now = Date.now();
+        if (now - lastRefresh < 100) return;
+        lastRefresh = now;
+        calculateRenderedContent();
+    });
+    map.on('moveend', () => {
+        lastRefresh = Date.now();
+        calculateRenderedContent();
+    });
 }
