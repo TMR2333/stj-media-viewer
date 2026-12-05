@@ -10,6 +10,7 @@ using StjMediaViewer.Core.Util;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Windows.Graphics;
@@ -115,28 +116,83 @@ public sealed class LocationPickerWindow : Window
 
         confirm.Click += (_, _) => CloseWith(_lat, _lon);
         cancel.Click += (_, _) => CloseWith(null, null);
-        _search.QuerySubmitted += async (_, args) => await SearchAsync(args.QueryText);
-        searchButton.Click += async (_, _) => await SearchAsync(_search.Text);
+        //联想词模板：左侧定位图标 + 地点名/地址，明确这条结果带经纬度
+        _search.ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+            "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+            "<StackPanel Orientation='Horizontal' Spacing='8'>" +
+            "<FontIcon Glyph='&#xE707;' FontSize='14' VerticalAlignment='Center' />" +
+            "<TextBlock Text='{Binding Display}' TextTrimming='CharacterEllipsis' VerticalAlignment='Center' />" +
+            "</StackPanel></DataTemplate>");
+
+        _search.TextChanged += async (_, args) =>
+        {
+            if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+            _searchCts?.Cancel();
+            var text = _search.Text?.Trim();
+            if (string.IsNullOrEmpty(text) || text.Length < 2)
+            {
+                _search.ItemsSource = null;
+                return;
+            }
+            var cts = new CancellationTokenSource();
+            _searchCts = cts;
+            try
+            {
+                await Task.Delay(300, cts.Token);
+                await SearchAsync(text, false, cts.Token);
+            }
+            catch (OperationCanceledException) { }
+        };
+        _search.SuggestionChosen += (_, args) =>
+        {
+            if (args.SelectedItem is PlaceSuggestion suggestion) SelectSuggestion(suggestion);
+        };
+        _search.QuerySubmitted += async (_, args) =>
+        {
+            if (args.ChosenSuggestion is PlaceSuggestion suggestion)
+            {
+                SelectSuggestion(suggestion);
+                return;
+            }
+            await SearchAsync(args.QueryText, true);
+        };
+        searchButton.Click += async (_, _) => await SearchAsync(_search.Text, true);
 
         root.Loaded += async (_, _) => await InitWebViewAsync();
         Closed += (_, _) => _tcs.TrySetResult(null); // 用户直接关窗
         return root;
     }
 
-    private async Task SearchAsync(string? keyword)
+    private sealed record PlaceSuggestion(string Display, string? Address, double Lat, double Lon);
+
+    private List<PlaceSuggestion> _suggestions = new();
+    private string? _selectedName;
+    private CancellationTokenSource? _searchCts;
+
+    /// <summary>搜索地点并弹出联想列表；flyToFirst=true 时直接选中第一条。</summary>
+    private async Task SearchAsync(string? keyword, bool flyToFirst, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(keyword)) return;
         try
         {
             using var transport = AmapAroundSearch.FromSettings(AppServices.Settings);
-            var hits = await transport.SearchPlacesAsync(keyword);
-            if (hits.Count == 0) { _coordText.Text = "没有搜到地点"; return; }
-            var first = hits[0];
-            _lat = first.Latitude;
-            _lon = first.Longitude;
-            UpdateCoordText();
-            Post(new { type = "focus", lat = first.Latitude, lon = first.Longitude, zoom = 15 });
+            var hits = await transport.SearchPlacesAsync(keyword, ct);
+            if (ct.IsCancellationRequested) return;
+            _suggestions = hits
+                .Select(h => new PlaceSuggestion(
+                    string.IsNullOrWhiteSpace(h.Address) ? h.Name : $"{h.Name} · {h.Address}",
+                    h.Address, h.Latitude, h.Longitude))
+                .ToList();
+            _search.ItemsSource = _suggestions;
+            _search.IsSuggestionListOpen = _suggestions.Count > 0;
+            if (_suggestions.Count == 0)
+            {
+                _coordText.Text = "没有搜到地点，换个关键字试试";
+                return;
+            }
+            if (flyToFirst) SelectSuggestion(_suggestions[0]);
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _coordText.Text = "搜索失败：" + ex.Message;
@@ -144,10 +200,19 @@ public sealed class LocationPickerWindow : Window
         }
     }
 
+    private void SelectSuggestion(PlaceSuggestion suggestion)
+    {
+        _lat = suggestion.Lat;
+        _lon = suggestion.Lon;
+        _selectedName = suggestion.Display;
+        UpdateCoordText();
+        Post(new { type = "setPoint", lat = suggestion.Lat, lon = suggestion.Lon, label = suggestion.Display });
+    }
+
     private void UpdateCoordText()
     {
         _coordText.Text = _lat is { } lat && _lon is { } lon
-            ? $"已选：{lat:F6}, {lon:F6}"
+            ? $"已选：{(_selectedName is null ? "地图点选" : _selectedName)} · {lat:F6}, {lon:F6}"
             : "尚未选择位置（点击地图或搜索）";
     }
 
@@ -171,7 +236,7 @@ public sealed class LocationPickerWindow : Window
                     {
                         case "ready":
                             if (_lat is { } lat && _lon is { } lon)
-                                Post(new { type = "setPoint", lat, lon });
+                                Post(new { type = "setPoint", lat, lon, label = _selectedName ?? "" });
                             break;
                         case "picked":
                             if (doc.RootElement.TryGetProperty("lat", out var latEl) &&
@@ -179,6 +244,9 @@ public sealed class LocationPickerWindow : Window
                             {
                                 _lat = latEl.GetDouble();
                                 _lon = lonEl.GetDouble();
+                                _selectedName = doc.RootElement.TryGetProperty("label", out var labelEl)
+                                    ? (string.IsNullOrWhiteSpace(labelEl.GetString()) ? null : labelEl.GetString())
+                                    : null;
                                 UpdateCoordText();
                             }
                             break;

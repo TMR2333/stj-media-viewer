@@ -18,18 +18,29 @@ function post(payload) {
     }
 }
 
-function setPoint(lat, lon, notify) {
+let popup = null;
+
+function setPoint(lat, lon, notify, label) {
     picked = { lat, lon };
     if (!map) return;
     if (!marker) {
         const el = document.createElement('div');
-        el.style.cssText = 'width:18px;height:18px;border-radius:50%;background:#60cdff;border:2px solid #fff;box-shadow:0 0 0 3px rgba(0,0,0,.35)';
-        marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lon, lat]).addTo(map);
+        el.style.cssText = 'font-size:22px;line-height:1;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))';
+        el.textContent = '📍';
+        marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([lon, lat]).addTo(map);
     } else {
         marker.setLngLat([lon, lat]);
     }
+    if (!popup) {
+        popup = new maplibregl.Popup({ offset: 26, closeButton: false, className: 'pick-popup' });
+    }
+    if (label) {
+        popup.setLngLat([lon, lat]).setText(label).addTo(map);
+    } else {
+        popup.remove();
+    }
     map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 14), duration: 500 });
-    if (notify) post({ type: 'picked', lat, lon });
+    if (notify) post({ type: 'picked', lat, lon, label: label || '' });
 }
 
 try {
@@ -55,7 +66,7 @@ try {
     map.on('load', () => post({ type: 'ready' }));
     map.on('click', (e) => {
         const { lat, lng } = e.lngLat;
-        setPoint(lat, lng, true);
+        setPoint(lat, lng, true, '');
     });
 
     if (window.chrome && window.chrome.webview) {
@@ -65,7 +76,7 @@ try {
             if (data.type === 'focus' && map) {
                 map.flyTo({ center: [data.lon, data.lat], zoom: data.zoom || 14, duration: 600 });
             } else if (data.type === 'setPoint') {
-                setPoint(data.lat, data.lon, true);
+                setPoint(data.lat, data.lon, true, data.label || '');
             }
         });
     }
