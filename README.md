@@ -1,33 +1,32 @@
-# STJ Media Viewer · macOS 原生版
+# STJ Media Viewer · macOS / iPadOS 原生版（主项目 `macos` 分支）
 
-独立的 macOS 原生客户端：Swift 6 + SwiftUI（少量 AppKit），与 Windows 版共用同一份
-`catalog.db` 素材库（同 schema / 同语义），目标是把 Mac 上「浏览 + 检索 + 轻编辑 + 同步」这条链路做顺手。
+原生 SwiftUI 客户端（macOS + iPadOS/iOS，共用同一套 `STJCore` 数据层），与 Windows / Android 版共用同一份
+`catalog.db` 素材库（同 schema / 同语义），目标是把 Mac / iPad 上「浏览 + 检索 + 轻编辑 + 同步」这条链路做顺手。
 
-- **独立仓库**：本仓库只包含 macOS 端（原 Windows/WinUI 版在 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer)）
+- **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 保留历史发行版与源码快照
 - 语言/UI：Swift 6 + SwiftUI，少量 AppKit（打开面板、Finder、QuickLook 面板、键盘事件）
-- 最低系统：**macOS 14 Sonoma**；macOS 26 起自动启用 Liquid Glass 材质
-- 版本：**1.42.1**（WebDAV 云相册 · 目录标签页 · Liquid Glass 界面 · 平台无关核心 · iPad P0 预览）
-- 发行版：[releases](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases) — **全平台统一版 `v1.42.0`**（含 Windows / macOS / iOS / Android 安装包；macOS/iOS 修复合集见 `v1.42.1-macos` / `v0.3.1-ios`）
-- 文档：[实施说明](docs/macos-port.md) · [开发计划](PLAN.md) · [更新日志](CHANGELOG.md) · [移动端范围](docs/mobile-scope.md) · [原始提示词存档](docs/MACOS-PROMPT.md)
+- 最低系统：macOS 14 Sonoma / iPadOS·iOS 17；macOS 26 起自动启用 Liquid Glass 材质
+- 版本：macOS **1.42.1**、iPadOS / iOS **0.3.1**
+- 发行版：[**四端统一发行版 `v1.37.5`**](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)（Windows / macOS / iPadOS / Android 安装包在同一页，附各端说明与校验值）
+- 文档：[实施说明](docs/macos-port.md) · [开发计划](PLAN.md) · [更新日志](CHANGELOG.md) · [移动端范围](docs/mobile-scope.md)
 
 ## 下载
 
-**⭐ 全平台统一发行版：[`v1.42.0` — STJ Media Viewer 1.42.0（Windows / macOS / iOS / Android）](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v1.42.0)**
-**🔧 云相册修复版：[`v1.42.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v1.42.1-macos) · [`v0.3.1-ios`](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v0.3.1-ios)**
-一个页面拿全部安装包（Windows 安装版/免安装版、macOS dmg、iPadOS/iOS IPA、Android APK）。
+**⭐ 四端统一发行版：[`v1.37.5` — STJ Media Viewer 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)**
+（GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>）
+一个页面拿全部安装包：Windows 安装版/免安装版、macOS dmg、iPadOS/iOS IPA、Android APK，附安装说明与 SHA-256。
 
 | 平台 | 版本 | 文件 |
 | --- | --- | --- |
-| Windows 10/11（WinUI 3） | `1.28.1` | `STJMediaViewer-1.28.1-Setup.exe`（安装版）/ `STJMediaViewer-1.28.1-portable.exe`（免安装） |
+| Windows 10/11（WinUI 3） | `1.37.5` | `STJMediaViewer-1.37.5-Setup.exe`（安装版）/ `STJMediaViewer-1.37.5-portable.exe`（免安装） |
 | macOS 14+（Universal，Apple Silicon + Intel） | `1.42.1` | `STJMediaViewer-1.42.1-macos-arm64-x86_64.dmg` |
-| iPadOS / iOS 17+ | `0.3.0` | `STJMobile-0.3.0-unsigned.ipa`（未签名，需自行重签安装） |
-| Android 8+ | `0.3.0` | `STJMediaViewer-Android-0.3.0.apk` |
+| iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
+| Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
-各平台单独发行版（历史）：
-- macOS：[`v1.42.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v1.42.1-macos)
+历史单独发行版（原独立 macOS 仓库保留，供旧链接使用）：
+- macOS：[`v1.42.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v1.42.1-macos)（更早：`v1.25.0-macos` …）
 - iOS / iPadOS：[`v0.3.1-ios`](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v0.3.1-ios)
-- iPadOS / iOS：[`v0.3.0-ios`](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v0.3.0-ios)
-- Windows：[stj-media-viewer releases](https://gitcode.com/TMR2333/stj-media-viewer/releases)（最新 `v1.28.1`）
+- Windows / Android：[主项目 releases](https://gitcode.com/TMR2333/stj-media-viewer/releases)
 
 首次打开（ad-hoc 签名，无 Apple Developer ID / 公证）：右键 App →「打开」→ 再点「打开」。
 
