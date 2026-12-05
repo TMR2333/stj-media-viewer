@@ -1,4 +1,5 @@
 // 轻量交互：滚动阴影、移动端菜单、滚动入场动画
+// deploy: pages enabled 2026-12-05
 (() => {
   const root = document.documentElement;
   const savedTheme = localStorage.getItem('stj-theme');
