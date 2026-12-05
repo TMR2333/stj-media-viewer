@@ -3,7 +3,7 @@
 原生 SwiftUI 客户端（macOS + iPadOS/iOS，共用同一套 `STJCore` 数据层），与 Windows / Android 版共用同一份
 `catalog.db` 素材库（同 schema / 同语义），目标是把 Mac / iPad 上「浏览 + 检索 + 轻编辑 + 同步」这条链路做顺手。
 
-- **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 保留历史发行版与源码快照
+- **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 的源码历史、标签与全部发行版已并入本仓库（仅作只读存档）
 - 语言/UI：Swift 6 + SwiftUI，少量 AppKit（打开面板、Finder、QuickLook 面板、键盘事件）
 - 最低系统：macOS 14 Sonoma / iPadOS·iOS 17；macOS 26 起自动启用 Liquid Glass 材质
 - 版本：macOS **1.42.1**、iPadOS / iOS **0.3.1**
@@ -23,10 +23,10 @@
 | iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
 | Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
-历史单独发行版（原独立 macOS 仓库保留，供旧链接使用）：
-- macOS：[`v1.42.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v1.42.1-macos)（更早：`v1.25.0-macos` …）
-- iOS / iPadOS：[`v0.3.1-ios`](https://gitcode.com/TMR2333/stj-media-viewer-macos/releases/tag/v0.3.1-ios)
-- Windows / Android：[主项目 releases](https://gitcode.com/TMR2333/stj-media-viewer/releases)
+历史单独发行版（已全部迁入本仓库，可直接下载）：
+- macOS：`v1.36.0-macos` … [`v1.42.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.42.1-macos)（本仓库 releases 里可查全部版本）
+- iPadOS / iOS：`v0.1.1-ios` … [`v0.3.1-ios`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v0.3.1-ios)
+- Windows / Android：[主项目 releases](https://gitcode.com/TMR2333/stj-media-viewer/releases)；更早的 `v1.25.0-macos`…`v1.35.0-macos` 在原独立仓库存档
 
 首次打开（ad-hoc 签名，无 Apple Developer ID / 公证）：右键 App →「打开」→ 再点「打开」。
 
