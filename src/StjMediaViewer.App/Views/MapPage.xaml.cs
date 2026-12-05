@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
 using StjMediaViewer.App.Services;
+using StjMediaViewer.App.ViewModels;
+using StjMediaViewer.Core.Catalog;
 using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
@@ -88,9 +90,18 @@ public sealed partial class MapPage : Page
             var coreMsgDoc = JsonDocument.Parse(coreMsgArgs.WebMessageAsJson);
             //解析不到 type 才退出（注意感叹号）
             if (!coreMsgDoc.RootElement.TryGetProperty("type", out var typeElement)) return;
-            if (typeElement.GetString() != "ready") return;
-
-            await PushGeoLevelsAsync();
+            switch (typeElement.GetString())
+            {
+                case "ready":
+                    await PushGeoLevelsAsync();
+                    break;
+                case "openAtlas":
+                    await OpenAtlasAsync(coreMsgDoc.RootElement);
+                    break;
+                case "picked":
+                    await OnPickedAsync(coreMsgDoc.RootElement);
+                    break;
+            }
         }
         catch (Exception ex)
         {
@@ -378,4 +389,254 @@ public sealed partial class MapPage : Page
     /// </summary>
     private static void NotFound(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs args)
         => args.Response = sender.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+
+    // ==========================================================================
+    //  地图搜索 / 详情面板 / 高级位置编辑
+    // ==========================================================================
+    private MediaAsset? _selectedAsset;
+    private bool _inspectorOpen;
+    private bool _awaitingPick;
+    private CancellationTokenSource? _searchCts;
+
+    private sealed record MapSearchItem(string Display, string? AssetId, double Lat, double Lon)
+    {
+        public override string ToString() => Display;
+    }
+
+    private void DetailsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _inspectorOpen = !_inspectorOpen;
+        DetailsHost.Visibility = _inspectorOpen ? Visibility.Visible : Visibility.Collapsed;
+        DetailsToggleText.Text = _inspectorOpen ? "收起详情" : "详情";
+    }
+
+    private void ShowInspector(MediaAsset asset)
+    {
+        _selectedAsset = asset;
+        EditLocationButton.IsEnabled = true;
+        InspectorViewModel.Shared.CurrentAsset = asset;
+        if (!_inspectorOpen)
+        {
+            _inspectorOpen = true;
+            DetailsHost.Visibility = Visibility.Visible;
+            DetailsToggleText.Text = "收起详情";
+        }
+    }
+
+    private async Task OpenAtlasAsync(JsonElement root)
+    {
+        if (!root.TryGetProperty("assetId", out var idElement)) return;
+        var assetId = idElement.GetString();
+        if (string.IsNullOrWhiteSpace(assetId)) return;
+        var asset = await GetAssetAsync(assetId);
+        if (asset is null) return;
+        ShowInspector(asset);
+    }
+
+    private void FocusMap(double wgsLat, double wgsLon, double zoom = 13)
+    {
+        var (lat, lon) = GeoCoordConverter.Wgs84ToGcj02(wgsLat, wgsLon);
+        PostToMap(new { type = "focus", lat, lon, zoom });
+    }
+
+    private void PostToMap(object payload)
+    {
+        try { WebView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(payload)); }
+        catch (Exception ex) { Log.Warn("[map] 推送地图消息失败", ex); }
+    }
+
+    private async void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        _searchCts?.Cancel();
+        var text = sender.Text?.Trim() ?? "";
+        if (text.Length < 1) { sender.ItemsSource = null; return; }
+        var cts = new CancellationTokenSource();
+        _searchCts = cts;
+        try
+        {
+            var items = await BuildSearchItemsAsync(text, cts.Token);
+            if (!cts.IsCancellationRequested) sender.ItemsSource = items;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Warn("[map] 搜索失败", ex); }
+    }
+
+    private async Task<List<MapSearchItem>> BuildSearchItemsAsync(string text, CancellationToken ct)
+    {
+        var items = new List<MapSearchItem>();
+        var assets = await AppServices.Store.QueryAsync(
+            new AssetQuery { Text = text, CollapseGroups = true, Limit = 8 }, ct);
+        foreach (var a in assets)
+        {
+            if (a.Latitude is not { } lat || a.Longitude is not { } lon) continue;
+            items.Add(new MapSearchItem($"{a.FileName} · 素材", a.Id, lat, lon));
+        }
+
+        using var geo = new GeoStore(AppServices.LibraryDatabasePath);
+        await geo.InitializeAsync(ct);
+        var points = await geo.ListAllAssetGeoAsync(ct);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in points)
+        {
+            var label = p.Path.NameAt(2) ?? p.Path.NameAt(1) ?? p.Path.NameAt(4);
+            if (string.IsNullOrWhiteSpace(label) || !label.Contains(text, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!seen.Add(label)) continue;
+            items.Add(new MapSearchItem($"📍 {label} · 地点", null, p.Latitude, p.Longitude));
+            if (items.Count >= 14) break;
+        }
+        return items;
+    }
+
+    private async void SearchBox_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is not MapSearchItem item) return;
+        if (item.AssetId is { } id)
+        {
+            var asset = await GetAssetAsync(id);
+            if (asset is not null) ShowInspector(asset);
+        }
+        FocusMap(item.Lat, item.Lon, item.AssetId is null ? 12 : 14);
+    }
+
+    private async void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        if (args.ChosenSuggestion is MapSearchItem item)
+        {
+            SearchBox_SuggestionChosen(sender, new AutoSuggestBoxSuggestionChosenEventArgs());
+            return;
+        }
+        var text = sender.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(text)) return;
+        var items = await BuildSearchItemsAsync(text, CancellationToken.None);
+        sender.ItemsSource = items;
+        if (items.Count > 0) FocusMap(items[0].Lat, items[0].Lon, 12);
+    }
+
+    // ---------------- 高级位置编辑 ----------------
+    private async void EditLocation_Click(object sender, RoutedEventArgs e)
+    {
+        var asset = _selectedAsset ?? InspectorViewModel.Shared.CurrentAsset;
+        if (asset is null) return;
+        if (!AppServices.Settings.Current.HasMapApiKey)
+        {
+            AppEvents.SetStatus("编辑位置：请先在 设置 → 地图与定位 里填写高德 Web 服务 key");
+            return;
+        }
+
+        var keywordBox = new TextBox { PlaceholderText = "输入地点关键字，如：上海外滩", Width = 300 };
+        var searchButton = new Button { Content = "搜索" };
+        var resultList = new ListView { Height = 180, SelectionMode = ListViewSelectionMode.Single, DisplayMemberPath = "Display" };
+        var status = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Text = "搜索结果取自高德 POI；也可以直接在地图上点选。" };
+        var pickButton = new Button { Content = "在地图上点击选点…" };
+        var searchRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        searchRow.Children.Add(keywordBox);
+        searchRow.Children.Add(searchButton);
+        var panel = new StackPanel { Spacing = 8, Width = 360 };
+        panel.Children.Add(searchRow);
+        panel.Children.Add(resultList);
+        panel.Children.Add(pickButton);
+        panel.Children.Add(status);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = $"编辑位置 · {asset.FileName}",
+            Content = panel,
+            PrimaryButtonText = "使用该位置",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+        };
+
+        var hits = new List<PlaceSearchHitView>();
+        searchButton.Click += async (_, _) =>
+        {
+            var keyword = keywordBox.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(keyword)) return;
+            status.Text = "正在搜索…";
+            try
+            {
+                using var transport = AmapAroundSearch.FromSettings(AppServices.Settings);
+                var results = await transport.SearchPlacesAsync(keyword);
+                hits.Clear();
+                foreach (var r in results)
+                    hits.Add(new PlaceSearchHitView(
+                        string.IsNullOrWhiteSpace(r.Address) ? r.Name : $"{r.Name} · {r.Address}",
+                        r.Address, r.Latitude, r.Longitude));
+                resultList.ItemsSource = null;
+                resultList.ItemsSource = hits;
+                status.Text = hits.Count == 0 ? "没搜到结果，换个关键字试试。" : $"找到 {hits.Count} 个地点，选一个后点「使用该位置」。";
+            }
+            catch (Exception ex)
+            {
+                status.Text = "搜索失败：" + ex.Message;
+                Log.Warn("[map] 地点搜索失败", ex);
+            }
+        };
+
+        resultList.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = resultList.SelectedItem is PlaceSearchHitView;
+
+        pickButton.Click += (_, _) =>
+        {
+            _awaitingPick = true;
+            dialog.Hide();
+            HintHost.Visibility = Visibility.Visible;
+            PostToMap(new { type = "pickMode", on = true });
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary && resultList.SelectedItem is PlaceSearchHitView chosen)
+            await ApplyLocationAsync(chosen.Latitude, chosen.Longitude);
+    }
+
+    private sealed record PlaceSearchHitView(string Display, string? Address, double Latitude, double Longitude);
+
+    private async Task OnPickedAsync(JsonElement root)
+    {
+        if (!_awaitingPick) return;
+        _awaitingPick = false;
+        HintHost.Visibility = Visibility.Collapsed;
+        if (!root.TryGetProperty("lat", out var latEl) || !root.TryGetProperty("lon", out var lonEl)) return;
+        var lat = latEl.GetDouble();
+        var lon = lonEl.GetDouble();
+        await ApplyLocationAsync(lat, lon);
+    }
+
+    /// <summary>写入素材坐标（GCJ-02 输入），同时更新索引库与地图分组</summary>
+    private async Task ApplyLocationAsync(double gcjLat, double gcjLon)
+    {
+        var asset = _selectedAsset ?? InspectorViewModel.Shared.CurrentAsset;
+        if (asset is null) return;
+        var (wgsLat, wgsLon) = GeoCoordConverter.Gcj02ToWgs84(gcjLat, gcjLon);
+        try
+        {
+            var place = AppServices.Geocoder?.Reverse(wgsLat, wgsLon);
+            var patch = new BatchEditPatch
+            {
+                Latitude = wgsLat,
+                Longitude = wgsLon,
+                Country = place?.Country ?? "",
+                Province = place?.Province ?? "",
+                City = place?.City ?? "",
+            };
+            await AppServices.Store.ApplyBatchEditAsync(new[] { asset.Id }, patch);
+            using (var geo = new GeoStore(AppServices.LibraryDatabasePath))
+            {
+                await geo.InitializeAsync();
+                var path = GeoPath.FromSegments(place?.Country, place?.Province, place?.City, place?.District);
+                await geo.SetAssetGeoAsync(asset.Id, path, wgsLat, wgsLon, "manual");
+            }
+            var updated = await GetAssetAsync(asset.Id);
+            if (updated is not null) ShowInspector(updated);
+            AppEvents.SetStatus($"已更新位置：{asset.FileName} → {place?.DisplayCity ?? $"{wgsLat:F5}, {wgsLon:F5}"}");
+            await PushGeoLevelsAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("[map] 保存位置失败", ex);
+            AppEvents.SetStatus("保存位置失败：" + ex.Message);
+        }
+    }
+
 }

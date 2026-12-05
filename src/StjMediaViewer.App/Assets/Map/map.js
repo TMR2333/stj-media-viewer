@@ -62,6 +62,20 @@ try {
         if (window.chrome && window.chrome.webview) {
             window.chrome.webview.postMessage({ type: 'ready' });
         }
+        //选点模式：点击地图把坐标回传给 WinUI
+        map.on('click', (event) => {
+            if (!pickMode) return;
+            setPickMode(false);
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
+                    type: 'picked',
+                    lat: event.lngLat.lat,
+                    lon: event.lngLat.lng
+                });
+            }
+        });
+        map.on('contextmenu', () => { if (pickMode) setPickMode(false); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pickMode) setPickMode(false); });
     });
 } catch (error) {
     show('引擎加载失败 TAT：' + (error && error.message ? error.message : error));
@@ -92,6 +106,24 @@ if (window.chrome && window.chrome.webview) {
     });
 }
 
+
+let pickMode = false;
+function setPickMode(on) {
+    pickMode = !!on;
+    if (map) map.getCanvas().style.cursor = pickMode ? 'crosshair' : '';
+    show(pickMode ? '点击地图选择位置（右键或 Esc 取消）' : '');
+}
+if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', (event) => {
+        const data = event.data;
+        if (!data) return;
+        if (data.type === 'focus' && map) {
+            map.flyTo({ center: [data.lon, data.lat], zoom: data.zoom || 13, duration: 700 });
+        } else if (data.type === 'pickMode') {
+            setPickMode(data.on === true);
+        }
+    });
+}
 
 const markers = new Map();      //assetId -> { marker, element }
 //一屏最多显示多少个
@@ -171,7 +203,9 @@ function addMarker(atlas) {
                     type: 'openAtlas',
                     assetId: atlas.assetId,
                     label: atlas.label,
-                    count: atlas.count
+                    count: atlas.count,
+                    lat: atlas.lat,
+                    lon: atlas.lon
                 });
             }
         });

@@ -40,6 +40,10 @@ public sealed class BatchEditPatch
     public string? Title { get; set; }
     public string? Caption { get; set; }
 
+    /// <summary>手动修正的拍摄位置（WGS-84）。null = 不改动。</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+
     /// <summary>自定义类别：维度名 → 值（空字符串 = 删除该维度的值）。null = 不改动。</summary>
     public Dictionary<string, string>? CustomFields { get; set; }
 
@@ -51,6 +55,7 @@ public sealed class BatchEditPatch
     /// <summary>是否需要写库（没有任何字段就没意义）。</summary>
     public bool HasChanges =>
         CapturedAt is not null || Country is not null || Province is not null || City is not null ||
+        Latitude is not null || Longitude is not null ||
         CameraMake is not null || DeviceKey is not null || PostProcess is not null ||
         IsLog is not null || LogProfile is not null || Theme is not null || Themes is not null || Tone is not null ||
         Rating is not null || ColorLabel is not null || IsPick is not null ||

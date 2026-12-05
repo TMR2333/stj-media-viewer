@@ -97,6 +97,41 @@ public sealed class AmapAroundSearch : IAroundSearchTransport, IDisposable
         return requestUrl;
     }
 
+    /// <summary>地图 poi 文本搜索结果（经纬度为 GCJ-02）</summary>
+    public sealed record PlaceSearchHit(string Name, string? Address, double Latitude, double Longitude);
+
+    private const string MAP_TEXT_SEARCH_SERVICE_PATH = "https://restapi.amap.com/v3/place/text?";
+
+    /// <summary>按关键字搜索地点（高级位置编辑用）</summary>
+    public async Task<IReadOnlyList<PlaceSearchHit>> SearchPlacesAsync(string keywords, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(keywords)) return Array.Empty<PlaceSearchHit>();
+        await AwaitTurnAsync(ct).ConfigureAwait(false);
+        var url = MAP_TEXT_SEARCH_SERVICE_PATH +
+            "key=" + Uri.EscapeDataString(_key) +
+            "&keywords=" + Uri.EscapeDataString(keywords.Trim()) +
+            "&offset=10&page=1&extensions=base";
+        using var resp = await _http.GetAsync(url, ct).ConfigureAwait(false);
+        var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var results = new List<PlaceSearchHit>();
+        if (!doc.RootElement.TryGetProperty("pois", out var pois) || pois.ValueKind != System.Text.Json.JsonValueKind.Array)
+            return results;
+        foreach (var poi in pois.EnumerateArray())
+        {
+            var name = poi.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            var addr = poi.TryGetProperty("address", out var a) ? a.GetString() : null;
+            var loc = poi.TryGetProperty("location", out var l) ? l.GetString() : null;
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(loc)) continue;
+            var parts = loc.Split(',');
+            if (parts.Length != 2) continue;
+            if (!double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon)) continue;
+            if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)) continue;
+            results.Add(new PlaceSearchHit(name, string.IsNullOrWhiteSpace(addr) ? null : addr, lat, lon));
+        }
+        return results;
+    }
+
     /// <summary>
     /// 限速：保证两次请求之间至少隔 MinIntervalMs  [实例函数][异步]<br/>
     /// 参数：取消令牌<br/>

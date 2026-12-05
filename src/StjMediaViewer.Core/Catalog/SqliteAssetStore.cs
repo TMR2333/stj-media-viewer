@@ -356,6 +356,8 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
                     Set("captured_day", local.ToString("yyyy-MM-dd"));
                     Set("captured_at_source", "manual");
                 }
+                if (patch.Latitude is { } lat) Set("latitude", lat);
+                if (patch.Longitude is { } lon) Set("longitude", lon);
                 if (patch.Country is not null) Set("country", NullIfEmpty(patch.Country));
                 if (patch.Province is not null) Set("province", NullIfEmpty(patch.Province));
                 if (patch.City is not null)
