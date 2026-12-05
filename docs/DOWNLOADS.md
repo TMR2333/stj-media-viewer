@@ -1,50 +1,39 @@
-# 全平台下载（统一仓库，按平台分发行版）
+# 全平台下载（四端统一发行版）
 
 所有平台的源码和安装包都在 **同一个仓库** `TMR2333/stj-media-viewer`：
 
 - 主分支 `master`：Windows + Android 源码；
 - 分支 `macos`：macOS + iPadOS 源码（原独立 macOS 仓库内容迁入）；
-- 发行版按平台划分：主发行版只放 Windows/Android，macOS 发行版只放 macOS/iPadOS，互不混放。
+- **发行版：四端安装包收录在同一个版本发行版里**，便于一次下载全部平台。
 
-## 1. 主发行版（Windows + Android）
+## 最新统一发行版
 
-👉 <https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.29.0>
+👉 GitCode：<https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>
+👉 GitHub：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>
 
-| 平台 | 文件 |
-| --- | --- |
-| Windows 10/11 x64 | [`STJMediaViewer-1.29.0-Setup.exe`](https://gitcode.com/TMR2333/stj-media-viewer/releases/download/v1.29.0/STJMediaViewer-1.29.0-Setup.exe) |
-| Windows 10/11 x64 | [`STJMediaViewer-1.29.0-portable.exe`](https://gitcode.com/TMR2333/stj-media-viewer/releases/download/v1.29.0/STJMediaViewer-1.29.0-portable.exe) |
-| Android 8.0+ | [`STJMediaViewer-Android-0.4.0.apk`](https://gitcode.com/TMR2333/stj-media-viewer/releases/download/v1.29.0/STJMediaViewer-Android-0.4.0.apk) |
-
-## 2. macOS 发行版（只放 macOS）
-
-👉 <https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.42.1-macos>
-
-| 平台 | 文件 |
-| --- | --- |
-| macOS 12+（arm64/x86_64） | [`STJMediaViewer-1.42.1-macos-arm64-x86_64.dmg`](https://gitcode.com/TMR2333/stj-media-viewer/releases/download/v1.42.1-macos/STJMediaViewer-1.42.1-macos-arm64-x86_64.dmg) |
-
-## 3. iPadOS 发行版（只放 iPadOS）
-
-👉 <https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v0.3.1-ios>
-
-| 平台 | 文件 |
-| --- | --- |
-| iPadOS | [`STJMobile-0.3.1-unsigned.ipa`](https://gitcode.com/TMR2333/stj-media-viewer/releases/download/v0.3.1-ios/STJMobile-0.3.1-unsigned.ipa)（未签名，需自签安装） |
+| 平台 | 文件 | 版本 | 安装 |
+| --- | --- | --- | --- |
+| Windows 10/11 x64 | `STJMediaViewer-1.37.5-Setup.exe` / `-portable.exe` | 1.37.5 | 安装包或绿色版（同一二进制） |
+| macOS 14+（arm64/x86_64） | `STJMediaViewer-1.42.1-macos-arm64-x86_64.dmg` | 1.42.1 | dmg 拖入应用程序；首次右键 → 打开 |
+| iPadOS / iOS 17+ | `STJMobile-0.3.1-unsigned.ipa` | 0.3.1 | 未签名 IPA，需自签安装 |
+| Android 8.0+ | `STJMediaViewer-Android-0.6.2.apk` | 0.6.2 | 直接安装 APK |
 
 ## 版本对照
 
 | 平台 | 版本 | 源码位置 |
 | --- | --- | --- |
-| Windows | 1.29.0 | `master` 分支 `src/` |
-| Android | 0.4.0 | `master` 分支 `android/` |
+| Windows | 1.37.5 | `master` 分支 `src/` |
+| Android | 0.6.2 | `master` 分支 `android/` |
 | macOS | 1.42.1 | `macos` 分支 |
 | iPadOS | 0.3.1 | `macos` 分支 `ios/` |
 
-> 历史 Release 里 1.28.3 及更早的附件包含过 macOS dmg / 全平台校验文件，属旧结构，不再作为入口；新发版一律按上面三类分开发行。
+## 历史发行版
+
+- 各版本独立发行版仍可访问（`v1.37.x`、`v1.42.1-macos`、`v0.3.1-ios` 等），但**最新版以统一发行版为准**。
+- `v1.28.3` 及更早的「全平台下载」页为旧结构，仅作历史存档。
 
 ## 发版规则
 
-1. Windows/Android 改动：升版本 → 构建 Setup/portable/APK → 打 `vX.Y.Z` → 只把这三类附件传到该 Release；
-2. macOS/iPadOS 改动：在 `macos` 分支开发 → 打 `vX.Y.Z-macos` / `vX.Y.Z-ios` → 只把 dmg / ipa 传到对应 Release；
-3. 不再把 macOS dmg 放进主发行版，也不把 Windows/Android 放进 macOS/iPadOS 发行版。
+1. 每次对外更新：升版本 → 构建对应平台产物 → 打 `vX.Y.Z` 标签；
+2. 创建/更新该版本的发行版时，把**四端最新安装包**一并附上（Windows Setup/portable、macOS dmg、iPadOS/IPA、Android APK），并在说明中写清各平台版本与安装方式；
+3. macOS/iPadOS 仍可单独打 `vX.Y.Z-macos` / `vX.Y.Z-ios` 标签用于追踪，但主入口是统一发行版。

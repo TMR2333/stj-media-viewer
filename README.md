@@ -677,18 +677,18 @@ macOS 版是独立的 SwiftUI 原生应用（NavigationSplitView 三栏、Liquid
 本仓库（Windows / WinUI 3 主版本）不再包含 macOS 源码、构建脚本与相关文档；
 历史上发布过的 macOS 版本（`v1.25.0-macos` … `v1.35.0-macos`）仍可从原发行版页面下载。
 
-## 3.5 下载（统一仓库，按平台分发行版）
+## 3.5 下载（四端统一发行版）
 
-所有平台源码/安装包都在本仓库；发行版按平台分开，不混放：
+四端安装包现在收录在**同一个发行版**里：[`v1.37.5` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>。
 
-| 平台 | 发行版 | 文件 |
-| --- | --- | --- |
-| Windows 10/11 x64 | [v1.29.0](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.29.0) | `STJMediaViewer-1.29.0-Setup.exe` / `-portable.exe` |
-| Android 8.0+ | [v1.29.0](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.29.0) | `STJMediaViewer-Android-0.4.0.apk` |
-| macOS 12+ | [v1.42.1-macos](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.42.1-macos) | `STJMediaViewer-1.42.1-macos-arm64-x86_64.dmg` |
-| iPadOS | [v0.3.1-ios](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v0.3.1-ios) | `STJMobile-0.3.1-unsigned.ipa` |
+| 平台 | 文件 | 版本 | 安装说明 |
+| --- | --- | --- | --- |
+| Windows 10/11 x64 | `STJMediaViewer-1.37.5-Setup.exe` / `-portable.exe` | 1.37.5 | 安装包，或免安装 portable（二者同一份二进制） |
+| macOS 14+（Universal） | `STJMediaViewer-1.42.1-macos-arm64-x86_64.dmg` | 1.42.1 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
+| iPadOS / iOS 17+ | `STJMobile-0.3.1-unsigned.ipa` | 0.3.1 | 未签名 IPA，用 Sideloadly / AltStore / Xcode 自签安装 |
+| Android 8.0+ | `STJMediaViewer-Android-0.6.2.apk` | 0.6.2 | 允许安装未知来源后安装 |
 
-macOS/iPadOS 源码在主仓库 `macos` 分支；详细说明与校验见 [`docs/DOWNLOADS.md`](docs/DOWNLOADS.md)。
+macOS/iPadOS 源码在主仓库 `macos` 分支；历史版本仍保留各自的独立发行版（`v1.42.1-macos`、`v0.3.1-ios` 等），最新版以统一发行版为准。详细说明与校验见 [`docs/DOWNLOADS.md`](docs/DOWNLOADS.md)。
 
 ## 3.6.1 UI/UX 审查产物
 
