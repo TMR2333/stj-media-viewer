@@ -830,3 +830,8 @@ powershell -ExecutionPolicy Bypass -File tools/release.ps1 -Version 1.0.4 -Notes
 
 **每次更新都会：**改版本号 → 构建 → 提交 → 打 tag → 推送 → 建发行版并上传安装包/便携版。
 
+> **发行版附件清单（四端统一，缺一不可）：**
+> `STJMediaViewer-<版本>-Setup.exe`、`STJMediaViewer-<版本>-portable.exe`、
+> `STJMediaViewer-Android-<Android 版本>.apk`、`STJMediaViewer-<macOS 版本>-macos-arm64-x86_64.dmg`、
+> `STJMobile-<iPadOS 版本>-unsigned.ipa`。GitCode 与 GitHub 两个发行版都要传全。
+
