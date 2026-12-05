@@ -30,27 +30,7 @@ internal static class Program
 {
     private const string AppName = "STJ Media Viewer";
     private const string AppId = "StjMediaViewer";
-<<<<<<< ours
-<<<<<<< ours
-<<<<<<< ours
-<<<<<<< ours
-<<<<<<< ours
-    private const string Version = "1.36.4";
-=======
-    private const string Version = "1.37.1";
->>>>>>> theirs
-=======
-    private const string Version = "1.37.2";
->>>>>>> theirs
-=======
-    private const string Version = "1.37.3";
->>>>>>> theirs
-=======
-    private const string Version = "1.37.4";
->>>>>>> theirs
-=======
     private const string Version = "1.37.5";
->>>>>>> theirs
     private const string Publisher = "Stjarna Perspective";
     private const string ExeName = "StjMediaViewer.exe";
     private const string UninstallSubKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + AppId;

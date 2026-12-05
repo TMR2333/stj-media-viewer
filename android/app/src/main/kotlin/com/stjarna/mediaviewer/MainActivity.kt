@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +68,11 @@ private fun AppRoot(vm: LibraryViewModel, cloudVm: com.stjarna.mediaviewer.cloud
     ) { granted -> permissionDenied = granted.values.any { !it } }
     LaunchedEffect(Unit) {
         val permissions = if (Build.VERSION.SDK_INT >= 33) {
-            arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+            arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
         } else {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
@@ -112,26 +125,52 @@ private fun AppRoot(vm: LibraryViewModel, cloudVm: com.stjarna.mediaviewer.cloud
         )
     }
 
-    if (showCloud) {
-        com.stjarna.mediaviewer.cloud.CloudAlbumScreen(
-            vm = cloudVm,
-            libraryVm = vm,
-            onBack = { showCloud = false },
-        )
-    } else if (showSettings) {
-        SettingsScreen(
-            vm = vm,
-            onBack = { showSettings = false },
-            onPickLibraryFolder = { folderLauncher.launch(null) },
-            onPickRootPath = { showSettings = true },
-            onExportExchange = {
-                val name = "STJ-设置与图片数据-" +
-                    DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now()) + ".json"
-                exportLauncher.launch(name)
-            },
-            onImportExchange = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-        )
-    } else {
-        LibraryScreen(vm = vm, onOpenSettings = { showSettings = true }, onOpenCloud = { showCloud = true })
+    // 安卓预测性返回：云相册/设置页支持系统级"滑动返回"预览与完成动画
+    androidx.activity.compose.PredictiveBackHandler(enabled = showCloud || showSettings) { progress ->
+        try {
+            progress.collect { /* 手势进行中：系统负责预览 */ }
+            if (showCloud) showCloud = false
+            if (showSettings) showSettings = false
+        } catch (_: CancellationException) {
+            // 取消手势：保持页面
+        }
+    }
+
+    val screen = when {
+        showCloud -> "cloud"
+        showSettings -> "settings"
+        else -> "library"
+    }
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            if (targetState == "library") {
+                (fadeIn(tween(180)) togetherWith slideOutHorizontally(tween(260)) { it / 6 })
+            } else {
+                (slideInHorizontally(tween(280)) { it / 6 } + fadeIn(tween(180))) togetherWith fadeOut(tween(140))
+            }
+        },
+        label = "screen",
+    ) { target ->
+        when (target) {
+            "cloud" -> com.stjarna.mediaviewer.cloud.CloudAlbumScreen(
+                vm = cloudVm,
+                libraryVm = vm,
+                onBack = { showCloud = false },
+            )
+            "settings" -> SettingsScreen(
+                vm = vm,
+                onBack = { showSettings = false },
+                onPickLibraryFolder = { folderLauncher.launch(null) },
+                onPickRootPath = { showSettings = true },
+                onExportExchange = {
+                    val name = "STJ-设置与图片数据-" +
+                        DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now()) + ".json"
+                    exportLauncher.launch(name)
+                },
+                onImportExchange = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+            )
+            else -> LibraryScreen(vm = vm, onOpenSettings = { showSettings = true }, onOpenCloud = { showCloud = true })
+        }
     }
 }
