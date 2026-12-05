@@ -40,6 +40,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         YearGroup = new FilterGroupViewModel(FilterGroupKind.Year, "拍摄年份", false);
         MonthGroup = new FilterGroupViewModel(FilterGroupKind.Month, "拍摄月份", false);
         CityGroup = new FilterGroupViewModel(FilterGroupKind.City, "拍摄地点", true);
+        FolderGroup = new FilterGroupViewModel(FilterGroupKind.Folder, "来自文件夹", false);
         PostProcessGroup = new FilterGroupViewModel(FilterGroupKind.PostProcess, "后期状态", false);
         RawJpgGroup = new FilterGroupViewModel(FilterGroupKind.RawJpg, "JPG / RAW", false);
         LogGroup = new FilterGroupViewModel(FilterGroupKind.Log, "视频 Log", false);
@@ -49,7 +50,7 @@ public sealed partial class LibraryViewModel : ObservableObject
 
         Groups = new ObservableCollection<FilterGroupViewModel>
         {
-            KindGroup, FormatGroup, FrequentDeviceGroup, DeviceGroup, CollectionGroup, MergeGroupGroup, YearGroup, MonthGroup, CityGroup,
+            KindGroup, FormatGroup, FrequentDeviceGroup, DeviceGroup, CollectionGroup, MergeGroupGroup, YearGroup, MonthGroup, CityGroup, FolderGroup,
             PostProcessGroup, RawJpgGroup, LogGroup, ThemeGroup, ToneGroup, OriginGroup,
         };
         foreach (var g in Groups) g.SelectionChanged += OnGroupSelectionChanged;
@@ -76,6 +77,8 @@ public sealed partial class LibraryViewModel : ObservableObject
     public FilterGroupViewModel YearGroup { get; }
     public FilterGroupViewModel MonthGroup { get; }
     public FilterGroupViewModel CityGroup { get; }
+    /// <summary>来源文件夹（来自哪个目录）。</summary>
+    public FilterGroupViewModel FolderGroup { get; }
     public FilterGroupViewModel PostProcessGroup { get; }
     public FilterGroupViewModel RawJpgGroup { get; }
     public FilterGroupViewModel LogGroup { get; }
@@ -745,6 +748,7 @@ public sealed partial class LibraryViewModel : ObservableObject
 
         // 「来自 xx 云同步」：__unset__ = 本地文件（没有来源标记）
         foreach (var id in OriginGroup.SelectedIds) q.Origins.Add(id);
+        foreach (var id in FolderGroup.SelectedIds) q.Folders.Add(id);
         foreach (var id in ThemeGroup.SelectedIds) q.Themes.Add(id);
         foreach (var group in Groups.Where(g => g.Kind == FilterGroupKind.Custom))
         {
@@ -1058,6 +1062,7 @@ public sealed partial class LibraryViewModel : ObservableObject
                 key => AppServices.DeviceAlias(key));
             SyncOptions(CityGroup, facets.ByCity, static key => key,
                 unsetCount: facets.CityUnsetCount, unsetDisplay: "未分类");
+            SyncOptions(FolderGroup, facets.ByFolder, static key => key, descendingKeys: false);
             SyncOptions(YearGroup, facets.ByYear, static key => key, descendingKeys: true);
             SyncOptions(ThemeGroup, facets.ByTheme, key => Vocabularies.ThemeDisplay(key, "zh-CN"),
                 unsetCount: facets.ThemeUnsetCount);

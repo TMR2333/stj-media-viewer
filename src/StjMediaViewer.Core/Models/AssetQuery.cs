@@ -11,6 +11,9 @@ public sealed class AssetQuery
     public List<string> Formats { get; set; } = new();
     public List<string> Devices { get; set; } = new();
     public List<string> Cities { get; set; } = new();
+
+    /// <summary>来源文件夹（相对媒体库根目录的第一级目录名）。</summary>
+    public List<string> Folders { get; set; } = new();
     public List<string> Themes { get; set; } = new();
     public List<string> Tones { get; set; } = new();
     public List<string> Keywords { get; set; } = new();
@@ -89,6 +92,9 @@ public sealed class FacetCounts
     public Dictionary<string, int> ByFormat { get; set; } = new();
     public Dictionary<string, int> ByDevice { get; set; } = new();
     public Dictionary<string, int> ByCity { get; set; } = new();
+
+    /// <summary>来源文件夹分面：第一级目录名 → 素材数。</summary>
+    public Dictionary<string, int> ByFolder { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> ByTheme { get; set; } = new();
     public Dictionary<string, int> ByTone { get; set; } = new();
     public Dictionary<string, int> ByYear { get; set; } = new();
