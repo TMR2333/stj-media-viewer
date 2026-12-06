@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using StjMediaViewer.Core.Util;
 using StjMediaViewer.App.Services;
 using StjMediaViewer.App.ViewModels;
 
@@ -94,6 +95,47 @@ public partial class App : Application
     /// 外层常被包成 TargetInvocationException。这是正常噪声，不进日志。
     /// </summary>
     /// <summary>启动后清理失效索引（只处理当前可访问的媒体库根目录）。</summary>
+    /// <summary>资源管理器「打开方式」/ 命令行 `--viewer &lt;文件&gt;`：直接打开内置查看器。</summary>
+    private void OpenViewerFromCommandLineIfRequested()
+    {
+        try
+        {
+            var args = Environment.GetCommandLineArgs();
+            string? file = null;
+            for (var i = 1; i < args.Length; i++)
+            {
+                if (string.Equals(args[i], "--viewer", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    file = args[i + 1];
+                    break;
+                }
+                if (!args[i].StartsWith('-') && File.Exists(args[i]))
+                {
+                    var ext = Path.GetExtension(args[i]).ToLowerInvariant();
+                    if (Views.ImageViewerWindow.SupportedExtensions.Contains(ext))
+                    {
+                        file = args[i];
+                        break;
+                    }
+                }
+            }
+            if (string.IsNullOrWhiteSpace(file)) return;
+
+            var viewer = new Views.ImageViewerWindow(file);
+            viewer.Activate();
+            if (MainWindow is { } main)
+            {
+                try { main.AppWindow.Hide(); } catch { }
+            }
+            viewer.Closed += (_, _) => Current.Exit();
+            Log.Info($"[viewer] 命令行打开：{file}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("命令行打开查看器失败", ex);
+        }
+    }
+
     private static async Task PurgeMissingAssetsAsync()
     {
         try
@@ -140,6 +182,7 @@ public partial class App : Application
             AppServices.WindowChrome.Configure(MainWindow);
             await AppServices.Design.ApplySavedAsync();
             AppServices.Font.ApplySaved();
+            OpenViewerFromCommandLineIfRequested();
 
             // 云同步后台调度：目标就绪后开始轮询 + 监听本地变更（自动同步只有目标开了 AutoSync 才真正跑）
             try

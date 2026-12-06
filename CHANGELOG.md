@@ -7,6 +7,14 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.42.0 — 2026-12-07
+
+- 新增内置图片查看器（替代系统默认看图）：独立 WinUI 3 窗口，中性深色画布、Mica 标题区；
+  - 支持目录内上一张/下一张、滚轮缩放 + 拖拽平移、适应窗口/100%、旋转、双击切换缩放；
+  - 键盘：Esc 关闭、←/→ 切换、+/- 缩放、0 适应、1 原始像素；
+  - 解码走 WIC，保留原始分辨率与内嵌 ICC（不做额外缩放/调色），支持 JPEG/PNG/GIF/BMP/ICO/TIFF/WebP，装了系统扩展还可看 HEIC/AVIF/RAW；
+  - 安装器注册「打开方式」关联（ProgId `STJMediaViewer.Image`，覆盖 30+ 图片/RAW 扩展名），命令行 `--viewer <文件>` 可直接打开；卸载时自动清理。
+
 ## v1.41.1 — 2026-12-06
 
 - 修复自定义字体未完全生效：ShellPage 与内容 Frame / 每个导航页都显式应用正文字体，未使用 app 文本样式的 TextBlock（素材网格、列表、卡片等）现在也继承所选字体；

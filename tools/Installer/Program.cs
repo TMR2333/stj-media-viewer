@@ -30,7 +30,7 @@ internal static class Program
 {
     private const string AppName = "STJ Media Viewer";
     private const string AppId = "StjMediaViewer";
-    private const string Version = "1.41.1";
+    private const string Version = "1.42.0";
     private const string Publisher = "Stjarna Perspective";
     private const string ExeName = "StjMediaViewer.exe";
     private const string UninstallSubKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + AppId;
@@ -143,6 +143,7 @@ internal static class Program
             TryStep("desktop shortcut", () =>
                 CreateShortcut(Path.Combine(DesktopDirectory, $"{AppName}.lnk"), TargetExeIn(targetDir)));
         TryStep("uninstall registry entry", () => RegisterUninstallEntry(targetDir));
+        TryStep("file associations", () => RegisterImageAssociations(targetDir));
 
         if (!silent && Question($"安装完成：{targetDir}\n\n现在启动 {AppName} 吗？"))
             StartApp(targetDir);
@@ -340,6 +341,53 @@ internal static class Program
         key.SetValue("QuietUninstallString", $"\"{Environment.ProcessPath}\" /S /uninstall");
     }
 
+
+    // =====================================================================
+    //  图片文件关联（「打开方式」里出现内置查看器，不篡改系统默认）
+    // =====================================================================
+    private const string ImageProgId = "STJMediaViewer.Image";
+
+    private static readonly string[] ImageExtensions =
+    {
+        ".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".apng", ".gif", ".bmp", ".dib", ".ico",
+        ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif", ".jxr", ".hdp", ".wdp",
+        ".dng", ".cr2", ".cr3", ".nef", ".arw", ".srf", ".sr2", ".raf", ".orf", ".rw2", ".pef", ".srw",
+    };
+
+    private static void RegisterImageAssociations(string installDir)
+    {
+        var root = _machineWide ? Registry.LocalMachine : Registry.CurrentUser;
+        var exe = TargetExeIn(installDir);
+        using (var prog = root.CreateSubKey(@"Software\Classes\" + ImageProgId))
+        {
+            prog.SetValue(null, "STJ Media Viewer 图片");
+            using (var icon = prog.CreateSubKey("DefaultIcon")) icon.SetValue(null, $"\"{exe}\",0");
+            using (var cmd = prog.CreateSubKey(@"shell\open\command")) cmd.SetValue(null, $"\"{exe}\" --viewer \"%1\"");
+        }
+        foreach (var ext in ImageExtensions)
+        {
+            using var key = root.CreateSubKey(@"Software\Classes\" + ext + @"\OpenWithProgids");
+            key.SetValue(ImageProgId, "");
+        }
+        Log($"file associations -> {ImageExtensions.Length} extensions");
+    }
+
+    private static void RemoveImageAssociations()
+    {
+        foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        {
+            try { root.DeleteSubKeyTree(@"Software\Classes\" + ImageProgId, throwOnMissingSubKey: false); } catch { }
+            foreach (var ext in ImageExtensions)
+            {
+                try
+                {
+                    using var key = root.OpenSubKey(@"Software\Classes\" + ext + @"\OpenWithProgids", writable: true);
+                    key?.DeleteValue(ImageProgId, throwOnMissingValue: false);
+                }
+                catch { }
+            }
+        }
+    }
     private static void TryStep(string name, Action action)
     {
         try
@@ -412,6 +460,7 @@ internal static class Program
         {
             try { root.DeleteSubKeyTree(UninstallSubKey, throwOnMissingSubKey: false); } catch { }
         }
+        TryStep("remove file associations", RemoveImageAssociations);
 
         // 目录可能因权限删不掉：能删则删，删不掉就提示（不静默失败）
         var removed = TryDeleteDirectory(installDir);
