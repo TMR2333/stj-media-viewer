@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.stjarna.mediaviewer
 
 import android.Manifest
@@ -11,7 +13,14 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Surface
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Text
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -141,6 +150,45 @@ private fun AppRoot(vm: LibraryViewModel, cloudVm: com.stjarna.mediaviewer.cloud
         showSettings -> "settings"
         else -> "library"
     }
+    // 平板/大屏：左侧 NavigationRail（Google 自家 App 的 Material 3 适配样式），内容区居中限宽
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val tablet = config.screenWidthDp >= 600
+    val expanded = config.screenWidthDp >= 840
+
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+        if (tablet) {
+            androidx.compose.material3.NavigationRail(
+                header = if (expanded) {
+                    { Text("STJ", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) }
+                } else null,
+            ) {
+                androidx.compose.material3.NavigationRailItem(
+                    selected = screen == "library",
+                    onClick = { showCloud = false; showSettings = false },
+                    icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.PhotoLibrary, "素材库") },
+                    label = if (expanded) { { Text("素材库") } } else null,
+                )
+                androidx.compose.material3.NavigationRailItem(
+                    selected = screen == "cloud",
+                    onClick = { showSettings = false; showCloud = true },
+                    icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Cloud, "云相册") },
+                    label = if (expanded) { { Text("云相册") } } else null,
+                )
+                androidx.compose.material3.NavigationRailItem(
+                    selected = screen == "settings",
+                    onClick = { showCloud = false; showSettings = true },
+                    icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Settings, "设置") },
+                    label = if (expanded) { { Text("设置") } } else null,
+                )
+            }
+        }
+        androidx.compose.foundation.layout.Box(
+            Modifier.weight(1f).fillMaxHeight(),
+            contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+        ) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxSize().then(if (tablet) Modifier.widthIn(max = 1200.dp) else Modifier),
+            ) {
     AnimatedContent(
         targetState = screen,
         transitionSpec = {
@@ -171,6 +219,10 @@ private fun AppRoot(vm: LibraryViewModel, cloudVm: com.stjarna.mediaviewer.cloud
                 onImportExchange = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
             )
             else -> LibraryScreen(vm = vm, onOpenSettings = { showSettings = true }, onOpenCloud = { showCloud = true })
+        }
+    }
+
+            }
         }
     }
 }

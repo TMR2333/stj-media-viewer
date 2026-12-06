@@ -7,6 +7,16 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.41.0 — 2026-12-06
+
+### Android
+- 平板适配（Material 3 / Google 自家 App 风格）：宽屏左侧 NavigationRail（素材库 / 云相册 / 设置，≥840dp 显示文字标签），内容区居中限宽；
+- 筛选新增「来自文件夹」：按媒体库根目录第一级文件夹计数与多选过滤，和 Windows 端对齐；
+- Android 版本 0.7.0（versionCode 9）。
+
+### Windows
+- 与 Android 版本号同步发版；本版无 Windows 功能变更。
+
 ## v1.40.0 — 2026-12-06
 
 - 设置页新增「字体」：可从系统已安装字体中选择统一字体家族（多字重字体按样式自动匹配字重），也可开启「分别设置各层级字体」给大标题/小标题/正文/辅助文字单独指定字体；

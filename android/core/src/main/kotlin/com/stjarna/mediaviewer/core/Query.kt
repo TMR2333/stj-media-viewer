@@ -71,6 +71,8 @@ data class AssetFilter(
     var themes: Set<String> = emptySet(),
     var tones: Set<String> = emptySet(),
     var colorLabels: Set<String> = emptySet(),
+    /** 来自文件夹：媒体库根目录下的第一级目录名（与 Windows 版「来自文件夹」一致）。 */
+    var folders: Set<String> = emptySet(),
     var minRating: Int? = null,
     var pickState: PickState = PickState.All,
     var onlyRaw: Boolean = false,
@@ -82,7 +84,7 @@ data class AssetFilter(
 ) {
     val hasAnyFacet: Boolean
         get() = kinds.isNotEmpty() || formats.isNotEmpty() || devices.isNotEmpty() ||
-            cities.isNotEmpty() || years.isNotEmpty() || themes.isNotEmpty() ||
+            cities.isNotEmpty() || folders.isNotEmpty() || years.isNotEmpty() || themes.isNotEmpty() ||
             tones.isNotEmpty() || colorLabels.isNotEmpty() || minRating != null ||
             pickState != PickState.All || onlyRaw || onlyLog || onlyUncolored || onlyColored
 
@@ -104,6 +106,7 @@ data class AssetFilter(
             val year = a.capturedYear() ?: return false
             if (year !in years) return false
         }
+        if (folders.isNotEmpty() && folderOf(a) !in folders) return false
         if (themes.isNotEmpty() && !themes.any { t ->
                 if (t == UNSET) a.themes.isEmpty() else a.hasTheme(t)
             }) return false
@@ -148,11 +151,21 @@ enum class PickState(val label: String) {
 }
 
 /** 分面计数（筛选面板里的数字）。 */
+/** 素材所属的第一级文件夹（相对媒体库根目录）。 */
+fun folderOf(a: MediaAsset): String {
+    val rel = a.relativePath?.replace('\\', '/')?.trim('/') ?: ""
+    if (rel.isNotEmpty()) return rel.substringBefore('/')
+    val full = a.fullPath.replace('\\', '/')
+    val parent = full.substringBeforeLast('/', "")
+    return parent.substringAfterLast('/')
+}
+
 data class Facets(
     val kinds: Map<MediaKind, Int> = emptyMap(),
     val formats: Map<String, Int> = emptyMap(),
     val devices: Map<String, Int> = emptyMap(),
     val cities: Map<String, Int> = emptyMap(),
+    val folders: Map<String, Int> = emptyMap(),
     val years: Map<Int, Int> = emptyMap(),
     val themes: Map<String, Int> = emptyMap(),
     val tones: Map<String, Int> = emptyMap(),
@@ -171,6 +184,7 @@ fun computeFacets(assets: List<MediaAsset>): Facets {
     val formats = mutableMapOf<String, Int>()
     val devices = mutableMapOf<String, Int>()
     val cities = mutableMapOf<String, Int>()
+    val folders = mutableMapOf<String, Int>()
     val years = mutableMapOf<Int, Int>()
     val themes = mutableMapOf<String, Int>()
     val tones = mutableMapOf<String, Int>()
@@ -182,6 +196,7 @@ fun computeFacets(assets: List<MediaAsset>): Facets {
         if (a.formatCode.isNotBlank()) bump(formats, a.formatCode.uppercase())
         (a.deviceKey ?: UNSET).let { bump(devices, it) }
         (a.city?.takeIf { it.isNotBlank() } ?: UNSET).let { bump(cities, it) }
+        folderOf(a).takeIf { it.isNotBlank() }?.let { bump(folders, it) }
         a.capturedYear()?.let { bump(years, it) }
         if (a.themes.isEmpty()) bump(themes, UNSET) else a.themes.forEach { bump(themes, it) }
         (a.tone?.takeIf { it.isNotBlank() } ?: UNSET).let { bump(tones, it) }
@@ -193,7 +208,7 @@ fun computeFacets(assets: List<MediaAsset>): Facets {
         if (a.isPick == false) rejected++
     }
     return Facets(
-        kinds = kinds, formats = formats, devices = devices, cities = cities, years = years,
+        kinds = kinds, formats = formats, devices = devices, cities = cities, folders = folders, years = years,
         themes = themes, tones = tones, colorLabels = colors, ratings = ratings,
         total = assets.size, rawCount = raw, logCount = log, pickedCount = picked, rejectedCount = rejected,
     )

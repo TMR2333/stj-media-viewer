@@ -139,6 +139,22 @@ fun FilterSheet(vm: LibraryViewModel, onDismiss: () -> Unit) {
                 }
             }
 
+            if (facets.folders.isNotEmpty()) {
+                item {
+                    ChipSection(
+                        title = "来自文件夹",
+                        items = facets.folders.entries.sortedByDescending { it.value }.take(24)
+                            .map { (k, v) -> k to "$k $v" },
+                        selected = filter.folders,
+                        onToggle = { key ->
+                            vm.updateFilter { f ->
+                                f.copy(folders = if (key in f.folders) f.folders - key else f.folders + key)
+                            }
+                        },
+                    )
+                }
+            }
+
             if (facets.years.isNotEmpty()) {
                 item {
                     ChipSection(
