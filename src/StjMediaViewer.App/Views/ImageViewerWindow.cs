@@ -61,6 +61,9 @@ public sealed class ImageViewerWindow : Window
     private readonly Button _actualButton;
 
     private Border? _detailsPane;
+    private readonly TextBlock _zoomText = new() { Text = "适应", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _zoomSlider = new() { Width = 170, Minimum = 0, Maximum = 1, StepFrequency = 0.01, VerticalAlignment = VerticalAlignment.Center };
+    private bool _suppressZoomSlider;
     private readonly StackPanel _detailsContent = new() { Spacing = 6 };
     private bool _detailsOpen;
     private string? _currentPath;
@@ -99,6 +102,8 @@ public sealed class ImageViewerWindow : Window
         toolbar.Children.Add(MakeIconButton("\uE893", (_, _) => Navigate(1), "下一张"));
         toolbar.Children.Add(_fitButton);
         toolbar.Children.Add(_actualButton);
+        toolbar.Children.Add(MakeIconButton("\uE8B5", (_, _) => _ = ImportCurrentAsync(), "导入到 STJ Media Viewer"));
+        toolbar.Children.Add(MakeIconButton("\uE946", (_, _) => ToggleDetails(), "详细信息"));
 
         var topRow = new Grid
         {
@@ -148,8 +153,58 @@ public sealed class ImageViewerWindow : Window
             Child = new ScrollViewer { Content = _detailsContent },
         };
 
+        // 底部缩放条（对齐 Windows「照片」的缩放控件）
+        var zoomBar = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 42),
+            Padding = new Thickness(8, 6, 8, 6),
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(ColorHelper.FromArgb(0xCC, 0x2B, 0x2B, 0x2E)),
+        };
+        var zoomRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        var zoomPresetButton = new Button
+        {
+            Content = _zoomText,
+            Height = 30,
+            MinWidth = 64,
+            Padding = new Thickness(8, 0, 8, 0),
+            Background = new SolidColorBrush(ColorHelper.FromArgb(0x22, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(4),
+            Foreground = new SolidColorBrush(Colors.White),
+        };
+        var presets = new MenuFlyout();
+        foreach (var label in new[] { "适应", "25%", "50%", "100%", "200%", "400%", "800%" })
+        {
+            var item = new MenuFlyoutItem { Text = label };
+            item.Click += (_, _) => ApplyZoomPreset(label);
+            presets.Items.Add(item);
+        }
+        zoomPresetButton.Flyout = presets;
+        zoomRow.Children.Add(zoomPresetButton);
+
+        var zoomOut = new Button { Content = new FontIcon { Glyph = "\uE71F", FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 14 }, Height = 28, MinWidth = 34, BorderThickness = new Thickness(0), Background = new SolidColorBrush(ColorHelper.FromArgb(0x11, 0xFF, 0xFF, 0xFF)), Foreground = new SolidColorBrush(Colors.White) };
+        zoomOut.Click += (_, _) => ZoomAt(1 / 1.25);
+        zoomRow.Children.Add(zoomOut);
+        _zoomSlider.ValueChanged += (_, args) =>
+        {
+            if (_suppressZoomSlider) return;
+            var zoom = Math.Pow(16, args.NewValue); // 1/16 ~ 16
+            AnimateZoom(Math.Clamp(zoom, 0.0625, 16));
+        };
+        zoomRow.Children.Add(_zoomSlider);
+        var zoomIn = new Button { Content = new FontIcon { Glyph = "\uE8A3", FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 14 }, Height = 28, MinWidth = 34, BorderThickness = new Thickness(0), Background = new SolidColorBrush(ColorHelper.FromArgb(0x11, 0xFF, 0xFF, 0xFF)), Foreground = new SolidColorBrush(Colors.White) };
+        zoomIn.Click += (_, _) => ZoomAt(1.25);
+        zoomRow.Children.Add(zoomIn);
+        zoomBar.Child = zoomRow;
+
+        _canvas.ContextFlyout = BuildContextMenu();
+
         var root = new Grid();
         root.Children.Add(_canvas);
+        root.Children.Add(zoomBar);
         root.Children.Add(statusBar);
         root.Children.Add(_detailsPane);
         root.Children.Add(topRow);
@@ -307,6 +362,62 @@ public sealed class ImageViewerWindow : Window
         }
     }
 
+    private async Task CopyImageAsync()
+    {
+        var path = _currentPath;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+            var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            package.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(file));
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+            _status.Text = "已复制图片";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "复制图片失败：" + ex.Message;
+        }
+    }
+
+    private void CopyPath()
+    {
+        if (string.IsNullOrWhiteSpace(_currentPath)) return;
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        package.SetText(_currentPath);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+        _status.Text = "已复制文件路径";
+    }
+
+    private void RevealInExplorer()
+    {
+        if (string.IsNullOrWhiteSpace(_currentPath)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{_currentPath}\"",
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex) { Log.Warn("打开资源管理器失败", ex); }
+    }
+
+    private void OpenWithSystem()
+    {
+        if (string.IsNullOrWhiteSpace(_currentPath)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = _currentPath,
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex) { Log.Warn("用默认应用打开失败", ex); }
+    }
+
     private void TryResize()
     {
         AppWindow.Resize(new SizeInt32(1280, 860));
@@ -399,30 +510,127 @@ public sealed class ImageViewerWindow : Window
 
     private void FitToWindow()
     {
-        _zoom = 1;
-        _scale.ScaleX = _scale.ScaleY = 1;
-        _translate.X = _translate.Y = 0;
-        _image.Stretch = Stretch.Uniform;
-        _fitButton.Background = new SolidColorBrush(ColorHelper.FromArgb(0x44, 0xFF, 0xFF, 0xFF));
-        _actualButton.Background = new SolidColorBrush(ColorHelper.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
+        AnimateZoom(1, fit: true);
     }
 
     private void ActualSize()
     {
         if (_image.Source is not BitmapImage bitmap || _image.ActualWidth <= 0) return;
-        _zoom = Math.Clamp(bitmap.PixelWidth / _image.ActualWidth, 0.05, 16);
-        _scale.ScaleX = _scale.ScaleY = _zoom;
-        _translate.X = _translate.Y = 0;
-        _fitButton.Background = new SolidColorBrush(ColorHelper.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
-        _actualButton.Background = new SolidColorBrush(ColorHelper.FromArgb(0x44, 0xFF, 0xFF, 0xFF));
+        AnimateZoom(Math.Clamp(bitmap.PixelWidth / _image.ActualWidth, 0.0625, 16));
     }
 
-    private void ZoomAt(double factor)
+    private void ZoomAt(double factor) => AnimateZoom(Math.Clamp(_zoom * factor, 0.0625, 16));
+
+    private void ApplyZoomPreset(string label)
     {
-        var next = Math.Clamp(_zoom * factor, 0.05, 16);
-        if (Math.Abs(next - _zoom) < 0.0001) return;
-        _zoom = next;
-        _scale.ScaleX = _scale.ScaleY = _zoom;
+        if (label == "适应")
+        {
+            FitToWindow();
+            return;
+        }
+        if (!double.TryParse(label.TrimEnd('%'), out var percent)) return;
+        if (label.EndsWith('%'))
+        {
+            // 百分比是"相对原始像素"：先算 100% 的缩放倍数，再按比例
+            if (_image.Source is BitmapImage bitmap && _image.ActualWidth > 0)
+            {
+                var baseZoom = bitmap.PixelWidth / _image.ActualWidth;
+                AnimateZoom(Math.Clamp(baseZoom * percent / 100.0, 0.0625, 16));
+            }
+        }
+    }
+
+    /// <summary>平滑缩放到目标倍数（Storyboard + Fluent 缓动，像 Windows「照片」那样不生硬）。</summary>
+    private void AnimateZoom(double target, bool fit = false)
+    {
+        _zoom = Math.Clamp(target, 0.0625, 16);
+        if (fit)
+        {
+            _translate.X = _translate.Y = 0;
+            _rotate.Angle = 0;
+        }
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var sb = new Storyboard();
+        foreach (var (transform, property) in new (DependencyObject, string)[]
+                 {
+                     (_scale, "ScaleX"), (_scale, "ScaleY"),
+                 })
+        {
+            var anim = new DoubleAnimation
+            {
+                To = _zoom,
+                Duration = new Duration(TimeSpan.FromMilliseconds(140)),
+                EasingFunction = ease,
+            };
+            Storyboard.SetTarget(anim, transform);
+            Storyboard.SetTargetProperty(anim, property);
+            sb.Children.Add(anim);
+        }
+        if (fit)
+        {
+            foreach (var (transform, property, to) in new (DependencyObject, string, double)[]
+                     {
+                         (_translate, "X", 0), (_translate, "Y", 0),
+                     })
+            {
+                var anim = new DoubleAnimation
+                {
+                    To = to,
+                    Duration = new Duration(TimeSpan.FromMilliseconds(140)),
+                    EasingFunction = ease,
+                };
+                Storyboard.SetTarget(anim, transform);
+                Storyboard.SetTargetProperty(anim, property);
+                sb.Children.Add(anim);
+            }
+        }
+        sb.Begin();
+        UpdateZoomUi();
+    }
+
+    private void UpdateZoomUi()
+    {
+        if (_zoom <= 1.0001)
+        {
+            _zoomText.Text = "适应";
+        }
+        else
+        {
+            _zoomText.Text = $"{_zoom * 100:0}%";
+        }
+        _suppressZoomSlider = true;
+        _zoomSlider.Value = Math.Clamp(Math.Log(Math.Max(_zoom, 0.0625), 2) / 4, 0, 1);
+        _suppressZoomSlider = false;
+    }
+
+    private MenuFlyout BuildContextMenu()
+    {
+        var menu = new MenuFlyout();
+        var import = new MenuFlyoutItem { Text = "导入到 STJ Media Viewer", Icon = new FontIcon { Glyph = "\uE8B5" } };
+        import.Click += (_, _) => _ = ImportCurrentAsync();
+        menu.Items.Add(import);
+        var details = new MenuFlyoutItem { Text = "查看详细信息", Icon = new FontIcon { Glyph = "\uE946" } };
+        details.Click += (_, _) => ToggleDetails();
+        menu.Items.Add(details);
+        menu.Items.Add(new MenuFlyoutSeparator());
+
+        var copyImage = new MenuFlyoutItem { Text = "复制图片", Icon = new FontIcon { Glyph = "\uE8C8" } };
+        copyImage.Click += async (_, _) => await CopyImageAsync();
+        menu.Items.Add(copyImage);
+
+        var copyPath = new MenuFlyoutItem { Text = "复制文件路径", Icon = new FontIcon { Glyph = "\uE8C8" } };
+        copyPath.Click += (_, _) => CopyPath();
+        menu.Items.Add(copyPath);
+
+        var reveal = new MenuFlyoutItem { Text = "在文件夹中显示", Icon = new FontIcon { Glyph = "\uE838" } };
+        reveal.Click += (_, _) => RevealInExplorer();
+        menu.Items.Add(reveal);
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var openDefault = new MenuFlyoutItem { Text = "用默认应用打开", Icon = new FontIcon { Glyph = "\uE8A7" } };
+        openDefault.Click += (_, _) => OpenWithSystem();
+        menu.Items.Add(openDefault);
+        return menu;
     }
 
     private void OnWheel(object sender, PointerRoutedEventArgs e)
