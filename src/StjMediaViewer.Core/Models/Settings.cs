@@ -57,6 +57,22 @@ public sealed class GridSettings
     public int ThumbnailQuality { get; set; } = 320;
 }
 
+/// <summary>字体设置：可整体替换字体家族，也可给各字号层级分别指定。</summary>
+public sealed class FontSettings
+{
+    /// <summary>统一字体家族；空 = 系统默认。</summary>
+    public string? Family { get; set; }
+
+    /// <summary>是否分别设置各层级字体。</summary>
+    public bool PerRole { get; set; }
+
+    public string? DisplayFamily { get; set; }
+    public string? TitleFamily { get; set; }
+    public string? SubtitleFamily { get; set; }
+    public string? BodyFamily { get; set; }
+    public string? CaptionFamily { get; set; }
+}
+
 public sealed class AppSettings
 {
     public int SchemaVersion { get; set; } = 1;
@@ -73,6 +89,7 @@ public sealed class AppSettings
     public string? LastLibraryId { get; set; }
     public AiSettings Ai { get; set; } = new();
     public GridSettings Grid { get; set; } = new();
+    public FontSettings Font { get; set; } = new();
 
     public string? FfmpegPath { get; set; }
     public string? FfprobePath { get; set; }

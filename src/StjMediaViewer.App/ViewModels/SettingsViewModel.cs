@@ -408,6 +408,78 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ==================================================================================
     //  加载
     // ==================================================================================
+
+    // ==================================================================================
+    //  自定义字体
+    // ==================================================================================
+    public const string FontDefaultLabel = "（系统默认）";
+
+    public ObservableCollection<string> FontFamilies { get; } = new();
+
+    [ObservableProperty] private string _fontFamily = FontDefaultLabel;
+    [ObservableProperty] private bool _fontPerRole;
+    [ObservableProperty] private string _fontDisplay = FontDefaultLabel;
+    [ObservableProperty] private string _fontTitle = FontDefaultLabel;
+    [ObservableProperty] private string _fontSubtitle = FontDefaultLabel;
+    [ObservableProperty] private string _fontBody = FontDefaultLabel;
+    [ObservableProperty] private string _fontCaption = FontDefaultLabel;
+
+    public Visibility FontPerRoleVisibility => FontPerRole ? Visibility.Visible : Visibility.Collapsed;
+
+    partial void OnFontPerRoleChanged(bool value)
+    {
+        OnPropertyChanged(nameof(FontPerRoleVisibility));
+        if (!_loading) _ = ApplyFontSettingsAsync();
+    }
+
+    private void EnsureFontFamilies()
+    {
+        if (FontFamilies.Count > 0) return;
+        FontFamilies.Add(FontDefaultLabel);
+        foreach (var family in AppServices.Font.InstalledFonts) FontFamilies.Add(family);
+    }
+
+    private void LoadFontSettings(FontSettings? font)
+    {
+        EnsureFontFamilies();
+        font ??= new FontSettings();
+        FontFamily = PickFont(font.Family);
+        FontPerRole = font.PerRole;
+        FontDisplay = PickFont(font.DisplayFamily);
+        FontTitle = PickFont(font.TitleFamily);
+        FontSubtitle = PickFont(font.SubtitleFamily);
+        FontBody = PickFont(font.BodyFamily);
+        FontCaption = PickFont(font.CaptionFamily);
+    }
+
+    private string PickFont(string? family)
+        => string.IsNullOrWhiteSpace(family) || !FontFamilies.Contains(family) ? FontDefaultLabel : family!;
+
+    private static string? UnpickFont(string value)
+        => string.IsNullOrWhiteSpace(value) || value == FontDefaultLabel ? null : value;
+
+    /// <summary>把界面上的字体选择写回设置并立即生效（会重建视觉树）。</summary>
+    public async Task ApplyFontSettingsAsync()
+    {
+        try
+        {
+            var font = AppServices.Settings.Current.Font ??= new FontSettings();
+            font.Family = UnpickFont(FontFamily);
+            font.PerRole = FontPerRole;
+            font.DisplayFamily = UnpickFont(FontDisplay);
+            font.TitleFamily = UnpickFont(FontTitle);
+            font.SubtitleFamily = UnpickFont(FontSubtitle);
+            font.BodyFamily = UnpickFont(FontBody);
+            font.CaptionFamily = UnpickFont(FontCaption);
+            await AppServices.Settings.SaveAsync();
+            AppServices.Font.Apply(font, rebuild: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("应用自定义字体失败", ex);
+        }
+    }
+
     public async Task LoadAsync()
     {
         LoadExcludedFolders();
@@ -446,6 +518,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             DesignId = AppServices.Design.CurrentId;
             ThemeMode = (settings.ThemeMode ?? "system").ToLowerInvariant();
+            LoadFontSettings(settings.Font);
 
             FfmpegPath = settings.FfmpegPath ?? "";
             CachePath = settings.CacheDirectory ?? "";

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using StjMediaViewer.App.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using StjMediaViewer.App.ViewModels;
 using StjMediaViewer.Core.Util;
 using Windows.Storage.Pickers;
@@ -39,6 +40,7 @@ public sealed partial class SettingsPage : Page
             await ViewModel.LoadAsync();
             ApiKeyBox.Password = ViewModel.ApiKey;
             MapApiKeyBox.Password = ViewModel.MapApiKey;
+            LoadFontUi();
             ThemeModeBox.SelectedIndex = ViewModel.ThemeMode switch
             {
                 "light" => 1,
@@ -138,6 +140,74 @@ public sealed partial class SettingsPage : Page
         if (_suppressUiEvents) return;
         if (ThemeModeBox.SelectedItem is not ComboBoxItem { Tag: string mode }) return;
         await ViewModel.ApplyThemeModeAsync(mode);
+    }
+
+
+    // ==================================================================================
+    //  自定义字体
+    // ==================================================================================
+    private void LoadFontUi()
+    {
+        _suppressUiEvents = true;
+        try
+        {
+            var vm = ViewModel;
+            FillFontBox(FontFamilyBox, vm.FontFamily);
+            FillFontBox(FontTitleBox, vm.FontTitle);
+            FillFontBox(FontSubtitleBox, vm.FontSubtitle);
+            FillFontBox(FontBodyBox, vm.FontBody);
+            FillFontBox(FontCaptionBox, vm.FontCaption);
+            UpdateFontPreview();
+        }
+        finally
+        {
+            _suppressUiEvents = false;
+        }
+    }
+
+    private void FillFontBox(ComboBox box, string selected)
+    {
+        box.Items.Clear();
+        foreach (var family in ViewModel.FontFamilies) box.Items.Add(family);
+        box.SelectedItem = selected;
+        if (box.SelectedIndex < 0) box.SelectedIndex = 0;
+    }
+
+    private static FontFamily ResolveFontFamily(string? label)
+        => string.IsNullOrWhiteSpace(label) || label == SettingsViewModel.FontDefaultLabel
+            ? new FontFamily("Segoe UI Variable Text")
+            : new FontFamily(label);
+
+    private void UpdateFontPreview()
+    {
+        var body = ResolveFontFamily(ViewModel.FontPerRole ? ViewModel.FontBody : ViewModel.FontFamily);
+        var title = ResolveFontFamily(ViewModel.FontPerRole ? ViewModel.FontTitle : ViewModel.FontFamily);
+        FontPreviewTitle.FontFamily = title;
+        FontPreviewBody.FontFamily = body;
+    }
+
+    private async void FontFamily_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        if (FontFamilyBox.SelectedItem is not string family) return;
+        ViewModel.FontFamily = family;
+        UpdateFontPreview();
+        await ViewModel.ApplyFontSettingsAsync();
+    }
+
+    private async void FontRole_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        if (sender is not ComboBox { SelectedItem: string family } box) return;
+        switch (box.Tag as string)
+        {
+            case "title": ViewModel.FontTitle = family; break;
+            case "subtitle": ViewModel.FontSubtitle = family; break;
+            case "body": ViewModel.FontBody = family; break;
+            case "caption": ViewModel.FontCaption = family; break;
+        }
+        UpdateFontPreview();
+        await ViewModel.ApplyFontSettingsAsync();
     }
 
     // ==================================================================================

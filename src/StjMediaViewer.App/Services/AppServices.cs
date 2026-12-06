@@ -96,6 +96,9 @@ public static class AppServices
 
     // ---- UI 侧服务 ----
     public static IDesignLanguageService Design { get; private set; } = null!;
+
+    /// <summary>自定义字体服务（枚举系统字体 + 应用字体 token）。</summary>
+    public static FontService Font { get; } = new();
     public static IThumbnailLoader Thumbs { get; private set; } = null!;
     public static IWindowChromeService WindowChrome { get; private set; } = null!;
     public static IDialogService Dialogs { get; private set; } = null!;

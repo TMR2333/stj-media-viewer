@@ -181,6 +181,9 @@
     <!-- ===================== 字体 / 字阶 ===================== -->
     <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text</FontFamily>
     <FontFamily x:Key="AppDisplayFontFamily">Segoe UI Variable Display</FontFamily>
+    <FontFamily x:Key="AppFontTitleFamily">Segoe UI Variable Display</FontFamily>
+    <FontFamily x:Key="AppFontSubtitleFamily">Segoe UI Variable Text</FontFamily>
+    <FontFamily x:Key="AppFontCaptionFamily">Segoe UI Variable Text</FontFamily>
     <FontFamily x:Key="AppMonoFontFamily">Cascadia Mono</FontFamily>
     <FontFamily x:Key="AppIconFontFamily">Segoe Fluent Icons</FontFamily>
 
@@ -206,14 +209,14 @@
     </Style>
 
     <Style x:Key="AppTitleTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
+        <Setter Property="FontFamily" Value="{ThemeResource AppFontTitleFamily}" />
         <Setter Property="FontSize" Value="{ThemeResource AppFontTitleSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
     </Style>
 
     <Style x:Key="AppSubtitleTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
+        <Setter Property="FontFamily" Value="{ThemeResource AppFontSubtitleFamily}" />
         <Setter Property="FontSize" Value="{ThemeResource AppFontSubtitleSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
@@ -227,19 +230,19 @@
     </Style>
 
     <Style x:Key="AppCaptionTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
+        <Setter Property="FontFamily" Value="{ThemeResource AppFontCaptionFamily}" />
         <Setter Property="FontSize" Value="{ThemeResource AppFontCaptionSize}" />
         <Setter Property="Foreground" Value="{ThemeResource TextSecondaryBrush}" />
     </Style>
 
     <Style x:Key="AppMicroTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
+        <Setter Property="FontFamily" Value="{ThemeResource AppFontCaptionFamily}" />
         <Setter Property="FontSize" Value="{ThemeResource AppFontMicroSize}" />
         <Setter Property="Foreground" Value="{ThemeResource TextTertiaryBrush}" />
     </Style>
 
     <Style x:Key="AppSectionHeaderTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
+        <Setter Property="FontFamily" Value="{ThemeResource AppFontCaptionFamily}" />
         <Setter Property="FontSize" Value="{ThemeResource AppFontCaptionSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource TextTertiaryBrush}" />

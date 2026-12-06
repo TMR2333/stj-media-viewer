@@ -646,6 +646,9 @@
     <!-- ===================== 字体 ===================== -->
     <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text</FontFamily>
     <FontFamily x:Key="AppDisplayFontFamily">Segoe UI Variable Display</FontFamily>
+    <FontFamily x:Key="AppFontTitleFamily">Segoe UI Variable Display</FontFamily>
+    <FontFamily x:Key="AppFontSubtitleFamily">Segoe UI Variable Text</FontFamily>
+    <FontFamily x:Key="AppFontCaptionFamily">Segoe UI Variable Text</FontFamily>
     <FontFamily x:Key="AppMonoFontFamily">Cascadia Mono</FontFamily>
     <FontFamily x:Key="AppIconFontFamily">Segoe Fluent Icons</FontFamily>
     <FontFamily x:Key="ControlContentThemeFontFamily">Segoe UI Variable Text</FontFamily>

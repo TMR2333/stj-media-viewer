@@ -174,6 +174,21 @@ public sealed class DesignLanguageService : IDesignLanguageService
         Log.Info($"设计语言 → {id}（词典 {_activeDictionaries.Count} 个，persist={persist}, rebuild={rebuildVisualTree}）");
     }
 
+    /// <summary>运行时覆盖字体家族 token；rebuild=true 时重建视觉树让新字体立即生效。</summary>
+    public void ApplyFontFamilies(IReadOnlyDictionary<string, string> families, bool rebuild)
+    {
+        if (families.Count == 0) return;
+        foreach (var dictionary in _activeDictionaries)
+        {
+            foreach (var pair in families)
+            {
+                try { dictionary[pair.Key] = new Microsoft.UI.Xaml.Media.FontFamily(pair.Value); }
+                catch (Exception ex) { Log.Warn($"字体 token 写入失败：{pair.Key}", ex); }
+            }
+        }
+        if (rebuild) RebuildVisualTree(CurrentId);
+    }
+
     /// <summary>移除上一次皮肤的词典，再追加当前皮肤的词典（顺序：token → controls）。</summary>
     private void SwapDictionaries(string id)
     {

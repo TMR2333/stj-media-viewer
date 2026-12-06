@@ -332,6 +332,55 @@
             </uic:SectionCard>
 
             <!-- ==================================================================
+                 字体
+                 ================================================================== -->
+            <uic:SectionCard Header="字体" Subtitle="整体替换字体家族，或给各标题/正文层级分别指定；多字重字体会按样式自动选用字重" Glyph="&#xE8D2;">
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Text="字体家族" Style="{StaticResource FieldLabelStyle}" MinWidth="104" />
+                        <ComboBox x:Name="FontFamilyBox" MinWidth="260" SelectionChanged="FontFamily_SelectionChanged" />
+                    </StackPanel>
+
+                    <ToggleSwitch Header="分别设置各层级字体"
+                                  OnContent="开" OffContent="关"
+                                  IsOn="{x:Bind ViewModel.FontPerRole, Mode=TwoWay}" />
+
+                    <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.FontPerRoleVisibility, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <TextBlock Text="大标题 / 标题" Style="{StaticResource FieldLabelStyle}" MinWidth="104" />
+                            <ComboBox x:Name="FontTitleBox" MinWidth="260" Tag="title" SelectionChanged="FontRole_SelectionChanged" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <TextBlock Text="小标题" Style="{StaticResource FieldLabelStyle}" MinWidth="104" />
+                            <ComboBox x:Name="FontSubtitleBox" MinWidth="260" Tag="subtitle" SelectionChanged="FontRole_SelectionChanged" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <TextBlock Text="正文" Style="{StaticResource FieldLabelStyle}" MinWidth="104" />
+                            <ComboBox x:Name="FontBodyBox" MinWidth="260" Tag="body" SelectionChanged="FontRole_SelectionChanged" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <TextBlock Text="辅助文字" Style="{StaticResource FieldLabelStyle}" MinWidth="104" />
+                            <ComboBox x:Name="FontCaptionBox" MinWidth="260" Tag="caption" SelectionChanged="FontRole_SelectionChanged" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border Background="{ThemeResource AppSurfaceAltBrush}"
+                            BorderBrush="{ThemeResource AppCardStrokeBrush}"
+                            BorderThickness="{ThemeResource AppCardStrokeThickness}"
+                            CornerRadius="{ThemeResource AppRadiusMedium}"
+                            Padding="12,10">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="字体预览" Style="{ThemeResource AppMicroTextStyle}" />
+                            <TextBlock x:Name="FontPreviewTitle" Text="STJ Media Viewer 素材库"
+                                       FontSize="{ThemeResource AppFontTitleSize}" FontWeight="SemiBold" />
+                            <TextBlock x:Name="FontPreviewBody" Text="天地玄黄，宇宙洪荒 · 0123456789 · RAW / JPG / XMP"
+                                       Style="{ThemeResource AppBodyTextStyle}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </uic:SectionCard>
+
+            <!-- ==================================================================
                  媒体库
                  ================================================================== -->
             <uic:SectionCard Header="媒体库" Subtitle="扫描本机目录并建立索引；移除只删索引，不动磁盘文件" Glyph="&#xE8B7;">

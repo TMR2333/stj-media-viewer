@@ -127,6 +127,8 @@ internal sealed class FallbackDesignLanguageService : IDesignLanguageService
     }
 
     public Task ApplySavedAsync() => ApplyAsync(DesignLanguageIds.Fluent, false);
+
+    public void ApplyFontFamilies(IReadOnlyDictionary<string, string> families, bool rebuild) { }
     public ElementTheme ResolveTheme() => ElementTheme.Default;
     public Task SetThemeModeAsync(string mode, bool persist = true) => Task.CompletedTask;
 }

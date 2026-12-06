@@ -139,6 +139,7 @@ public partial class App : Application
             if (MainWindow is global::StjMediaViewer.App.MainWindow mw) mw.PositionWindow();
             AppServices.WindowChrome.Configure(MainWindow);
             await AppServices.Design.ApplySavedAsync();
+            AppServices.Font.ApplySaved();
 
             // 云同步后台调度：目标就绪后开始轮询 + 监听本地变更（自动同步只有目标开了 AutoSync 才真正跑）
             try

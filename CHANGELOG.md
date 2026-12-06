@@ -7,6 +7,12 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.40.0 — 2026-12-06
+
+- 设置页新增「字体」：可从系统已安装字体中选择统一字体家族（多字重字体按样式自动匹配字重），也可开启「分别设置各层级字体」给大标题/小标题/正文/辅助文字单独指定字体；
+- 字体修改即时生效（重建视觉树），带实时预览；设置持久化，启动自动恢复；
+- 新增字体 token：`AppFontTitleFamily` / `AppFontSubtitleFamily` / `AppFontCaptionFamily`，标题/小标题/说明文字样式改用对应层级字体。
+
 ## v1.39.3 — 2026-12-06
 
 - 修复地图选点窗口：搜索选中后地图不跳转、地图无法单击选点（maplibregl 作用域错误导致点击/联想定位抛异常）；

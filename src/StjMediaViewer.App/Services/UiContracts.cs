@@ -13,6 +13,9 @@ public interface IDesignLanguageService
     Task ApplyAsync(string languageId, bool persist = true);
     Task ApplySavedAsync();
 
+    /// <summary>运行时替换各字号层级的字体家族（键：AppFontFamily 等），必要时重建视觉树。</summary>
+    void ApplyFontFamilies(IReadOnlyDictionary<string, string> families, bool rebuild);
+
     /// <summary>明暗模式（system/light/dark）解析后交给控件层。</summary>
     ElementTheme ResolveTheme();
 
