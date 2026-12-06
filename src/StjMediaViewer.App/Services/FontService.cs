@@ -27,6 +27,9 @@ public sealed class FontService
 
     private List<string>? _installed;
 
+    /// <summary>当前正文字体家族（ShellPage 用它给整棵视觉树设置继承字体）。</summary>
+    public string CurrentBodyFamily { get; private set; } = DefaultBody;
+
     /// <summary>系统里可用的字体家族（去重、排序；Win10 上 Segoe UI Variable 可能不存在）。</summary>
     public IReadOnlyList<string> InstalledFonts
     {
@@ -97,6 +100,7 @@ public sealed class FontService
     public void Apply(FontSettings settings, bool rebuild)
     {
         var (display, title, subtitle, body, caption) = Resolve(settings);
+        CurrentBodyFamily = body;
         var map = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["AppDisplayFontFamily"] = display,
@@ -105,6 +109,7 @@ public sealed class FontService
             ["AppFontFamily"] = body,
             ["AppFontCaptionFamily"] = caption,
             ["ControlContentThemeFontFamily"] = body,
+            ["ContentControlThemeFontFamily"] = body,
         };
         try
         {

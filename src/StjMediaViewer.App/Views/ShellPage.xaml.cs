@@ -22,6 +22,17 @@ public sealed partial class ShellPage : Page
     public ShellPage()
     {
         InitializeComponent();
+        // 自定义字体：给 ShellPage 与内容 Frame 设置字体，未显式指定 FontFamily 的文本全部继承
+        var bodyFont = new Microsoft.UI.Xaml.Media.FontFamily(AppServices.Font.CurrentBodyFamily);
+        FontFamily = bodyFont;
+        if (ContentFrame is not null)
+        {
+            ContentFrame.FontFamily = bodyFont;
+            ContentFrame.Navigated += (_, args) =>
+            {
+                if (args.Content is Control page) page.FontFamily = bodyFont;
+            };
+        }
         Current = this;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;

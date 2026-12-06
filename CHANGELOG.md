@@ -7,6 +7,11 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.41.1 — 2026-12-06
+
+- 修复自定义字体未完全生效：ShellPage 与内容 Frame / 每个导航页都显式应用正文字体，未使用 app 文本样式的 TextBlock（素材网格、列表、卡片等）现在也继承所选字体；
+- 补充覆盖 `ContentControlThemeFontFamily`（按钮/输入框等控件模板）与 `ControlContentThemeFontFamily`。
+
 ## v1.41.0 — 2026-12-06
 
 ### Android
