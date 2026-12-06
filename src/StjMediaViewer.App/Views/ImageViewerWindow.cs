@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
+using StjMediaViewer.App.Services;
 using StjMediaViewer.Core.Util;
 using System;
 using System.Collections.Generic;
@@ -59,6 +60,10 @@ public sealed class ImageViewerWindow : Window
     private readonly Button _fitButton;
     private readonly Button _actualButton;
 
+    private Border? _detailsPane;
+    private readonly StackPanel _detailsContent = new() { Spacing = 6 };
+    private bool _detailsOpen;
+    private string? _currentPath;
     private List<string> _siblings = new();
     private int _index = -1;
     private double _zoom = 1;
@@ -89,9 +94,9 @@ public sealed class ImageViewerWindow : Window
         SetTitleBar(titleGrid);
 
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 150, 0) };
-        toolbar.Children.Add(MakeToolbarButton("\uE7A7", (_, _) => Rotate(90), "旋转"));
-        toolbar.Children.Add(MakeToolbarButton("\uE892", (_, _) => Navigate(-1), "上一张"));
-        toolbar.Children.Add(MakeToolbarButton("\uE893", (_, _) => Navigate(1), "下一张"));
+        toolbar.Children.Add(MakeIconButton("\uE7A7", (_, _) => Rotate(90), "旋转"));
+        toolbar.Children.Add(MakeIconButton("\uE892", (_, _) => Navigate(-1), "上一张"));
+        toolbar.Children.Add(MakeIconButton("\uE893", (_, _) => Navigate(1), "下一张"));
         toolbar.Children.Add(_fitButton);
         toolbar.Children.Add(_actualButton);
 
@@ -131,9 +136,22 @@ public sealed class ImageViewerWindow : Window
             Child = _status,
         };
 
+        _detailsPane = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Width = 320,
+            Margin = new Thickness(0, 44, 0, 0),
+            Padding = new Thickness(14, 12, 14, 12),
+            Visibility = Visibility.Collapsed,
+            Background = new SolidColorBrush(ColorHelper.FromArgb(0xEE, 0x1C, 0x1C, 0x1E)),
+            Child = new ScrollViewer { Content = _detailsContent },
+        };
+
         var root = new Grid();
         root.Children.Add(_canvas);
         root.Children.Add(statusBar);
+        root.Children.Add(_detailsPane);
         root.Children.Add(topRow);
         Content = root;
 
@@ -143,6 +161,29 @@ public sealed class ImageViewerWindow : Window
             _canvas.Focus(FocusState.Programmatic);
             FitToWindow();
         };
+    }
+
+    private static Button MakeIconButton(string glyph, RoutedEventHandler click, string tooltip)
+    {
+        var button = new Button
+        {
+            Content = new FontIcon
+            {
+                Glyph = glyph,
+                FontFamily = new FontFamily("Segoe Fluent Icons"),
+                FontSize = 14,
+            },
+            Height = 30,
+            MinWidth = 38,
+            Padding = new Thickness(6, 2, 6, 2),
+            Background = new SolidColorBrush(ColorHelper.FromArgb(0x22, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(4),
+            Foreground = new SolidColorBrush(Colors.White),
+        };
+        button.Click += click;
+        ToolTipService.SetToolTip(button, tooltip);
+        return button;
     }
 
     private static Button MakeToolbarButton(string text, RoutedEventHandler click, string? tooltip = null)
@@ -162,6 +203,108 @@ public sealed class ImageViewerWindow : Window
         button.Click += click;
         if (tooltip is not null) ToolTipService.SetToolTip(button, tooltip);
         return button;
+    }
+
+
+    private void ToggleDetails()
+    {
+        _detailsOpen = !_detailsOpen;
+        if (_detailsPane is null) return;
+        _detailsPane.Visibility = _detailsOpen ? Visibility.Visible : Visibility.Collapsed;
+        if (_detailsOpen && _currentPath is { } path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                RefreshDetails(path, _image.Source is BitmapImage b ? b.PixelWidth : 0, _image.Source is BitmapImage b2 ? b2.PixelHeight : 0);
+            }
+            catch (Exception ex) { Log.Warn("读取详情失败", ex); }
+        }
+    }
+
+    private void RefreshDetails(string path, int width, int height)
+    {
+        _detailsContent.Children.Clear();
+        _detailsContent.Children.Add(new TextBlock
+        {
+            Text = "详细信息",
+            FontSize = 14,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Colors.White),
+            Margin = new Thickness(0, 0, 0, 6),
+        });
+        try
+        {
+            var info = new FileInfo(path);
+            AddDetailRow("文件名", Path.GetFileName(path));
+            AddDetailRow("路径", path);
+            AddDetailRow("尺寸", width > 0 ? $"{width} × {height} px" : "—");
+            AddDetailRow("格式", Path.GetExtension(path).TrimStart('.').ToUpperInvariant());
+            AddDetailRow("大小", FormatBytes(info.Length));
+            AddDetailRow("修改时间", info.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"));
+            AddDetailRow("索引", $"{_index + 1} / {_siblings.Count}");
+        }
+        catch (Exception ex)
+        {
+            AddDetailRow("读取失败", ex.Message);
+        }
+    }
+
+    private void AddDetailRow(string label, string value)
+    {
+        var stack = new StackPanel { Spacing = 1, Margin = new Thickness(0, 0, 0, 6) };
+        stack.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = 11,
+            Foreground = new SolidColorBrush(ColorHelper.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)),
+        });
+        stack.Children.Add(new TextBlock
+        {
+            Text = value,
+            FontSize = 12.5,
+            Foreground = new SolidColorBrush(Colors.White),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        _detailsContent.Children.Add(stack);
+    }
+
+    private async Task ImportCurrentAsync()
+    {
+        var path = _currentPath;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            var libraries = await AppServices.Library.GetLibrariesAsync();
+            if (libraries.Count == 0)
+            {
+                _status.Text = "还没有媒体库：请先在主程序里添加一个媒体库";
+                return;
+            }
+            var root = libraries[0];
+            if (path.StartsWith(root.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                _status.Text = "这张图已经在媒体库中";
+                return;
+            }
+            var target = Path.Combine(root.Path, Path.GetFileName(path));
+            var n = 1;
+            while (File.Exists(target))
+            {
+                target = Path.Combine(root.Path,
+                    $"{Path.GetFileNameWithoutExtension(path)} ({n++}){Path.GetExtension(path)}");
+            }
+            _status.Text = "正在复制到媒体库…";
+            File.Copy(path, target);
+            _status.Text = "正在扫描导入…";
+            await AppServices.Library.ScanLibraryAsync(root, AppServices.NewScanOptions());
+            _status.Text = $"已导入到「{root.Name}」：{Path.GetFileName(target)}";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "导入失败：" + ex.Message;
+            Log.Warn("[viewer] 导入失败", ex);
+        }
     }
 
     private void TryResize()
@@ -220,12 +363,14 @@ public sealed class ImageViewerWindow : Window
             {
                 _title.Text = Path.GetFileName(path);
                 _status.Text = $"{bitmap.PixelWidth} × {bitmap.PixelHeight} px · {Path.GetExtension(path).TrimStart('.').ToUpperInvariant()} · {FormatBytes(new FileInfo(path).Length)} · {_index + 1}/{_siblings.Count}";
+                RefreshDetails(path, bitmap.PixelWidth, bitmap.PixelHeight);
                 FitToWindow();
             };
             bitmap.ImageFailed += (_, e) =>
             {
                 ShowError($"打不开这个格式：{Path.GetExtension(path)}\n{e.ErrorMessage}\n\nRAW/HEIC/AVIF 需要系统解码器（Microsoft Store 扩展）才能显示。");
             };
+            _currentPath = path;
             _image.Source = bitmap;
             _title.Text = Path.GetFileName(path);
         }

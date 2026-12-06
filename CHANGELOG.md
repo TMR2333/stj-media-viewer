@@ -7,6 +7,12 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.42.1 — 2026-12-07
+
+- 查看器：修复顶部按钮图标显示成方块（改为 FontIcon / Segoe Fluent Icons）；
+- 查看器：新增「导入到 STJ Media Viewer」——把当前图片复制进第一个媒体库并立即扫描；
+- 查看器：新增可折叠「详细信息」面板（文件名/路径/尺寸/格式/大小/修改时间/索引）。
+
 ## v1.42.0 — 2026-12-07
 
 - 新增内置图片查看器（替代系统默认看图）：独立 WinUI 3 窗口，中性深色画布、Mica 标题区；
