@@ -68,10 +68,6 @@ struct RootView: View {
         .sheet(isPresented: $model.isCloudAlbumPresented) {
             CloudAlbumView(library: model, settings: settings)
         }
-        .sheet(isPresented: $model.isSoundLibraryPresented) {
-            SoundLibraryView()
-                .environmentObject(model)
-        }
         .sheet(isPresented: $model.isDuplicateSheetPresented) {
             DuplicatesView()
                 .environmentObject(model)

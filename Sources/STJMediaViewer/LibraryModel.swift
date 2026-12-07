@@ -157,12 +157,18 @@ final class LibraryModel: ObservableObject {
 
     func toggleTimeline() {
         showsTimeline.toggle()
-        if showsTimeline { showsMap = false }
+        if showsTimeline {
+            showsMap = false
+            showsSoundLibrary = false
+        }
     }
 
     func toggleMap() {
         showsMap.toggle()
-        if showsMap { showsTimeline = false }
+        if showsMap {
+            showsTimeline = false
+            showsSoundLibrary = false
+        }
     }
 
     // 重复项检测
@@ -183,7 +189,7 @@ final class LibraryModel: ObservableObject {
     @Published var cloudSyncSummary: String?
     @Published var cloudDiagnostics: [DiagnosticStep]?
     @Published var isCloudAlbumPresented = false
-    @Published var isSoundLibraryPresented = false
+    @Published var showsSoundLibrary = false
     private var cloudSyncTask: Task<Void, Never>?
     @Published var organizeSummary: String?
     /// 画廊模式当前查看的素材 ID；非 nil 时弹出画廊窗口。
@@ -1405,7 +1411,18 @@ final class LibraryModel: ObservableObject {
     /// 打开音效库（当前素材库里的音频素材，支持试听）。
     func presentSoundLibrary() {
         AudioPreviewPlayer.shared.stop()
-        isSoundLibraryPresented = true
+        showsSoundLibrary = true
+        showsTimeline = false
+        showsMap = false
+    }
+
+    func toggleSoundLibrary() {
+        if showsSoundLibrary {
+            showsSoundLibrary = false
+            AudioPreviewPlayer.shared.stop()
+        } else {
+            presentSoundLibrary()
+        }
     }
 
     func presentCloudAlbum() {

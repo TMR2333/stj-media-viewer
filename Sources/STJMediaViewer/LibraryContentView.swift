@@ -33,8 +33,10 @@ struct LibraryContentView: View {
             headerBar
             Divider()
             content
-            Divider()
-            statusBar
+            if !model.showsSoundLibrary {
+                Divider()
+                statusBar
+            }
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .toolbar { toolbarContent }
@@ -124,6 +126,15 @@ struct LibraryContentView: View {
             .help("地图视图（⌥⌘M）")
             .buttonStyle(.borderless)
             .foregroundStyle(model.showsMap ? Color.accentColor : Color.primary)
+
+            Button {
+                model.toggleSoundLibrary()
+            } label: {
+                Label("音效库", systemImage: "waveform")
+            }
+            .help("音效库视图（⌥⌘S）")
+            .buttonStyle(.borderless)
+            .foregroundStyle(model.showsSoundLibrary ? Color.accentColor : Color.primary)
 
             Button {
                 settings.showsInspector.toggle()
@@ -296,6 +307,9 @@ struct LibraryContentView: View {
                     Button("清除筛选") { model.clearFilters() }
                 }
             }
+        } else if model.showsSoundLibrary {
+            SoundLibraryView()
+                .environmentObject(model)
         } else if model.showsMap {
             PhotoMapView()
         } else if model.showsTimeline {

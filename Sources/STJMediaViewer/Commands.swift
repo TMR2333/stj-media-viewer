@@ -86,6 +86,8 @@ struct AppCommands: Commands {
                 .keyboardShortcut("t", modifiers: [.command, .option])
             Toggle("地图视图", isOn: $model.showsMap)
                 .keyboardShortcut("m", modifiers: [.command, .option])
+            Toggle("音效库视图", isOn: $model.showsSoundLibrary)
+                .keyboardShortcut("s", modifiers: [.command, .option])
             Divider()
         }
 
@@ -147,7 +149,7 @@ struct AppCommands: Commands {
             }
             .disabled(model.selection.isEmpty || model.isOrganizing)
             Divider()
-            Button("音效库…") { model.presentSoundLibrary() }
+            Button("音效库视图") { model.toggleSoundLibrary() }
                 .keyboardShortcut("s", modifiers: [.command, .option])
                 .disabled(model.dataDirectory == nil)
             Divider()

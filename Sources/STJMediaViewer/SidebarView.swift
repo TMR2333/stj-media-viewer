@@ -105,8 +105,9 @@ struct SidebarView: View {
                         enabled: model.dataDirectory != nil && !model.isDuplicateScanning) {
                     model.findDuplicates()
                 }
-                toolRow("音效库…", symbol: "waveform", shortcut: "⌥⌘S",
-                        enabled: model.dataDirectory != nil) {
+                toolRow("音效库", symbol: "waveform", shortcut: "⌥⌘S",
+                        enabled: model.dataDirectory != nil,
+                        isActive: model.showsSoundLibrary) {
                     model.presentSoundLibrary()
                 }
                 toolRow("云相册…", symbol: "photo.stack", shortcut: "⌥⌘L",
@@ -194,13 +195,14 @@ struct SidebarView: View {
 
     /// 侧栏「工具」区的一行：图标 + 标题 + 快捷键提示，禁用时整体变淡。
     private func toolRow(_ title: String, symbol: String, shortcut: String?, enabled: Bool = true,
+                         isActive: Bool = false,
                          action: @escaping () -> Void = {}) -> some View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Image(systemName: symbol)
                     .font(.system(size: 11))
                     .frame(width: 16)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
                 Text(title)
                     .font(.system(size: 12))
                     .lineLimit(1)
@@ -208,6 +210,10 @@ struct SidebarView: View {
 
             }
             .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(isActive ? Color.accentColor.opacity(0.12) : Color.clear)
+            )
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
