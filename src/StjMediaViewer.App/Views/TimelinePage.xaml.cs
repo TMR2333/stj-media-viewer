@@ -29,6 +29,27 @@ public sealed partial class TimelinePage : Page
         await ViewModel.LoadAsync();
     }
 
+    private void ViewMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string tag }) return;
+        if (tag.StartsWith("density:", StringComparison.Ordinal))
+        {
+            ApplyDensity(tag["density:".Length..]);
+            return;
+        }
+        MediaViewMenu.Navigate(Frame, tag);
+    }
+
+    private void FunctionMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string tag }) return;
+        switch (tag)
+        {
+            case "duplicates": Frame.Navigate(typeof(DuplicatesPage)); break;
+            case "batch": Frame.Navigate(typeof(BatchEditPage)); break;
+        }
+    }
+
     private void Density_Click(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleButton { Tag: string tag }) ApplyDensity(tag);
@@ -38,9 +59,6 @@ public sealed partial class TimelinePage : Page
     {
         _density = tag;
         ViewModel.SetDensity(tag);
-        DensitySmall.IsChecked = tag == "small";
-        DensityMedium.IsChecked = tag == "medium";
-        DensityLarge.IsChecked = tag == "large";
         Wall.ItemsPanel = (ItemsPanelTemplate)Resources[tag switch
         {
             "small" => "WallPanelSmall",

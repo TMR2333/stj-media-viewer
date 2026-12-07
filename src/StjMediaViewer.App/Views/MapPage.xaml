@@ -3,7 +3,9 @@
     x:Class="StjMediaViewer.App.Views.MapPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:views="using:StjMediaViewer.App.Views">
+    xmlns:views="using:StjMediaViewer.App.Views"
+    xmlns:uic="using:StjMediaViewer.App.Controls"
+    xmlns:models="using:StjMediaViewer.Core.Models">
     <Grid>
         <WebView2 x:Name="WebView"
                   HorizontalAlignment="Stretch"
@@ -19,6 +21,29 @@
                 BorderBrush="{ThemeResource AppCardStrokeBrush}"
                 BorderThickness="1">
             <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        ToolTipService.ToolTip="切换文件视图">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuFlyoutItem Text="网格视图" Tag="grid" Click="ViewMenu_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A9;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="画廊" Tag="gallery" Click="ViewMenu_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B6;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="时间线" Tag="timeline" Click="ViewMenu_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE823;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="地图" Tag="map" Click="ViewMenu_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE707;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE8B6;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                        <TextBlock Text="显示" Style="{ThemeResource AppCaptionTextStyle}" />
+                    </StackPanel>
+                </Button>
                 <AutoSuggestBox x:Name="SearchBox"
                                 Width="300"
                                 PlaceholderText="搜索素材名称或地名…"
@@ -98,8 +123,25 @@
                           Margin="8,0,8,8"
                           Visibility="Collapsed"
                           SelectionMode="Single"
-                          SelectionChanged="AssetList_SelectionChanged"
-                          DisplayMemberPath="FileName" />
+                          SelectionChanged="AssetList_SelectionChanged">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="models:MediaAsset">
+                            <Grid ColumnSpacing="10" Padding="2,4" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <uic:ThumbnailImage Asset="{x:Bind}" DecodeSize="96" Width="56" Height="56" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind FileName}" Style="{ThemeResource AppCaptionTextStyle}"
+                                               Foreground="{ThemeResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{x:Bind RelativePath}" Style="{ThemeResource AppMicroTextStyle}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
                 <ScrollViewer x:Name="InspectorScroll"
                               Grid.Row="1"
                               VerticalScrollMode="Enabled"

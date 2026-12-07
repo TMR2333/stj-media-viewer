@@ -531,6 +531,11 @@ public sealed partial class MapPage : Page
         InspectorScroll.Visibility = Visibility.Visible;
     }
 
+    private void ViewMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem { Tag: string tag }) MediaViewMenu.Navigate(Frame, tag);
+    }
+
     private void PanelBack_Click(object sender, RoutedEventArgs e) => ShowListMode();
 
     private void PanelClose_Click(object sender, RoutedEventArgs e) => SetInspectorOpen(false);

@@ -34,10 +34,26 @@
 
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28"
-                            Click="GalleryBack_Click" ToolTipService.ToolTip="返回素材库（Esc）">
+                            ToolTipService.ToolTip="切换文件视图（Esc 返回素材库）">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="网格视图" Tag="grid" Click="ViewMenu_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A9;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="画廊" Tag="gallery" Click="ViewMenu_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B6;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="时间线" Tag="timeline" Click="ViewMenu_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE823;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="地图" Tag="map" Click="ViewMenu_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE707;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
                         <StackPanel Orientation="Horizontal" Spacing="4">
-                            <FontIcon Glyph="&#xE72B;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="素材库" Style="{ThemeResource AppCaptionTextStyle}" />
+                            <FontIcon Glyph="&#xE8B6;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                            <TextBlock Text="显示" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
                     </Button>
                     <StackPanel Spacing="1" VerticalAlignment="Center">
@@ -52,6 +68,23 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28"
+                            ToolTipService.ToolTip="查重 / 批量填写">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem Text="查重" Tag="duplicates" Click="GalleryFunctionMenu_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="批量填写" Tag="batch" Click="GalleryFunctionMenu_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <FontIcon Glyph="&#xE713;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                            <TextBlock Text="功能" Style="{ThemeResource AppCaptionTextStyle}" />
+                        </StackPanel>
+                    </Button>
                     <!-- 评分 / 色标 / 选用 状态 -->
                     <TextBlock Text="{x:Bind ViewModel.RatingText, Mode=OneWay}"
                                Style="{ThemeResource AppCaptionTextStyle}"

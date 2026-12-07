@@ -492,7 +492,7 @@
                         <Border Width="1" Height="16" Background="{ThemeResource AppDividerBrush}" Margin="6,0" />
 
                         <Button x:Name="ViewMenuButton"
-                                Style="{StaticResource CompactButtonStyle}"
+                                Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
                                 ToolTipService.ToolTip="文件视图（网格 / 画廊 / 时间线 / 地图）与显示密度">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">

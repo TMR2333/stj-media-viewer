@@ -353,6 +353,21 @@ public sealed partial class GalleryPage : Page
 
     private void GalleryBack_Click(object sender, RoutedEventArgs e) => GoBack();
 
+    private void GalleryFunctionMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string tag }) return;
+        switch (tag)
+        {
+            case "duplicates": Frame.Navigate(typeof(DuplicatesPage)); break;
+            case "batch": Frame.Navigate(typeof(BatchEditPage)); break;
+        }
+    }
+
+    private void ViewMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem { Tag: string tag }) MediaViewMenu.Navigate(Frame, tag);
+    }
+
     private void GoBack()
     {
         if (Frame.CanGoBack) Frame.GoBack();
