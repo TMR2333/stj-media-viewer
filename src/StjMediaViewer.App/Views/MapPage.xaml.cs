@@ -227,6 +227,8 @@ public sealed partial class MapPage : Page
 
             var geoGroups = new Dictionary<string, (string assetId,int Count, double LatSum, double LonSum, string Label)>(
                 StringComparer.Ordinal);
+            // 每个分组最多记 4 个素材 id，供前端缩略图失败时轮换封面
+            var samplesByGroup = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             //判重
             var nameSeen = new HashSet<string>(StringComparer.Ordinal);
             pushLevelsNames.Add(new List<string>());
@@ -252,6 +254,13 @@ public sealed partial class MapPage : Page
                 else
                     geoGroups[groupKey] = (dbGeoPoint.AssetId,1, gcjLatitude, gcjLongitude, geoLabel);
 
+                if (!samplesByGroup.TryGetValue(groupKey, out var samples))
+                {
+                    samples = new List<string>();
+                    samplesByGroup[groupKey] = samples;
+                }
+                if (samples.Count < 4 && !samples.Contains(dbGeoPoint.AssetId)) samples.Add(dbGeoPoint.AssetId);
+
                 //空名字跳过
                 if (geoLabel.Length == 0) continue;
                 if (!nameSeen.Add(geoLabel)) continue;
@@ -266,7 +275,8 @@ public sealed partial class MapPage : Page
                 count = group.Value.Count,
                 label = group.Value.Label,
                 key = group.Key,
-                level = geoLevel
+                level = geoLevel,
+                fallbackIds = samplesByGroup.TryGetValue(group.Key, out var s) ? s : new List<string>()
             }).ToList();
 
             pushLevels.Add(new

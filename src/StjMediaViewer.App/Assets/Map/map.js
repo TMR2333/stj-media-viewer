@@ -187,12 +187,28 @@ function addMarker(atlas) {
             <img class="atlas-thumb" src="https://stjthumb/thumb/${atlas.assetId}?s=96" alt="">
             <span class="atlas-count">${atlas.count}</span>
         </div>
-        <span class="atlas-name">${atlas.label || ''}</span>`;
+        <span class="atlas-name">${atlas.label || (atlas.count + ' 个素材')}</span>`;
 
-        //加载失败
-        element.querySelector('.atlas-thumb').addEventListener('error', (event) => {
-            event.target.style.visibility = 'hidden';
-            event.target.parentElement.classList.add('empty');
+        //缩略图加载失败：先轮换同组的其它素材，全都失败才显示占位图标
+        const thumbImg = element.querySelector('.atlas-thumb');
+        const thumbQueue = [atlas.assetId, ...(atlas.fallbackIds || [])]
+            .filter((id, index, all) => id && all.indexOf(id) === index);
+        let thumbIndex = 0;
+        thumbImg.addEventListener('error', () => {
+            thumbIndex++;
+            if (thumbIndex < thumbQueue.length) {
+                thumbImg.src = `https://stjthumb/thumb/${thumbQueue[thumbIndex]}?s=96`;
+                return;
+            }
+            thumbImg.style.visibility = 'hidden';
+            const wrap = thumbImg.parentElement;
+            wrap.classList.add('empty');
+            if (!wrap.querySelector('.atlas-fallback')) {
+                const fallback = document.createElement('span');
+                fallback.className = 'atlas-fallback';
+                fallback.textContent = '▧';
+                wrap.appendChild(fallback);
+            }
         });
 
         //点击回调
