@@ -210,18 +210,11 @@
                         <FontIcon Glyph="&#xE8B5;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="时间线" Tag="timeline" Icon="Calendar" />
-                <NavigationViewItem Content="批量填写" Tag="batch">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE70F;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
                 <NavigationViewItem Content="LUT" Tag="lut">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE790;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="地图" Tag="map" Icon="Map" />
                 <NavigationViewItem Content="云相册" Tag="cloud">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE753;" />

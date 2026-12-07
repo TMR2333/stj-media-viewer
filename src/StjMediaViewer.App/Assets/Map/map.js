@@ -205,7 +205,9 @@ function addMarker(atlas) {
                     label: atlas.label,
                     count: atlas.count,
                     lat: atlas.lat,
-                    lon: atlas.lon
+                    lon: atlas.lon,
+                    key: atlas.key,
+                    level: atlas.level
                 });
             }
         });

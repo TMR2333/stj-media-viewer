@@ -491,6 +491,38 @@
 
                         <Border Width="1" Height="16" Background="{ThemeResource AppDividerBrush}" Margin="6,0" />
 
+                        <Button x:Name="ViewMenuButton"
+                                Style="{StaticResource CompactButtonStyle}"
+                                ToolTipService.ToolTip="文件视图（网格 / 画廊 / 时间线 / 地图）与显示密度">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyoutItem Text="网格视图" Tag="grid" Click="ViewMenu_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A9;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="画廊" Tag="gallery" Click="ViewMenu_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B6;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="时间线" Tag="timeline" Click="ViewMenu_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE823;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="地图" Tag="map" Click="ViewMenu_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE707;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutSubItem Text="显示密度">
+                                        <MenuFlyoutItem Text="小" Tag="density:small" Click="ViewMenu_Click" />
+                                        <MenuFlyoutItem Text="中" Tag="density:medium" Click="ViewMenu_Click" />
+                                        <MenuFlyoutItem Text="大" Tag="density:large" Click="ViewMenu_Click" />
+                                        <MenuFlyoutItem Text="列表" Tag="density:list" Click="ViewMenu_Click" />
+                                    </MenuFlyoutSubItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon Glyph="&#xE8B6;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="显示" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </Button>
+
                         <TextBlock Text="排序" Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center" />
                         <ComboBox x:Name="SortBox" MinWidth="124" Height="30"
                                   CornerRadius="{ThemeResource AppRadiusSmall}"
@@ -508,13 +540,6 @@
                             <TextBlock x:Name="SortOrderText" Text="降序" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
 
-                        <Border Width="1" Height="16" Background="{ThemeResource AppDividerBrush}" Margin="6,0" />
-
-                        <TextBlock Text="密度" Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center" />
-                        <ToggleButton x:Name="DensitySmall" Style="{StaticResource CompactToggleStyle}" Content="小" MinWidth="28" Click="Density_Click" Tag="small" />
-                        <ToggleButton x:Name="DensityMedium" Style="{StaticResource CompactToggleStyle}" Content="中" MinWidth="28" Click="Density_Click" Tag="medium" />
-                        <ToggleButton x:Name="DensityLarge" Style="{StaticResource CompactToggleStyle}" Content="大" MinWidth="28" Click="Density_Click" Tag="large" />
-                        <ToggleButton x:Name="DensityList" Style="{StaticResource CompactToggleStyle}" Content="列表" Click="Density_Click" Tag="list" />
 
                         <Border Width="1" Height="16" Background="{ThemeResource AppDividerBrush}" Margin="6,0" />
 
@@ -532,36 +557,32 @@
                                   IsChecked="True"
                                   Click="FilterToggle_Click"
                                   VerticalAlignment="Center" />
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
-                            Click="Gallery_Click"
-                            ToolTipService.ToolTip="全屏画廊（大图 + 胶片带，方向键翻页）">
+                    <Button x:Name="FunctionMenuButton"
+                            Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                            ToolTipService.ToolTip="查重 / 合集 / 合并 / 删除废片 / 批量填写">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem Text="查重" Click="Duplicates_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="影像合集" Click="Collections_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8F1;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="合并组" Click="MergeGroups_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="删除废片" Click="DeleteRejects_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="批量填写" Click="BatchEdit_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8A9;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="画廊" Style="{ThemeResource AppCaptionTextStyle}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
-                            Click="Duplicates_Click"
-                            ToolTipService.ToolTip="查重（重复 / 近重复图片）">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8C8;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="查重" Style="{ThemeResource AppCaptionTextStyle}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
-                            Click="Collections_Click"
-                            ToolTipService.ToolTip="影像合集：新建 / 管理合集，把选中素材加进合集">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8F1;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="合集" Style="{ThemeResource AppCaptionTextStyle}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
-                            Click="MergeGroups_Click"
-                            ToolTipService.ToolTip="合并组：多重曝光 / 星轨 / 演示视频合并成一个大文件夹">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8B7;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="合并" Style="{ThemeResource AppCaptionTextStyle}" />
+                            <FontIcon Glyph="&#xE713;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                            <TextBlock Text="功能" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
                     </Button>
                     <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
@@ -590,10 +611,12 @@
                     </Button>
                     <ToggleButton x:Name="InspectorToggle"
                                   Style="{StaticResource CompactToggleStyle}"
-                                  Content="检视面板"
                                   IsChecked="True"
                                   Click="InspectorToggle_Click"
-                                  VerticalAlignment="Center" />
+                                  VerticalAlignment="Center"
+                                  ToolTipService.ToolTip="关闭检视面板">
+                        <FontIcon x:Name="InspectorGlyph" Glyph="&#xE8A0;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                    </ToggleButton>
                     </StackPanel>
                 </Grid>
 

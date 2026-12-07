@@ -10,6 +10,7 @@ using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace StjMediaViewer.App.Views;
@@ -35,6 +36,11 @@ public sealed partial class MapPage : Page
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += (_, _) => _pushCts?.Cancel();
+        Inspector.PreviewRequested += (_, asset) =>
+        {
+            var quickLook = new QuickLookWindow();
+            quickLook.Show(asset);
+        };
     }
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -252,13 +258,15 @@ public sealed partial class MapPage : Page
                 pushLevelsNames[geoLevel].Add(geoLabel);
             }
 
-            var levelPoints = geoGroups.Values.Select(groupValue => new
+            var levelPoints = geoGroups.Select(group => new
             {
-                assetId = groupValue.assetId,
-                lat = groupValue.LatSum / groupValue.Count,
-                lon = groupValue.LonSum / groupValue.Count,
-                count = groupValue.Count,
-                label = groupValue.Label
+                assetId = group.Value.assetId,
+                lat = group.Value.LatSum / group.Value.Count,
+                lon = group.Value.LonSum / group.Value.Count,
+                count = group.Value.Count,
+                label = group.Value.Label,
+                key = group.Key,
+                level = geoLevel
             }).ToList();
 
             pushLevels.Add(new
@@ -394,6 +402,9 @@ public sealed partial class MapPage : Page
     //  地图搜索 / 详情面板 / 高级位置编辑
     // ==========================================================================
     private MediaAsset? _selectedAsset;
+    private bool _panelInListMode;
+    private string _groupPanelTitle = "位置素材";
+    private List<MediaAsset> _groupAssets = new();
     private bool _inspectorOpen;
     private bool _awaitingPick;
     private CancellationTokenSource? _searchCts;
@@ -442,6 +453,7 @@ public sealed partial class MapPage : Page
         _selectedAsset = asset;
         EditLocationButton.IsEnabled = true;
         InspectorViewModel.Shared.Show(asset);
+        ShowDetailMode(asset);
         if (!_inspectorOpen) SetInspectorOpen(true);
     }
 
@@ -450,8 +462,82 @@ public sealed partial class MapPage : Page
         if (!root.TryGetProperty("assetId", out var idElement)) return;
         var assetId = idElement.GetString();
         if (string.IsNullOrWhiteSpace(assetId)) return;
+
+        var count = root.TryGetProperty("count", out var countEl) ? countEl.GetInt32() : 1;
+        var key = root.TryGetProperty("key", out var keyEl) ? keyEl.GetString() : null;
+        var level = root.TryGetProperty("level", out var levelEl) ? levelEl.GetInt32() : 5;
+        var label = root.TryGetProperty("label", out var labelEl) ? labelEl.GetString() : null;
+
+        if (count > 1 && !string.IsNullOrWhiteSpace(key))
+        {
+            await ShowGroupListAsync(key!, level, label ?? "位置素材");
+            return;
+        }
+
         var asset = await GetAssetAsync(assetId);
         if (asset is null) return;
+        _groupAssets = new List<MediaAsset>();
+        ShowInspector(asset);
+    }
+
+    private async Task ShowGroupListAsync(string key, int level, string label)
+    {
+        try
+        {
+            using var geo = new GeoStore(AppServices.LibraryDatabasePath);
+            await geo.InitializeAsync();
+            var points = await geo.ListAllAssetGeoAsync();
+            var ids = points
+                .Where(p => string.Equals(p.Path.KeyAt(level), key, StringComparison.Ordinal))
+                .Select(p => p.AssetId)
+                .Distinct(StringComparer.Ordinal)
+                .Take(120)
+                .ToList();
+
+            var assets = new List<MediaAsset>();
+            foreach (var id in ids)
+            {
+                var asset = await GetAssetAsync(id);
+                if (asset is not null) assets.Add(asset);
+            }
+            _groupAssets = assets;
+            _groupPanelTitle = $"{label} · {assets.Count} 个素材";
+            AssetList.ItemsSource = assets;
+            ShowListMode();
+            SetInspectorOpen(true);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("[map] 读取分组素材失败", ex);
+        }
+    }
+
+    private void ShowListMode()
+    {
+        _panelInListMode = true;
+        PanelTitle.Text = _groupPanelTitle;
+        PanelBackButton.Visibility = Visibility.Collapsed;
+        AssetList.Visibility = Visibility.Visible;
+        InspectorScroll.Visibility = Visibility.Collapsed;
+        AssetList.SelectedItem = null;
+    }
+
+    private void ShowDetailMode(MediaAsset asset)
+    {
+        _panelInListMode = false;
+        PanelTitle.Text = asset.FileName;
+        PanelBackButton.Visibility = _groupAssets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AssetList.Visibility = Visibility.Collapsed;
+        InspectorScroll.Visibility = Visibility.Visible;
+    }
+
+    private void PanelBack_Click(object sender, RoutedEventArgs e) => ShowListMode();
+
+    private void PanelClose_Click(object sender, RoutedEventArgs e) => SetInspectorOpen(false);
+
+    private void AssetList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_panelInListMode || AssetList.SelectedItem is not MediaAsset asset) return;
         ShowInspector(asset);
     }
 

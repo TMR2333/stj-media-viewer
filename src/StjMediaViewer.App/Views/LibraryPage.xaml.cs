@@ -843,6 +843,32 @@ public sealed partial class LibraryPage : Page
         SortOrderText.Text = ViewModel.Descending ? "降序" : "升序";
     }
 
+    /// <summary>「显示」菜单：文件视图切换 + 显示密度。</summary>
+    private void ViewMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string tag }) return;
+        if (tag.StartsWith("density:", StringComparison.Ordinal))
+        {
+            ApplyDensity(tag["density:".Length..]);
+            return;
+        }
+        switch (tag)
+        {
+            case "gallery":
+                Frame.Navigate(typeof(GalleryPage));
+                break;
+            case "timeline":
+                Frame.Navigate(typeof(TimelinePage));
+                break;
+            case "map":
+                Frame.Navigate(typeof(MapPage));
+                break;
+            case "grid":
+                // 当前就在网格视图：什么也不做，保持筛选状态
+                break;
+        }
+    }
+
     private void Density_Click(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleButton { Tag: string tag }) ApplyDensity(tag);
@@ -866,10 +892,6 @@ public sealed partial class LibraryPage : Page
             AppServices.Settings.Current.Grid.Density = tag;
             _ = AppServices.Settings.SaveAsync();
         }
-        DensitySmall.IsChecked = tag == "small";
-        DensityMedium.IsChecked = tag == "medium";
-        DensityLarge.IsChecked = tag == "large";
-        DensityList.IsChecked = tag == "list";
 
         var isList = tag == "list";
         AssetList.ItemsPanel = (ItemsPanelTemplate)Resources[tag switch
@@ -1244,6 +1266,8 @@ public sealed partial class LibraryPage : Page
     private void RenderInspectorVisibility(bool visible)
     {
         InspectorToggle.IsChecked = visible;
+        InspectorGlyph.Glyph = visible ? "\uE8A0" : "\uE89F";
+        ToolTipService.SetToolTip(InspectorToggle, visible ? "关闭检视面板" : "展开检视面板");
         InspectorHost.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         InspectorColumn.Width = visible ? new GridLength(348) : new GridLength(0);
     }
