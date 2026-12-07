@@ -6,13 +6,13 @@
 - **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 的源码历史、标签与全部发行版已并入本仓库（仅作只读存档）
 - 语言/UI：Swift 6 + SwiftUI，少量 AppKit（打开面板、Finder、QuickLook 面板、键盘事件）
 - 最低系统：macOS 14 Sonoma / iPadOS·iOS 17；macOS 26 起自动启用 Liquid Glass 材质
-- 版本：macOS **1.43.0**、iPadOS / iOS **0.3.1**
+- 版本：macOS **1.43.1**、iPadOS / iOS **0.3.1**
 - 发行版：[**四端统一发行版 `v1.37.5`**](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)（Windows / macOS / iPadOS / Android 安装包在同一页，附各端说明与校验值）
 - 文档：[实施说明](docs/macos-port.md) · [开发计划](PLAN.md) · [更新日志](CHANGELOG.md) · [移动端范围](docs/mobile-scope.md)
 
 ## 下载
 
-**🆕 macOS 最新：[`v1.43.0-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.0-macos)**（音效库 / 网格实时缩放 / 框选实时选择 / 移除多目录标签页）
+**🆕 macOS 最新：[`v1.43.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.1-macos)**（音效库时间线布局 / 网格实时缩放 / 框选实时选择 / 移除多目录标签页）
 **⭐ 四端统一发行版：[`v1.37.5` — STJ Media Viewer 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)**
 （GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>）
 一个页面拿全部安装包：Windows 安装版/免安装版、macOS dmg、iPadOS/iOS IPA、Android APK，附安装说明与 SHA-256。
@@ -20,12 +20,12 @@
 | 平台 | 版本 | 文件 |
 | --- | --- | --- |
 | Windows 10/11（WinUI 3） | `1.37.5` | `STJMediaViewer-1.37.5-Setup.exe`（安装版）/ `STJMediaViewer-1.37.5-portable.exe`（免安装） |
-| macOS 14+（Universal，Apple Silicon + Intel） | `1.43.0` | `STJMediaViewer-1.43.0-macos-arm64-x86_64.dmg`（统一版 `v1.37.5` 内仍是 1.42.1，最新见 `v1.43.0-macos`） |
+| macOS 14+（Universal，Apple Silicon + Intel） | `1.43.1` | `STJMediaViewer-1.43.1-macos-arm64-x86_64.dmg`（统一版 `v1.43.0` 内是 1.43.0，最新见 `v1.43.1-macos`） |
 | iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
 | Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
 历史单独发行版（已全部迁入本仓库，可直接下载）：
-- macOS：`v1.36.0-macos` … [`v1.43.0-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.0-macos)（本仓库 releases 里可查全部版本）
+- macOS：`v1.36.0-macos` … [`v1.43.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.1-macos)（本仓库 releases 里可查全部版本）
 - iPadOS / iOS：`v0.1.1-ios` … [`v0.3.1-ios`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v0.3.1-ios)
 - Windows / Android：[主项目 releases](https://gitcode.com/TMR2333/stj-media-viewer/releases)；更早的 `v1.25.0-macos`…`v1.35.0-macos` 在原独立仓库存档
 
@@ -78,9 +78,9 @@
 | --- | --- |
 | ![设置与图片数据迁移](shots/settings-exchange.png) | ![音效库](shots/sound-library-light.png) |
 
-| 音效库分组列表（按目录分组、单击试听） | 音频素材卡片（波形 + 播放） |
+| 音效库时间线（按目录分组的横向时间线带） | 音频素材卡片（波形 + 播放） |
 | --- | --- |
-| ![音效库列表](shots/sound-library-sheet.png) | ![音频卡片](shots/sound-library-selected.png) |
+| ![音效库时间线](shots/sound-library-timeline-dark.png) | ![音频卡片](shots/sound-library-selected.png) |
 
 **iPadOS / iOS 预览（iOS 0.3.1 起，模拟器截图）**
 
@@ -189,7 +189,7 @@
 | LUT 预览 | 数据目录 `LUTs/` 下放 `.cube` 文件，画廊标题栏「LUT」菜单即时预览（`CIColorCube`，r 最快序解析） |
 | 视频播放 | 画廊中视频直接用 `AVPlayerView` 播放（播放/进度/音量/全屏），不再只显示静态封面 |
 | 云相册 | `⌥⌘L` 或侧栏「工具 → 云相册」：把 WebDAV 远端目录当作相册浏览（递归列媒体、本地缩略图缓存、双击/长按看大图），选中后一键「导入」到本地目录并自动索引为新素材库目录；「上传本地所选」按 平铺/年月/地点/年月+设备 分类上传（XMP 边车同目录、上传后核验远端大小）。原来分散的「上传所选」「浏览云端」已合并到此入口 |
-| 音效库 | `⌥⌘S` 或侧栏「工具 → 音效库」：把音频素材（wav/mp3/m4a/aac/flac/ogg/opus/aiff/wma/caf）按目录分组列出，带波形缩略图、时长与格式；单击试听/暂停、拖动进度条 seek、双击在素材库里定位。网格与检视面板也会显示波形与播放按钮，侧栏新增「音效素材」分区（计数与筛选联动） |
+| 音效库 | `⌥⌘S` 或侧栏「工具 → 音效库」：时间线布局——每个目录一条横向时间线带，卡片本身是迷你时间轴（波形 + 两端时间刻度 + 可拖动播放头），时长越长卡片越宽；单击试听/暂停、拖动波形定位、双击在素材库里定位。网格与检视面板也会显示波形与播放按钮，侧栏新增「音效素材」分区（计数与筛选联动） |
 | 侧栏工具区 | 侧栏底部「工具」分区：扫描导入、快速批量填写、AI 打标、导出带水印、查找重复项、音效库、云相册、备份/恢复，按选中状态自动启用 |
 | 设置与图片数据迁移 | `⇧⌘X` 导出 / `⇧⌘I` 导入：把界面设置 + 评分/色标/选用/地点/主题/影调/关键词/标题/调色状态打包成跨平台 JSON（`stj-media-viewer/exchange` v1），与 Windows 版互通；可选「只填空字段」或「覆盖已有值」 |
 | 外观 | 跟随系统 / 浅色 / 深色；中文界面；语义字号 |
@@ -216,8 +216,8 @@
 识别为 `kind = 3` 的音频素材（与 Windows 版 `SoundService.AudioExtensions` 一致），时长写入 `duration_ms`。
 
 - **入口**：侧栏「工具 → 音效库…」或菜单 `⌥⌘S`；侧栏「素材库」分组下也会出现「音效素材」计数（和图片/视频筛选联动）。
-- **列表**：按所在目录分组（`音效/环境`、`音效/界面`…），每行显示波形缩略图、名称、时长、格式与体积；支持顶部搜索框按名称/目录过滤。
-- **试听**：单击行即播放/暂停（`AVAudioPlayer`），底部进度条可拖动 seek、可停止；双击把该素材带回素材库网格定位。
+- **时间线布局**：按所在目录分组的横向时间线带（`音效/环境`、`音效/界面`…），卡片是一段迷你时间轴：波形 + `0:00`/总时长刻度 + 蓝色播放头，时长越长卡片越宽；分组标题显示数量与总时长，顶部搜索框可按名称/目录过滤。
+- **试听**：单击波形即播放/暂停（`AVAudioPlayer`），在波形上拖动会从落点开始播放（播放头实时跟随），底部唯一媒体控制条可拖动 seek / 停止；双击名称把该素材带回素材库网格定位。
 - **网格与检视**：音频卡片用波形占位（不再显示「—」尺寸），右上角带「音频」角标，中间是播放/暂停按钮；检视面板显示波形块、时长与精简元数据。
 - **波形生成**：`STJCore/Audio.swift` 用 `AVAssetReader` 读 PCM → 分桶取峰值归一化 → `CGContext` 画竖条，结果按「路径 + 桶数 + 尺寸」缓存；
   波形以模板图渲染，浅色/深色外观自动上色（不会出现浅色下白底白波形的坑）。
