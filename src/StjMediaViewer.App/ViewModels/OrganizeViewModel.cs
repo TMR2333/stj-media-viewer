@@ -421,6 +421,25 @@ public sealed partial class OrganizeViewModel : ObservableObject
     }
 
     // ---------------- 执行 ----------------
+
+    /// <summary>整理完成后，为每个被移动/改名的主文件写一份 XMP（已存在同名边车时写入器会覆盖回新路径）。</summary>
+    private static async Task EnsureXmpAtTargetsAsync(OrganizePlan plan)
+    {
+        foreach (var entry in plan.Entries.Where(e => !e.IsSidecar))
+        {
+            if (string.Equals(entry.SourcePath, entry.TargetPath, StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                var asset = await AppServices.Store.GetByPathAsync(entry.TargetPath);
+                if (asset is not null) await AppServices.Xmp.WriteSidecarAsync(asset);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"整理后写 XMP 失败：{entry.TargetPath}", ex);
+            }
+        }
+    }
+
     [RelayCommand]
     private async Task ExecuteAsync()
     {
@@ -453,8 +472,11 @@ public sealed partial class OrganizeViewModel : ObservableObject
             }
             else if (_localPlan is not null)
             {
-                result = await _organizer.ExecuteLocalAsync(_localPlan, AppServices.Store, options, progress);
+                var executedPlan = _localPlan;
+                result = await _organizer.ExecuteLocalAsync(executedPlan, AppServices.Store, options, progress);
                 AppEvents.RaiseLibraryContentChanged();
+                // 移动/改名后确保目标文件旁有 XMP 边车（分类结果不会丢）
+                await EnsureXmpAtTargetsAsync(executedPlan);
             }
             else
             {

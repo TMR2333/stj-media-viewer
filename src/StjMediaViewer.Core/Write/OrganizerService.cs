@@ -230,13 +230,40 @@ public sealed class OrganizerService
 
             if (!options.IncludeSidecars) continue;
 
+            var mainName = Path.GetFileName(mainTarget);
+            var mainStem = Path.GetFileNameWithoutExtension(mainName);
+            var assetStem = Path.GetFileNameWithoutExtension(asset.FileName);
             foreach (var sidecar in DiscoverSidecars(asset))
             {
                 if (!File.Exists(sidecar)) continue;
                 if (string.Equals(Path.GetDirectoryName(sidecar), targetDir, StringComparison.OrdinalIgnoreCase)) continue;
 
-                var sidecarTarget = PlanTarget(targetDir, Path.GetFileName(sidecar), options.ConflictPolicy, reserved, out var sidecarExists, out var sidecarNote);
-                if (sidecarTarget is null) continue;
+                // 边车必须跟着"主文件最终改名后的名字"走，否则主文件被重命名成 "xxx (1).ARW" 时，
+                // 边车会被冲突策略单独改成 "xxx.ARW (2).xmp"，看着就像"XMP 没跟过去"。
+                var sidecarName = Path.GetFileName(sidecar);
+                string desiredName;
+                if (sidecarName.StartsWith(asset.FileName, StringComparison.OrdinalIgnoreCase))
+                    desiredName = mainName + sidecarName[asset.FileName.Length..];
+                else if (!string.IsNullOrEmpty(assetStem) && sidecarName.StartsWith(assetStem, StringComparison.OrdinalIgnoreCase))
+                    desiredName = mainStem + sidecarName[assetStem.Length..];
+                else
+                    desiredName = sidecarName;
+
+                var sidecarTarget = Path.Combine(targetDir, desiredName);
+                var sidecarExists = reserved.Contains(sidecarTarget) || File.Exists(sidecarTarget);
+                if (sidecarExists)
+                {
+                    if (options.ConflictPolicy == OrganizeConflictPolicy.Skip) continue;
+                    if (options.ConflictPolicy == OrganizeConflictPolicy.Rename)
+                    {
+                        var renamed = PlanTarget(targetDir, desiredName, OrganizeConflictPolicy.Rename, reserved, out sidecarExists, out _);
+                        if (renamed is null) continue;
+                        sidecarTarget = renamed;
+                    }
+                }
+
+                var sidecarNote = sidecarExists ? "目标已存在" : "";
+                reserved.Add(sidecarTarget);
                 if (string.Equals(sidecarTarget, sidecar, StringComparison.OrdinalIgnoreCase)) continue;
 
                 plan.Entries.Add(new OrganizeEntry(

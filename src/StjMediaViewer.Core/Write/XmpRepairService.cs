@@ -86,6 +86,18 @@ public static class XmpRepairService
                 report.Orphans++;
                 if (!byStem.TryGetValue(stem, out var candidates) || candidates.Count == 0)
                 {
+                    // 整理时若目标重名，主文件会被改名成 "xxx (1).ARW" 这类形式，
+                    // 单纯按原始主干就找不到。用"主干 + (n)"前缀做一次模糊匹配。
+                    candidates = byStem
+                        .Where(kv => kv.Key.StartsWith(stem + " (", StringComparison.OrdinalIgnoreCase) ||
+                                     kv.Key.StartsWith(stem + "(", StringComparison.OrdinalIgnoreCase))
+                        .SelectMany(kv => kv.Value)
+                        .Where(a => !string.IsNullOrWhiteSpace(a.FullPath) && File.Exists(a.FullPath))
+                        .ToList();
+                }
+
+                if (candidates.Count == 0)
+                {
                     report.Unmatched++;
                     report.Details.Add($"找不到对应素材：{xmp}");
                     progress?.Report($"跳过（无对应素材）：{xmpName}");
@@ -95,6 +107,7 @@ public static class XmpRepairService
                 var copiedHere = false;
                 foreach (var candidate in candidates)
                 {
+                    if (string.IsNullOrWhiteSpace(candidate.FullPath) || !File.Exists(candidate.FullPath)) continue;
                     var targetDir = Path.GetDirectoryName(candidate.FullPath);
                     if (string.IsNullOrWhiteSpace(targetDir)) continue;
                     if (string.Equals(targetDir, dir, StringComparison.OrdinalIgnoreCase)) continue;
