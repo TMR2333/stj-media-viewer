@@ -2340,18 +2340,80 @@ public sealed partial class LibraryPage : Page
         return selected;
     }
 
-    /// <summary>把选中的 RAW 与 JPG 手动配成一组（复用合并组：一张卡片、成组删除/操作）。</summary>
+    /// <summary>手动配对 RAW 与 JPG：把 RAW 直接改名成 JPG 的主文件名（同目录），扫描后按同名自然配对（不使用合并组）。</summary>
     private async Task PairRawJpgAsync(IReadOnlyList<MediaAsset> selected)
     {
+        var jpeg = selected.FirstOrDefault(a => !a.IsRaw && a.Kind == MediaKind.Image);
+        if (jpeg is null)
+        {
+            AppEvents.SetStatus("配对需要选一个 JPG/普通图片作为主文件");
+            return;
+        }
+
+        var jpegDir = Path.GetDirectoryName(jpeg.FullPath);
+        var stem = Path.GetFileNameWithoutExtension(jpeg.FileName);
+        if (string.IsNullOrWhiteSpace(jpegDir) || string.IsNullOrWhiteSpace(stem)) return;
+
+        var renamed = 0;
         try
         {
-            var jpeg = selected.FirstOrDefault(a => !a.IsRaw && a.Kind == MediaKind.Image);
-            var name = jpeg is null
-                ? "RAW + JPG 配对"
-                : Path.GetFileNameWithoutExtension(jpeg.FileName) + "（RAW+JPG）";
-            var group = await AppServices.Store.CreateMergeGroupAsync(name, selected.Select(a => a.Id));
-            AppEvents.SetStatus($"已配对 {selected.Count} 个文件：{group.DisplayName}");
-            await ViewModel.RefreshMergeGroupsAsync();
+            foreach (var raw in selected.Where(a => a.IsRaw))
+            {
+                var ext = Path.GetExtension(raw.FullPath);
+                var target = Path.Combine(jpegDir, stem + ext);
+                var n = 1;
+                while (File.Exists(target) && !string.Equals(target, raw.FullPath, StringComparison.OrdinalIgnoreCase))
+                    target = Path.Combine(jpegDir, $"{stem} ({n++}){ext}");
+                if (string.Equals(target, raw.FullPath, StringComparison.OrdinalIgnoreCase)) continue;
+
+                var oldName = Path.GetFileName(raw.FullPath);
+                var oldStem = Path.GetFileNameWithoutExtension(oldName);
+                var newSidecars = new List<string>();
+                void MoveSidecar(string path)
+                {
+                    if (!File.Exists(path)) return;
+                    var name = Path.GetFileName(path);
+                    string newName;
+                    if (name.StartsWith(oldName, StringComparison.OrdinalIgnoreCase)) newName = Path.GetFileName(target) + name[oldName.Length..];
+                    else if (name.StartsWith(oldStem, StringComparison.OrdinalIgnoreCase)) newName = stem + name[oldStem.Length..];
+                    else newName = name;
+                    var newPath = Path.Combine(jpegDir, newName);
+                    try
+                    {
+                        if (!string.Equals(path, newPath, StringComparison.OrdinalIgnoreCase) && !File.Exists(newPath))
+                        {
+                            File.Move(path, newPath);
+                            newSidecars.Add(newPath);
+                        }
+                    }
+                    catch (Exception ex) { Log.Warn($"改名边车失败 {path}", ex); }
+                }
+                foreach (var sidecar in raw.Sidecars.ToList()) MoveSidecar(sidecar);
+                foreach (var suffix in new[] { ".xmp", ".XMP", ".acr", ".dop", ".pp3", ".xmp.bak" })
+                {
+                    MoveSidecar(Path.Combine(jpegDir, oldName + suffix));
+                    MoveSidecar(Path.Combine(jpegDir, oldStem + suffix));
+                }
+
+                File.Move(raw.FullPath, target);
+                var relative = string.IsNullOrWhiteSpace(jpeg.RelativePath)
+                    ? null
+                    : Path.Combine(Path.GetDirectoryName(jpeg.RelativePath) ?? "", Path.GetFileName(target));
+                await AppServices.Store.UpdateAssetPathAsync(raw.Id, target, relative, newSidecars);
+                renamed++;
+            }
+
+            AppEvents.SetStatus(renamed > 0
+                ? $"已按「{stem}」重命名 {renamed} 个 RAW 文件，正在重新扫描配对…"
+                : "没有可重命名的 RAW（可能已经同名配对）");
+
+            var libraries = await AppServices.Library.GetLibrariesAsync();
+            var root = libraries.FirstOrDefault(l => l.Id == jpeg.LibraryId);
+            if (root is not null && renamed > 0)
+            {
+                await AppServices.Library.ScanLibraryAsync(root, AppServices.NewScanOptions());
+                AppEvents.SetStatus($"已配对：{stem}（JPG + {renamed} 个 RAW）");
+            }
             ViewModel.RequestRefresh(immediate: true);
         }
         catch (Exception ex)
