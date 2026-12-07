@@ -277,6 +277,7 @@ public sealed partial class PreviewOverlay : UserControl
     private void ZoomOut_Click(object sender, RoutedEventArgs e) => ApplyZoom(ZoomScroll.ZoomFactor / 1.25);
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => ApplyZoom(ZoomScroll.ZoomFactor * 1.25);
     private void ZoomFit_Click(object sender, RoutedEventArgs e) => ApplyZoom(ComputeFitZoom());
+    private void ZoomFill_Click(object sender, RoutedEventArgs e) => ApplyZoom(ComputeFillZoom());
     private void ZoomActual_Click(object sender, RoutedEventArgs e) => ApplyZoom(2.0);
 
     private void ApplyZoom(double factor)
@@ -360,8 +361,8 @@ public sealed partial class PreviewOverlay : UserControl
         _suppressZoomText = true;
         try
         {
-            ZoomScroll.ChangeView(0, 0, ComputeFitZoom(), true);
-            ViewModel.ZoomText = "适应";
+            ZoomScroll.ChangeView(null, null, ComputeFillZoom(), true);
+            ViewModel.ZoomText = "铺满";
         }
         catch
         {
@@ -381,6 +382,23 @@ public sealed partial class PreviewOverlay : UserControl
     }
 
     /// <summary>按"当前旋转后的画面"算能完整显示的缩放比例（ScrollViewer 内容按图片原始像素布局）。</summary>
+    /// <summary>铺满窗口（cover）：按长边放大到盖住视口，溢出的部分可以滚动查看。</summary>
+    private float ComputeFillZoom()
+    {
+        try
+        {
+            if (ViewModel.Current is not { } asset || asset.Width is not > 0 || asset.Height is not > 0) return 1f;
+            double vw = ZoomScroll.ActualWidth;
+            double vh = ZoomScroll.ActualHeight;
+            if (vw <= 0 || vh <= 0) return 1f;
+            double w = asset.Width.Value;
+            double h = asset.Height.Value;
+            if (ViewModel.RotationDegrees % 180 == 90) (w, h) = (h, w);
+            return (float)Math.Clamp(Math.Max(vw / w, vh / h), 0.1, 8);
+        }
+        catch { return 1f; }
+    }
+
     private float ComputeFitZoom()
     {
         try
