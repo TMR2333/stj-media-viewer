@@ -20,7 +20,7 @@
 | 平台 | 版本 | 文件 |
 | --- | --- | --- |
 | Windows 10/11（WinUI 3） | `1.37.5` | `STJMediaViewer-1.37.5-Setup.exe`（安装版）/ `STJMediaViewer-1.37.5-portable.exe`（免安装） |
-| macOS 14+（Universal，Apple Silicon + Intel） | `1.43.0` | `STJMediaViewer-1.43.0-macos-arm64-x86_64.dmg` |
+| macOS 14+（Universal，Apple Silicon + Intel） | `1.43.0` | `STJMediaViewer-1.43.0-macos-arm64-x86_64.dmg`（统一版 `v1.37.5` 内仍是 1.42.1，最新见 `v1.43.0-macos`） |
 | iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
 | Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
