@@ -89,6 +89,20 @@ final class SoundLibraryModel: ObservableObject {
                                          durationHint: row.asset.durationSeconds)
     }
 
+    /// 空格键：有正在播放/暂停的素材就切换它，否则播放选中项，再否则第一条。
+    func toggleSpace() {
+        let player = AudioPreviewPlayer.shared
+        if let url = player.currentURL, let row = allRows.first(where: { $0.asset.fileURL == url }) {
+            toggle(row)
+            return
+        }
+        if let id = selectedID, let row = row(for: id) {
+            toggle(row)
+            return
+        }
+        if let row = allRows.first { toggle(row) }
+    }
+
     /// 从波形上的落点开始播放（没在播就先起播）。
     func seek(_ row: SoundRow, to fraction: Double) {
         selectedID = row.id
@@ -116,6 +130,7 @@ struct SoundLibraryView: View {
     @EnvironmentObject private var model: LibraryModel
     @StateObject private var sound = SoundLibraryModel()
     @ObservedObject private var player = AudioPreviewPlayer.shared
+    @State private var spaceKeyMonitor: Any?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -127,6 +142,7 @@ struct SoundLibraryView: View {
         }
         .onAppear {
             sound.load(from: model)
+            installSpaceKeyMonitor()
             #if DEBUG
             if let index = CommandLine.arguments.firstIndex(of: "-soundPlayFirstOnLaunch"),
                index + 1 < CommandLine.arguments.count,
@@ -138,7 +154,31 @@ struct SoundLibraryView: View {
             #endif
         }
         .onChange(of: model.assets.count) { _, _ in sound.load(from: model) }
-        .onDisappear { AudioPreviewPlayer.shared.stop() }
+        .onDisappear {
+            removeSpaceKeyMonitor()
+            AudioPreviewPlayer.shared.stop()
+        }
+    }
+
+    /// 空格播放/暂停：只在音效库页生效，输入框编辑时不拦截。
+    private func installSpaceKeyMonitor() {
+        guard spaceKeyMonitor == nil else { return }
+        spaceKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 49,
+                  event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
+                  !(event.window?.firstResponder is NSTextView) else {
+                return event
+            }
+            sound.toggleSpace()
+            return nil
+        }
+    }
+
+    private func removeSpaceKeyMonitor() {
+        if let monitor = spaceKeyMonitor {
+            NSEvent.removeMonitor(monitor)
+            spaceKeyMonitor = nil
+        }
     }
 
     private var header: some View {
@@ -187,57 +227,62 @@ struct SoundLibraryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: 16, pinnedViews: [.sectionHeaders]) {
                     ForEach(sound.sections) { section in
                         Section {
-                            ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
-                                SoundListRow(row: row,
-                                             index: index + 1,
-                                             isSelected: sound.selectedID == row.id,
-                                             isCurrent: player.currentURL == row.asset.fileURL,
-                                             progress: player.currentURL == row.asset.fileURL ? player.progress : 0,
-                                             isPlaying: player.isPlaying(row.asset.fileURL),
-                                             onPlayPause: { sound.toggle(row) },
-                                             onSeek: { fraction in sound.seek(row, to: fraction) })
-                                .onTapGesture(count: 2) { sound.revealInLibrary(row) }
-                                .contextMenu {
-                                    Button("试听 / 暂停") { sound.toggle(row) }
-                                    Button("在素材库中显示") { sound.revealInLibrary(row) }
-                                    Divider()
-                                    Button("在 Finder 中显示") {
-                                        NSWorkspace.shared.activateFileViewerSelecting([row.asset.fileURL])
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 216, maximum: 268), spacing: 12, alignment: .top)],
+                                      alignment: .leading,
+                                      spacing: 12) {
+                                ForEach(section.rows) { row in
+                                    SoundBlockCard(row: row,
+                                                   isSelected: sound.selectedID == row.id,
+                                                   isCurrent: player.currentURL == row.asset.fileURL,
+                                                   progress: player.currentURL == row.asset.fileURL ? player.progress : 0,
+                                                   isPlaying: player.isPlaying(row.asset.fileURL),
+                                                   onPlayPause: { sound.toggle(row) },
+                                                   onSeek: { fraction in sound.seek(row, to: fraction) })
+                                    .onTapGesture(count: 2) { sound.revealInLibrary(row) }
+                                    .contextMenu {
+                                        Button("试听 / 暂停") { sound.toggle(row) }
+                                        Button("在素材库中显示") { sound.revealInLibrary(row) }
+                                        Divider()
+                                        Button("在 Finder 中显示") {
+                                            NSWorkspace.shared.activateFileViewerSelecting([row.asset.fileURL])
+                                        }
                                     }
                                 }
-                                Rectangle()
-                                    .fill(Color.primary.opacity(0.06))
-                                    .frame(height: 1)
-                                    .padding(.leading, 56)
-                            }
-                        } header: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "calendar.day.timeline.left")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.secondary)
-                                Text(section.title)
-                                    .font(.system(size: 11, weight: .semibold))
-                                Text("\(section.rows.count) 个")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.secondary)
-                                Text("· 共 \(soundTimeText(section.rows.reduce(0) { $0 + ($1.asset.durationSeconds ?? 0) }))")
-                                    .font(.system(size: 10, design: .monospaced))
-                                    .foregroundStyle(.tertiary)
-                                Spacer()
                             }
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 5)
-                            .background(.bar)
+                            .padding(.bottom, 6)
+                        } header: {
+                            sectionHeader(section)
                         }
                     }
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, 4)
             }
             .scrollContentBackground(.hidden)
         }
+    }
+
+    private func sectionHeader(_ section: SoundLibraryModel.Section) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "folder")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+            Text(section.title)
+                .font(.system(size: 11, weight: .semibold))
+            Text("\(section.rows.count) 个")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+            Text("· 共 \(soundTimeText(section.rows.reduce(0) { $0 + ($1.asset.durationSeconds ?? 0) }))")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.tertiary)
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 5)
+        .background(.bar)
     }
 
     private var transportBar: some View {
@@ -274,6 +319,9 @@ struct SoundLibraryView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Text("空格：播放 / 暂停")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.tertiary)
             Text("\(sound.totalCount) 个音频")
                 .font(.system(size: 10.5))
                 .foregroundStyle(.secondary)
@@ -283,11 +331,10 @@ struct SoundLibraryView: View {
     }
 }
 
-// MARK: - 列表行：左侧信息 + 可拖动迷你时间轴
+// MARK: - 素材块卡片：波形区固定高度并统一对齐（含端点刻度与可拖动播放头）
 
-private struct SoundListRow: View {
+private struct SoundBlockCard: View {
     let row: SoundLibraryModel.SoundRow
-    let index: Int
     let isSelected: Bool
     let isCurrent: Bool
     let progress: Double
@@ -296,65 +343,6 @@ private struct SoundListRow: View {
     let onSeek: (Double) -> Void
 
     @State private var hovering = false
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(String(format: "%03d", index))
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(.tertiary)
-                .frame(width: 30, alignment: .trailing)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.name)
-                    .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                HStack(spacing: 6) {
-                    Text(row.durationText)
-                    Text(row.asset.formatCode.uppercased())
-                    if let size = row.asset.sizeBytes as Int64?, size > 0 {
-                        Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
-                    }
-                }
-                .font(.system(size: 9.5, design: .monospaced))
-                .foregroundStyle(.secondary)
-            }
-            .frame(width: 220, alignment: .leading)
-
-            SoundMiniTimeline(url: row.asset.fileURL,
-                              isCurrent: isCurrent,
-                              progress: progress,
-                              duration: row.asset.durationSeconds ?? 0,
-                              onSeek: onSeek,
-                              onPlayPause: onPlayPause)
-
-            Button(action: onPlayPause) {
-                Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(isPlaying ? Color.accentColor : (hovering ? Color.secondary : Color.secondary.opacity(0.5)))
-            }
-            .buttonStyle(.plain)
-            .help(isPlaying ? "暂停试听" : "试听")
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .background(
-            (isSelected ? Color.accentColor.opacity(0.10) : (hovering ? Color.primary.opacity(0.04) : Color.clear))
-        )
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-    }
-}
-
-/// 行内的迷你时间轴：波形 + 两端刻度 + 可拖动播放头。
-private struct SoundMiniTimeline: View {
-    let url: URL
-    let isCurrent: Bool
-    let progress: Double
-    let duration: Double
-    let onSeek: (Double) -> Void
-    let onPlayPause: () -> Void
-
     @State private var scrubFraction: Double?
     @State private var isScrubbing = false
 
@@ -363,32 +351,87 @@ private struct SoundMiniTimeline: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            timeline
+            // 名称与元数据固定两行：不同卡片的波形区高度一致，名称行也对齐。
+            Text(row.name)
+                .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) {
+                Text(row.durationText)
+                    .font(.system(size: 9.5, design: .monospaced))
+                Text(row.asset.formatCode.uppercased())
+                    .font(.system(size: 9))
+                Spacer(minLength: 0)
+                if let size = row.asset.sizeBytes as Int64?, size > 0 {
+                    Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+                        .font(.system(size: 9))
+                }
+            }
+            .foregroundStyle(.secondary)
+        }
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isSelected
+                      ? Color.accentColor.opacity(0.10)
+                      : Color(nsColor: .controlBackgroundColor).opacity(hovering ? 1 : 0.55))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(isSelected ? Color.accentColor.opacity(0.7)
+                                         : Color.primary.opacity(hovering ? 0.12 : 0.06),
+                              lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onHover { hovering = $0 }
+    }
+
+    /// 波形区：固定 76pt 高、统一内边距；两端刻度与播放头都落在同一基线上，多张卡片并排时波形对齐。
+    private var timeline: some View {
         GeometryReader { geo in
             let width = max(geo.size.width, 1)
             let height = max(geo.size.height, 1)
             ZStack(alignment: .bottomLeading) {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(Color(nsColor: .quaternarySystemFill))
-                AudioWaveformView(url: url, tint: isCurrent ? .accentColor : .secondary)
-                    .padding(.horizontal, 8)
+                AudioWaveformView(url: row.asset.fileURL, tint: isCurrent ? .accentColor : .secondary)
+                    .frame(height: 52)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.horizontal, 10)
                     .padding(.top, 6)
-                    .padding(.bottom, 12)
-                HStack {
+                HStack(spacing: 0) {
                     Text("0:00")
                     Spacer()
-                    Text(soundTimeText(duration))
+                    Text(soundTimeText(row.asset.durationSeconds ?? 0))
                 }
-                .font(.system(size: 7.5, design: .monospaced))
+                .font(.system(size: 8, design: .monospaced))
                 .foregroundStyle(.tertiary)
-                .padding(.horizontal, 6)
-                .padding(.bottom, 1.5)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 3)
                 .allowsHitTesting(false)
                 Rectangle()
                     .fill(Color.accentColor)
-                    .frame(width: 1.5, height: max(height - 6, 1))
-                    .offset(x: width * fraction - 0.75, y: -3)
-                    .opacity(isCurrent || scrubFraction != nil ? 1 : 0)
+                    .frame(width: 1.5, height: max(height - 8, 1))
+                    .offset(x: width * fraction - 0.75, y: -4)
+                    .opacity(scrubFraction != nil || (isCurrent && (isPlaying || fraction < 0.999)) ? 1 : 0)
                     .allowsHitTesting(false)
+                if hovering || isCurrent {
+                    Button(action: onPlayPause) {
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(isPlaying ? Color.accentColor : Color.secondary)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(.regularMaterial))
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(5)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .help(isPlaying ? "暂停试听" : "试听（空格）")
+                }
             }
             .contentShape(Rectangle())
             .gesture(
@@ -411,8 +454,7 @@ private struct SoundMiniTimeline: View {
                     }
             )
         }
-        .frame(height: 44)
-        .frame(maxWidth: .infinity)
+        .frame(height: 76)
     }
 }
 
