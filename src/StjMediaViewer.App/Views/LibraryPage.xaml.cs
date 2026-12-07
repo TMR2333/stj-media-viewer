@@ -101,6 +101,7 @@ public sealed partial class LibraryPage : Page
         _density = DensityFromSettings();
         AppEvents.DensityChanged += OnDensityChangedExternal;
         ApplyDensity(_density);
+        SplitRawMenuItem.IsChecked = ViewModel.ShowGroupCopies;
         // 首次布局后按当前窗口尺寸决定三栏开合（之前用固定 true，会在窄窗口把检视面板顶出来）
         ApplyResponsiveLayout(WindowWidth);
 
@@ -750,18 +751,6 @@ public sealed partial class LibraryPage : Page
         ViewModel.ClearAllFilters();
     }
 
-    private void OnlyRaw_Click(object sender, RoutedEventArgs e) =>
-        ViewModel.OnlyRaw = (sender as ToggleButton)?.IsChecked == true;
-
-    private void OnlyLog_Click(object sender, RoutedEventArgs e) =>
-        ViewModel.OnlyLog = (sender as ToggleButton)?.IsChecked == true;
-
-    private void OnlyUncolored_Click(object sender, RoutedEventArgs e) =>
-        ViewModel.OnlyUncolored = (sender as ToggleButton)?.IsChecked == true;
-
-    private void OnlyColored_Click(object sender, RoutedEventArgs e) =>
-        ViewModel.OnlyColored = (sender as ToggleButton)?.IsChecked == true;
-
     /// <summary>卡片进入视野时预热 StorageFile，拖出时不至于卡住。</summary>
     private void AssetList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
@@ -875,9 +864,10 @@ public sealed partial class LibraryPage : Page
     }
 
     /// <summary>RAW 副本开关：关 = 按 JPG+RAW 分组折叠（默认），开 = 每个文件各成一项。</summary>
-    private void GroupCopiesToggle_Click(object sender, RoutedEventArgs e)
+    private void SplitRawMenuItem_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.ShowGroupCopies = GroupCopiesToggle.IsChecked == true;
+        var split = SplitRawMenuItem.IsChecked;
+        ViewModel.ShowGroupCopies = split;
         ViewModel.RequestRefresh(immediate: true);
     }
 
