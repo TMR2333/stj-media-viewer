@@ -7,6 +7,11 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.46.0 — 2026-12-07
+
+- XMP 边车现在写入经纬度（exif:GPSLatitude / exif:GPSLongitude），坐标可随边车迁移、也能在重新扫描后从 XMP 读回索引；
+- 地图页修改位置后自动写一次 XMP，避免坐标只存在索引库。
+
 ## v1.45.1 — 2026-12-07
 
 - 修正 v1.45.0 的遗漏：手动「配对 RAW 和 JPG」实际仍走合并组；现在真正把 RAW（及边车）重命名为 JPG 主文件名后就地重新扫描配对，不再创建合并组。

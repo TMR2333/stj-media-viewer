@@ -663,6 +663,7 @@ public sealed partial class MapPage : Page
                 City = place?.City ?? "",
             };
             await AppServices.Store.ApplyBatchEditAsync(new[] { asset.Id }, patch);
+            try { await AppServices.Xmp.WriteSidecarAsync(asset); } catch (Exception ex) { Log.Warn("写 XMP 失败", ex); }
             using (var geo = new GeoStore(AppServices.LibraryDatabasePath))
             {
                 await geo.InitializeAsync();

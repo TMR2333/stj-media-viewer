@@ -31,7 +31,8 @@ public sealed class XmpWriter : IXmpWriter
         sb.AppendLine("    xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\"");
         sb.AppendLine("    xmlns:xmpMM=\"http://ns.adobe.com/xap/1.0/mm/\"");
         sb.AppendLine("    xmlns:stEvt=\"http://ns.adobe.com/xap/1.0/sType/ResourceEvent#\"");
-        sb.AppendLine("    xmlns:crs=\"http://ns.adobe.com/camera-raw-settings/1.0/\">");
+        sb.AppendLine("    xmlns:crs=\"http://ns.adobe.com/camera-raw-settings/1.0/\"");
+        sb.AppendLine("    xmlns:exif=\"http://ns.adobe.com/exif/1.0/\">");
 
         if (asset.Rating > 0)
             sb.AppendLine($"   <xmp:Rating>{asset.Rating}</xmp:Rating>");
@@ -66,6 +67,14 @@ public sealed class XmpWriter : IXmpWriter
             sb.AppendLine("   </rdf:Bag></dc:subject>");
         }
 
+        // 经纬度写进 XMP（exif:GPSLatitude/Longitude），这样坐标可以随边车迁移/找回
+        if (asset.Latitude is { } lat && asset.Longitude is { } lon &&
+            Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180)
+        {
+            sb.AppendLine($"   <exif:GPSLatitude>{FormatDms(lat, 'N', 'S')}</exif:GPSLatitude>");
+            sb.AppendLine($"   <exif:GPSLongitude>{FormatDms(lon, 'E', 'W')}</exif:GPSLongitude>");
+        }
+
         if (!string.IsNullOrWhiteSpace(asset.City))
             sb.AppendLine($"   <photoshop:City>{Escape(asset.City!)}</photoshop:City>");
         if (!string.IsNullOrWhiteSpace(asset.Province))
@@ -94,6 +103,16 @@ public sealed class XmpWriter : IXmpWriter
         sb.AppendLine("</x:xmpmeta>");
         sb.AppendLine("<?xpacket end=\"w\"?>");
         return sb.ToString();
+    }
+
+    /// <summary>把十进制度数格式化成 "度,分N"（XMP/exif 常见写法，读取端两种都认）。</summary>
+    private static string FormatDms(double value, char positive, char negative)
+    {
+        var hemisphere = value >= 0 ? positive : negative;
+        var abs = Math.Abs(value);
+        var degrees = (int)abs;
+        var minutes = (abs - degrees) * 60.0;
+        return string.Create(CultureInfo.InvariantCulture, $"{degrees},{minutes:0.######}{hemisphere}");
     }
 
     public async Task<bool> WriteSidecarAsync(MediaAsset asset, CancellationToken ct = default)
