@@ -105,11 +105,6 @@ struct SidebarView: View {
                         enabled: model.dataDirectory != nil && !model.isDuplicateScanning) {
                     model.findDuplicates()
                 }
-                toolRow("音效库", symbol: "waveform", shortcut: "⌥⌘S",
-                        enabled: model.dataDirectory != nil,
-                        isActive: model.showsSoundLibrary) {
-                    model.presentSoundLibrary()
-                }
                 toolRow("云相册…", symbol: "photo.stack", shortcut: "⌥⌘L",
                         enabled: true) {
                     model.presentCloudAlbum()

@@ -6,13 +6,13 @@
 - **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 的源码历史、标签与全部发行版已并入本仓库（仅作只读存档）
 - 语言/UI：Swift 6 + SwiftUI，少量 AppKit（打开面板、Finder、QuickLook 面板、键盘事件）
 - 最低系统：macOS 14 Sonoma / iPadOS·iOS 17；macOS 26 起自动启用 Liquid Glass 材质
-- 版本：macOS **1.43.3**、iPadOS / iOS **0.3.1**
+- 版本：macOS **1.43.4**、iPadOS / iOS **0.3.1**
 - 发行版：[**四端统一发行版 `v1.37.5`**](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)（Windows / macOS / iPadOS / Android 安装包在同一页，附各端说明与校验值）
 - 文档：[实施说明](docs/macos-port.md) · [开发计划](PLAN.md) · [更新日志](CHANGELOG.md) · [移动端范围](docs/mobile-scope.md)
 
 ## 下载
 
-**🆕 macOS 最新：[`v1.43.3-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.3-macos)**（音效库改成素材块网格 + 波形对齐 + 空格播放暂停 / 网格实时缩放 / 框选实时选择 / 移除多目录标签页）
+**🆕 macOS 最新：[`v1.43.4-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.4-macos)**（音效库素材块网格 + 波形对齐 + 空格播放暂停 + 去掉重复入口 / 网格实时缩放 / 框选实时选择 / 移除多目录标签页）
 **⭐ 四端统一发行版：[`v1.37.5` — STJ Media Viewer 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)**
 （GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>）
 一个页面拿全部安装包：Windows 安装版/免安装版、macOS dmg、iPadOS/iOS IPA、Android APK，附安装说明与 SHA-256。
@@ -20,12 +20,12 @@
 | 平台 | 版本 | 文件 |
 | --- | --- | --- |
 | Windows 10/11（WinUI 3） | `1.37.5` | `STJMediaViewer-1.37.5-Setup.exe`（安装版）/ `STJMediaViewer-1.37.5-portable.exe`（免安装） |
-| macOS 14+（Universal，Apple Silicon + Intel） | `1.43.3` | `STJMediaViewer-1.43.3-macos-arm64-x86_64.dmg`（统一版 `v1.43.0` 内是 1.43.0，最新见 `v1.43.3-macos`） |
+| macOS 14+（Universal，Apple Silicon + Intel） | `1.43.4` | `STJMediaViewer-1.43.4-macos-arm64-x86_64.dmg`（统一版 `v1.43.0` 内是 1.43.0，最新见 `v1.43.4-macos`） |
 | iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
 | Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
 历史单独发行版（已全部迁入本仓库，可直接下载）：
-- macOS：`v1.36.0-macos` … [`v1.43.3-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.3-macos)（本仓库 releases 里可查全部版本）
+- macOS：`v1.36.0-macos` … [`v1.43.4-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.4-macos)（本仓库 releases 里可查全部版本）
 - iPadOS / iOS：`v0.1.1-ios` … [`v0.3.1-ios`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v0.3.1-ios)
 - Windows / Android：[主项目 releases](https://gitcode.com/TMR2333/stj-media-viewer/releases)；更早的 `v1.25.0-macos`…`v1.35.0-macos` 在原独立仓库存档
 
@@ -189,8 +189,8 @@
 | LUT 预览 | 数据目录 `LUTs/` 下放 `.cube` 文件，画廊标题栏「LUT」菜单即时预览（`CIColorCube`，r 最快序解析） |
 | 视频播放 | 画廊中视频直接用 `AVPlayerView` 播放（播放/进度/音量/全屏），不再只显示静态封面 |
 | 云相册 | `⌥⌘L` 或侧栏「工具 → 云相册」：把 WebDAV 远端目录当作相册浏览（递归列媒体、本地缩略图缓存、双击/长按看大图），选中后一键「导入」到本地目录并自动索引为新素材库目录；「上传本地所选」按 平铺/年月/地点/年月+设备 分类上传（XMP 边车同目录、上传后核验远端大小）。原来分散的「上传所选」「浏览云端」已合并到此入口 |
-| 音效库 | `⌥⌘S` 或侧栏「工具 → 音效库」：在主窗口内容区切换到音效库页面（与时间线/地图同级，不是独立弹窗），按目录分组、每组一排**素材块**；块内波形区固定高度、多块之间波形与两端时间刻度完全对齐，**空格键播放/暂停**（输入框编辑时不拦截），单击波形试听/暂停、在波形上拖动从落点起播、双击回到素材库定位。网格与检视面板也会显示波形与播放按钮，侧栏新增「音效素材」分区（计数与筛选联动） |
-| 侧栏工具区 | 侧栏底部「工具」分区：扫描导入、快速批量填写、AI 打标、导出带水印、查找重复项、音效库、云相册、备份/恢复，按选中状态自动启用 |
+| 音效库 | `⌥⌘S`、工具栏「波形」按钮或视图菜单：在主窗口内容区切换到音效库页面（与时间线/地图同级，不是独立弹窗），按目录分组、每组一排**素材块**；块内波形区固定高度、多块之间波形与两端时间刻度完全对齐，**空格键播放/暂停**（输入框编辑时不拦截），单击波形试听/暂停、在波形上拖动从落点起播、双击回到素材库定位。网格与检视面板也会显示波形与播放按钮，侧栏新增「音效素材」分区（计数与筛选联动） |
+| 侧栏工具区 | 侧栏底部「工具」分区：扫描导入、快速批量填写、AI 打标、导出带水印、查找重复项、云相册、备份/恢复，按选中状态自动启用 |
 | 设置与图片数据迁移 | `⇧⌘X` 导出 / `⇧⌘I` 导入：把界面设置 + 评分/色标/选用/地点/主题/影调/关键词/标题/调色状态打包成跨平台 JSON（`stj-media-viewer/exchange` v1），与 Windows 版互通；可选「只填空字段」或「覆盖已有值」 |
 | 外观 | 跟随系统 / 浅色 / 深色；中文界面；语义字号 |
 | 日志 | `~/Library/Logs/STJMediaViewer/app.log`（导航面包屑 `[nav]`、网络一行摘要 `[net]`、5MB 轮转） |
@@ -215,7 +215,7 @@
 1.43.0 起素材库支持音频：扫描时把 `wav / mp3 / m4a / aac / flac / ogg / opus / aiff / aif / wma / caf`
 识别为 `kind = 3` 的音频素材（与 Windows 版 `SoundService.AudioExtensions` 一致），时长写入 `duration_ms`。
 
-- **入口**：侧栏「工具 → 音效库…」或菜单 `⌥⌘S`；侧栏「素材库」分组下也会出现「音效素材」计数（和图片/视频筛选联动）。
+- **入口**：工具栏「波形」按钮、菜单 `⌥⌘S` 或视图菜单「音效库视图」；侧栏「素材库」分组下的「音效素材」是按类型筛选（和图片/视频一样），不再在「工具」区重复放一个入口。
 - **界面位置**：音效库是主窗口内容区里的一个页面（工具栏 `⌥⌘S` 或侧栏「工具 → 音效库」切换，与时间线/地图同级），不再以独立弹窗打开；页面顶部有搜索框和「返回网格」。
 - **素材块**：按目录分组（`音效/环境`、`音效/界面`…），每组一排自适应网格卡片，卡片 = 波形块 + 名称 + 时长/格式/体积；波形区固定 76pt 高、统一内边距，所以同一排卡片的波形起点、波形高度、`0:00`/总时长刻度都在同一基线上，不会因为文件名长短而错位。
 - **播放头**：波形块带蓝色播放头，在波形上拖动会从落点起播并实时移动播放头；播完停在末尾时播放头自动隐藏，不会和卡片描边混在一起。
