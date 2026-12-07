@@ -163,6 +163,8 @@ public struct Asset: Identifiable, Hashable, Sendable {
 
     public var fileURL: URL { URL(fileURLWithPath: path) }
     public var isVideo: Bool { kind == 2 }
+    /// 音频素材（音效库）。
+    public var isAudio: Bool { kind == 3 }
     public var isRaw: Bool {
         let rawFormats: Set<String> = ["cr2", "cr3", "nef", "arw", "dng", "raf", "orf", "rw2", "pef", "srw", "3fr", "iiq", "x3f"]
         return rawFormats.contains(formatCode.lowercased())
@@ -215,7 +217,13 @@ public struct Asset: Identifiable, Hashable, Sendable {
         }
     }
 
-    public var kindText: String { isVideo ? "视频" : "图片" }
+    public var kindText: String {
+        switch kind {
+        case 2: return "视频"
+        case 3: return "音频"
+        default: return "图片"
+        }
+    }
 
     /// 相同时刻存在 RAW 与 JPG 时，网格里只显示主图（由合并组负责折叠）。
     public var displayThemes: String {
@@ -488,13 +496,14 @@ public enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
 }
 
 public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
-    case all, images, videos, pick, rejected, uncategorized
+    case all, images, videos, audio, pick, rejected, uncategorized
     public var id: String { rawValue }
     public var title: String {
         switch self {
         case .all: return "全部素材"
         case .images: return "图片素材"
         case .videos: return "视频素材"
+        case .audio: return "音效素材"
         case .pick: return "精选"
         case .rejected: return "废片"
         case .uncategorized: return "未归类"
@@ -505,6 +514,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .all: return "square.grid.2x2"
         case .images: return "photo.on.rectangle"
         case .videos: return "film"
+        case .audio: return "waveform"
         case .pick: return "star.fill"
         case .rejected: return "trash"
         case .uncategorized: return "questionmark.folder"

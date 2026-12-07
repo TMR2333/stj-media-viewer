@@ -21,18 +21,23 @@ struct InspectorView: View {
     }
 
     private var placeholder: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "sidebar.right")
-                .font(.system(size: 32, weight: .light))
-                .foregroundStyle(.tertiary)
-            Text("未选择素材").font(.headline)
-            Text("在网格或列表里点选一条素材，这里会显示它的元数据，并可以直接修改评分、色标、城市、主题等字段。")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 7) {
+                Image(systemName: "sidebar.right")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(.tertiary)
+                Text("未选择素材")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            Text("在网格或列表里点选素材，这里会显示它的元数据，并可以直接修改评分、色标、城市、主题等字段。")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 16)
+        .padding(.top, 18)
     }
 }
 
@@ -82,7 +87,28 @@ private struct AssetInspector: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
-            ThumbnailView(asset: asset, targetSize: 176)
+            Group {
+                if asset.isAudio {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color(nsColor: .quaternarySystemFill))
+                        AudioWaveformView(url: asset.fileURL, tint: .secondary)
+                            .padding(6)
+                        Button {
+                            AudioPreviewPlayer.shared.toggle(asset.fileURL, name: asset.fileName,
+                                                             durationHint: asset.durationSeconds)
+                        } label: {
+                            Image(systemName: AudioPreviewPlayer.shared.isPlaying(asset.fileURL)
+                                  ? "pause.circle.fill" : "play.circle.fill")
+                                .font(.system(size: 20))
+                                .foregroundStyle(.white, Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } else {
+                    ThumbnailView(asset: asset, targetSize: 176)
+                }
+            }
                 .frame(width: 96, height: 76)
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .overlay(
@@ -123,21 +149,28 @@ private struct AssetInspector: View {
     private var metadataSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("元数据").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-            infoRow("尺寸", asset.dimensionText)
-            if asset.isVideo {
+            if asset.isAudio {
                 infoRow("时长", asset.durationText ?? "—")
+                infoRow("文件大小", asset.sizeText)
+            } else {
+                infoRow("尺寸", asset.dimensionText)
+                if asset.isVideo {
+                    infoRow("时长", asset.durationText ?? "—")
+                }
+                infoRow("文件大小", asset.sizeText)
             }
-            infoRow("文件大小", asset.sizeText)
             if let relative = asset.relativePath, !relative.isEmpty {
                 infoRow("相对路径", relative)
             }
             infoRow("修改时间", asset.fileModifiedAt.map { Self.dateFormatter.string(from: $0) } ?? "—")
             infoRow("拍摄时间", asset.capturedText)
-            infoRow("地点", asset.locationText)
-            infoRow("相机", [asset.cameraMake, asset.cameraModel].compactMap { $0 }.joined(separator: " "))
-            infoRow("镜头", asset.lensModel ?? "—")
-            infoRow("焦距 / 光圈", exposureText)
-            infoRow("ISO", asset.iso.map(String.init) ?? "—")
+            if !asset.isAudio {
+                infoRow("地点", asset.locationText)
+                infoRow("相机", [asset.cameraMake, asset.cameraModel].compactMap { $0 }.joined(separator: " "))
+                infoRow("镜头", asset.lensModel ?? "—")
+                infoRow("焦距 / 光圈", exposureText)
+                infoRow("ISO", asset.iso.map(String.init) ?? "—")
+            }
             infoRow("色标", asset.colorLabel ?? "—")
             infoRow("选用", asset.pickText)
             infoRow("调色", asset.postProcessText)

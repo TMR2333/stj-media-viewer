@@ -6,12 +6,13 @@
 - **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 的源码历史、标签与全部发行版已并入本仓库（仅作只读存档）
 - 语言/UI：Swift 6 + SwiftUI，少量 AppKit（打开面板、Finder、QuickLook 面板、键盘事件）
 - 最低系统：macOS 14 Sonoma / iPadOS·iOS 17；macOS 26 起自动启用 Liquid Glass 材质
-- 版本：macOS **1.42.1**、iPadOS / iOS **0.3.1**
+- 版本：macOS **1.43.0**、iPadOS / iOS **0.3.1**
 - 发行版：[**四端统一发行版 `v1.37.5`**](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)（Windows / macOS / iPadOS / Android 安装包在同一页，附各端说明与校验值）
 - 文档：[实施说明](docs/macos-port.md) · [开发计划](PLAN.md) · [更新日志](CHANGELOG.md) · [移动端范围](docs/mobile-scope.md)
 
 ## 下载
 
+**🆕 macOS 最新：[`v1.43.0-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.0-macos)**（音效库 / 网格实时缩放 / 框选实时选择 / 移除多目录标签页）
 **⭐ 四端统一发行版：[`v1.37.5` — STJ Media Viewer 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)**
 （GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>）
 一个页面拿全部安装包：Windows 安装版/免安装版、macOS dmg、iPadOS/iOS IPA、Android APK，附安装说明与 SHA-256。
@@ -19,12 +20,12 @@
 | 平台 | 版本 | 文件 |
 | --- | --- | --- |
 | Windows 10/11（WinUI 3） | `1.37.5` | `STJMediaViewer-1.37.5-Setup.exe`（安装版）/ `STJMediaViewer-1.37.5-portable.exe`（免安装） |
-| macOS 14+（Universal，Apple Silicon + Intel） | `1.42.1` | `STJMediaViewer-1.42.1-macos-arm64-x86_64.dmg` |
+| macOS 14+（Universal，Apple Silicon + Intel） | `1.43.0` | `STJMediaViewer-1.43.0-macos-arm64-x86_64.dmg` |
 | iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
 | Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
 历史单独发行版（已全部迁入本仓库，可直接下载）：
-- macOS：`v1.36.0-macos` … [`v1.42.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.42.1-macos)（本仓库 releases 里可查全部版本）
+- macOS：`v1.36.0-macos` … [`v1.43.0-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.0-macos)（本仓库 releases 里可查全部版本）
 - iPadOS / iOS：`v0.1.1-ios` … [`v0.3.1-ios`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v0.3.1-ios)
 - Windows / Android：[主项目 releases](https://gitcode.com/TMR2333/stj-media-viewer/releases)；更早的 `v1.25.0-macos`…`v1.35.0-macos` 在原独立仓库存档
 
@@ -32,11 +33,12 @@
 
 > 两个平台的数据文件互通：macOS 版打开 Windows 版扫描出来的 `catalog.db` 即可直接浏览、编辑，编辑结果 Windows 版也认得（schema 与 `is_pick` / `__unset__` / 多主题等语义一致）。
 
-## 目录标签页：直接读目录，不在素材目录里留任何文件
+## 打开目录即浏览：直接读目录，不在素材目录里留任何文件
 
-从 1.41.0 起，左下角「打开图片文件夹…」**不再要求、也不会创建 `catalog.db`**：选中任意图片目录即可直接浏览。
+左下角「打开图片文件夹…」**不再要求、也不会创建 `catalog.db`**：选中任意图片目录即可直接浏览。
+1.43.0 起只保留单目录浏览——多目录标签页（顶部标签条）已移除，再次打开目录就是切换素材库。
 
-- 每个标签页 = 一个目录；顶部标签条可在多个目录之间切换（`⌘T` 新建、`⇧⌘W` 关闭、`+` 按钮）。
+- 一次浏览一个目录；`⌘O` 换目录时先索引再显示，左上角标题与面包屑会跟着更新。
 - 索引与编辑结果统一存在应用自己的**工作区库**：`~/Library/Application Support/STJMediaViewer/workspace.sqlite`。
 - 缩略图缓存也在应用目录：`~/Library/Application Support/STJMediaViewer/Cache/thumbs`。
 - 素材目录**保持只读**：不新建 `catalog.db`、不生成 `Cache/`、不改动任何文件（删除素材仍按用户操作进废纸篓）。
@@ -60,7 +62,7 @@
 | --- | --- |
 | ![重复项](shots/duplicates-light.png) | ![云相册](shots/cloud-album-light.png) |
 
-| 云相册预览 | 云相册导入（写入本地目录标签页） |
+| 云相册预览 | 云相册导入（写入本地目录） |
 | --- | --- |
 | ![云相册预览](shots/cloud-album-preview.png) | ![云相册导入](shots/main-light.png) |
 
@@ -72,9 +74,13 @@
 | --- | --- |
 | ![RAW+JPG 合并](shots/raw-jpg-merge.png) | ![媒体库设置](shots/settings-media.png) |
 
-| 设置与图片数据迁移（跨平台） | 目录标签页（多目录，不写素材目录） |
+| 设置与图片数据迁移（跨平台） | 音效库（波形 + 试听） |
 | --- | --- |
-| ![设置与图片数据迁移](shots/settings-exchange.png) | ![目录标签页](shots/tabs-light.png) |
+| ![设置与图片数据迁移](shots/settings-exchange.png) | ![音效库](shots/sound-library-light.png) |
+
+| 音效库分组列表（按目录分组、单击试听） | 音频素材卡片（波形 + 播放） |
+| --- | --- |
+| ![音效库列表](shots/sound-library-sheet.png) | ![音频卡片](shots/sound-library-selected.png) |
 
 **iPadOS / iOS 预览（iOS 0.3.1 起，模拟器截图）**
 
@@ -100,19 +106,19 @@
 
 | 场景 | 快捷键 | 说明 |
 | --- | --- | --- |
-| 通用 | `⌘O` | 打开图片文件夹并作为标签页浏览（直接识别，不需要 catalog.db） |
-| | `⌘T` | 新建目录标签页（选一个目录） |
-| | `⇧⌘W` | 关闭当前目录标签页 |
+| 通用 | `⌘O` | 打开图片文件夹（单目录浏览，直接识别，不需要 catalog.db） |
 | | `⌥⌘O` | 打开旧版素材库文件（目录里的 `catalog.db`） |
 | | `⌘I` | 扫描导入目录（写入当前工作区库） |
 | | `⌘F` | 聚焦搜索框 |
 | | `⌥⌘L` | 打开云相册（WebDAV 远端浏览 / 导入 / 上传） |
+| | `⌥⌘S` | 打开音效库（音频素材试听 / 搜索 / 分组） |
 | | `⌘A` / `⇧⌘A` | 全选当前筛选结果 / 取消选择 |
 | | `⌘1`–`⌘4` | 小 / 中 / 大网格 / 列表 |
 | | `⌘⌥S` / `⌘⌥I` | 侧栏 / 检视面板开关 |
 | | `⌘,` | 设置 |
 | | `⇧⌘X` / `⇧⌘I` | 导出 / 导入设置与图片数据（跨平台 JSON） |
 | 网格 | `空格` | QuickLook 快速预览（系统面板） |
+| | 触摸板捏合 / `⌃`+滚轮 | 实时调整网格单元大小（96–320 pt，会记住上次宽度） |
 | | `↩` 或双击 | 内置画廊预览（与 Windows 一致） |
 | | `⌘↩` / `⌥⌘R` | 用默认应用打开 / 在 Finder 中显示 |
 | | `←` `→` `↑` `↓` | 移动选中 |
@@ -154,10 +160,10 @@
 | 能力 | 说明 |
 | --- | --- |
 | 三栏骨架 | `NavigationSplitView`：侧栏（全部素材 / 图片素材 / 视频素材 / 智能分类 / 合并组 / 合集 / 工具）+ 网格/列表 + `.inspector` 检视面板 |
-| 目录标签页 | 顶部标签条在多个目录间切换；`⌘O` 打开图片文件夹、`⌘T` 新建、`⇧⌘W` 关闭；首次访问自动索引，标签页与应用重启后自动恢复 |
+| 单目录浏览 | `⌘O` 打开图片文件夹并自动索引，换目录即切换素材库；打开过的目录记在工作区库里，重启后恢复上次目录 |
 | 打开旧素材库 | `⌥⌘O` 选择含 `catalog.db` 的目录（与 Windows 版共用同一份库） |
 | 扫描导入 | `⌘I` 选目录：没有 `catalog.db` 时按 Windows 兼容 schema 建库；已有库则增量扫描（按路径/大小/修改时间跳过未变文件）；自动生成 `Cache/thumbs` 缩略图并写 `thumb_key`；重复导入保留用户评分/主题等编辑 |
-| 网格 / 列表 | 密度小 / 中 / 大 / 列表；`⌘1`–`⌘4` 切换 |
+| 网格 / 列表 | 密度小 / 中 / 大 / 列表；`⌘1`–`⌘4` 切换；触摸板捏合或 `⌃`+滚轮实时缩放单元宽度（96–320 pt），缩放值持久化 |
 | 选择 | 单击、⌘ 点、⇧ 点范围选择、`⌘A` 全选、方向键移动、Esc 取消 |
 | 预览 | `空格` QuickLook（QLPreviewPanel），`↩` 用默认应用打开，右键「在 Finder 中显示」 |
 | 画廊 | `⇧⌘G` 全屏画廊：大图 + `←/→` 翻页（在当前筛选结果内循环到头即停）、Esc 关闭 |
@@ -169,7 +175,7 @@
 | 批量填写 | `⇧⌘E`：只写勾选字段，应用到全部选中项（含合并组成员） |
 | 合集 | 新建/重命名/删除、加入/移出所选；侧栏计数 |
 | 合并组 | 封面 + 展开组内成员（展开后网格显示全组） |
-| 框选多选 | 网格空白处拖动框选（橡皮筋），`⇧` 叠加、`⌘` 反向；空白单击清除选择 |
+| 框选多选 | 网格空白处拖动框选（橡皮筋），拖动过程中实时更新选中，`⇧` 叠加、`⌘` 反向；空白单击清除选择 |
 | 重复项检测 | `⌥⌘D`：按大小/像素/时长聚类后用文件头哈希确认，面板列出分组、可回收空间与建议保留项 |
 | 整理动作 | 素材菜单「整理所选 → 复制到… / 移动到…」：按 `{date}/{year}/{city}/{original}` 等模板分目录重命名，重名自动加序号；移动后回写数据库路径 |
 | 导出/系统集成 | 拖到 Finder 或其它 App、`⌥⌘P` 导出 JPG+RAW 配对、写入 XMP 侧车、移到废纸篓（回收站） |
@@ -182,8 +188,9 @@
 | 地图视图 | `⌥⌘M` 或工具栏「地图」：带 GPS 的素材钉在地图上（缩略图图钉），点选选中、双击进画廊；自动缩放到当前筛选结果 |
 | LUT 预览 | 数据目录 `LUTs/` 下放 `.cube` 文件，画廊标题栏「LUT」菜单即时预览（`CIColorCube`，r 最快序解析） |
 | 视频播放 | 画廊中视频直接用 `AVPlayerView` 播放（播放/进度/音量/全屏），不再只显示静态封面 |
-| 云相册 | `⌥⌘L` 或侧栏「工具 → 云相册」：把 WebDAV 远端目录当作相册浏览（递归列媒体、本地缩略图缓存、双击/长按看大图），选中后一键「导入」到本地目录并自动建标签页索引；「上传本地所选」按 平铺/年月/地点/年月+设备 分类上传（XMP 边车同目录、上传后核验远端大小）。原来分散的「上传所选」「浏览云端」已合并到此入口 |
-| 侧栏工具区 | 侧栏底部「工具」分区：扫描导入、快速批量填写、AI 打标、导出带水印、查找重复项、云相册、备份/恢复，按选中状态自动启用 |
+| 云相册 | `⌥⌘L` 或侧栏「工具 → 云相册」：把 WebDAV 远端目录当作相册浏览（递归列媒体、本地缩略图缓存、双击/长按看大图），选中后一键「导入」到本地目录并自动索引为新素材库目录；「上传本地所选」按 平铺/年月/地点/年月+设备 分类上传（XMP 边车同目录、上传后核验远端大小）。原来分散的「上传所选」「浏览云端」已合并到此入口 |
+| 音效库 | `⌥⌘S` 或侧栏「工具 → 音效库」：把音频素材（wav/mp3/m4a/aac/flac/ogg/opus/aiff/wma/caf）按目录分组列出，带波形缩略图、时长与格式；单击试听/暂停、拖动进度条 seek、双击在素材库里定位。网格与检视面板也会显示波形与播放按钮，侧栏新增「音效素材」分区（计数与筛选联动） |
+| 侧栏工具区 | 侧栏底部「工具」分区：扫描导入、快速批量填写、AI 打标、导出带水印、查找重复项、音效库、云相册、备份/恢复，按选中状态自动启用 |
 | 设置与图片数据迁移 | `⇧⌘X` 导出 / `⇧⌘I` 导入：把界面设置 + 评分/色标/选用/地点/主题/影调/关键词/标题/调色状态打包成跨平台 JSON（`stj-media-viewer/exchange` v1），与 Windows 版互通；可选「只填空字段」或「覆盖已有值」 |
 | 外观 | 跟随系统 / 浅色 / 深色；中文界面；语义字号 |
 | 日志 | `~/Library/Logs/STJMediaViewer/app.log`（导航面包屑 `[nav]`、网络一行摘要 `[net]`、5MB 轮转） |
@@ -199,9 +206,22 @@
 >
 > **缓存策略（1.42.1 起）**：网格缩略图下载到临时目录、解码后立即删除，不再把原图（RAW/视频动辄几十 MB）长期写进 `CloudCache`；`CloudCache` 仅存你主动预览/导入时的文件，并在打开云相册时按 512 MB 上限自动清理。
 - 浏览与预览：递归列出远端媒体（图片 + 视频，最多 4 层、5000 个），缩略图下载到应用工作区缓存 `CloudCache/`（不写素材目录），双击或长按看大图。
-- 导入：勾选远端素材 →「导入所选」，下载到 `~/Pictures/STJ Media Viewer/云相册导入-时间戳/`，随后自动作为新目录标签页建立索引，评分/色标/主题/AI/整理等全部可用。
+- 导入：勾选远端素材 →「导入所选」，下载到 `~/Pictures/STJ Media Viewer/云相册导入-时间戳/`，随后自动作为新素材库目录建立索引，评分/色标/主题/AI/整理等全部可用。
 - 导出：在素材库里选好素材 → 云相册里点「上传本地所选」，按设置的布局（平铺 / 年月 / 地点 / 年月+设备）上传，含 XMP 边车，并在上传后核验远端大小。
 - iPad / iPhone 端同一套逻辑：侧栏「工具 → 云相册（WebDAV）」，网格选择后「导入 N」，也可以把本地所选上传到云端。
+
+## 音效库（音频素材）
+
+1.43.0 起素材库支持音频：扫描时把 `wav / mp3 / m4a / aac / flac / ogg / opus / aiff / aif / wma / caf`
+识别为 `kind = 3` 的音频素材（与 Windows 版 `SoundService.AudioExtensions` 一致），时长写入 `duration_ms`。
+
+- **入口**：侧栏「工具 → 音效库…」或菜单 `⌥⌘S`；侧栏「素材库」分组下也会出现「音效素材」计数（和图片/视频筛选联动）。
+- **列表**：按所在目录分组（`音效/环境`、`音效/界面`…），每行显示波形缩略图、名称、时长、格式与体积；支持顶部搜索框按名称/目录过滤。
+- **试听**：单击行即播放/暂停（`AVAudioPlayer`），底部进度条可拖动 seek、可停止；双击把该素材带回素材库网格定位。
+- **网格与检视**：音频卡片用波形占位（不再显示「—」尺寸），右上角带「音频」角标，中间是播放/暂停按钮；检视面板显示波形块、时长与精简元数据。
+- **波形生成**：`STJCore/Audio.swift` 用 `AVAssetReader` 读 PCM → 分桶取峰值归一化 → `CGContext` 画竖条，结果按「路径 + 桶数 + 尺寸」缓存；
+  波形以模板图渲染，浅色/深色外观自动上色（不会出现浅色下白底白波形的坑）。
+- 本机没有 ffmpeg 也能用：时长探测优先 `AVAudioPlayer`，退回 `AVURLAsset`；不生成音频缩略图文件，只缓存解码后的波形。
 
 ## 跨平台迁移：设置与图片数据导入导出
 
@@ -220,7 +240,7 @@ macOS 与 Windows 共用同一套 `catalog.db` schema，因此编辑数据理论
 缩略图、导入、AI、LUT、WebDAV、设置迁移都能在 iOS 上编译；`ios/` 下是 iPad P0 的 SwiftUI 界面。
 
 - 代码：`ios/Package.swift`（`STJMobile` 库）+ `ios/Sources/STJMobile/`（侧栏 / 网格 / 检视 / 画廊 / 筛选 / 设置 / 系统相册）
-- **系统相册**：侧栏「相册」直接读取 iOS 照片库（PhotoKit，浏览 + 收藏切换）；「多选 → 导入 N」可把原图导出到 `Documents/相册导入-*` 并自动索引成新目录标签页，导入后即可评分/色标/AI
+- **系统相册**：侧栏「相册」直接读取 iOS 照片库（PhotoKit，浏览 + 收藏切换）；「多选 → 导入 N」可把原图导出到 `Documents/相册导入-*` 并自动索引成新素材库目录，导入后即可评分/色标/AI
 - **多选**：素材库与相册都有「多选」按钮，支持批量精选/废片/全选（相册多选后直接导入素材库）
 - 模拟器：`bash ios/build-sim-app.sh --install` 产出 `dist/STJMobile.app` 并装进已启动的模拟器
 - 真机 IPA：`bash ios/build-ipa.sh` 产出 `dist/STJMobile-<版本>-unsigned.ipa`（未签名，需自签后安装）

@@ -16,15 +16,17 @@ struct LibraryContentView: View {
     @State private var cardFrames: [String: CGRect] = [:]
     @State private var marqueeStart: CGPoint?
     @State private var marqueeRect: CGRect?
+    @State private var marqueeBaseSelection: Set<String> = []
+    @State private var marqueeAdditive = false
+    @State private var gridZoomMonitor: Any?
 
     private var columns: [GridItem] {
-        let minimum = model.density.thumbnailMinWidth
-        return [GridItem(.adaptive(minimum: minimum, maximum: minimum * 1.7), spacing: 12, alignment: .top)]
+        let minimum = model.density.isList ? model.density.thumbnailMinWidth : model.gridCellWidth
+        return [GridItem(.adaptive(minimum: minimum, maximum: minimum * 1.6), spacing: 12, alignment: .top)]
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            FolderTabBar()
             if let group = model.expandedGroup {
                 groupBanner(group)
             }
@@ -309,7 +311,10 @@ struct LibraryContentView: View {
         ScrollView {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                 ForEach(model.assets) { asset in
-                    AssetCardView(asset: asset, density: model.density, isSelected: model.selection.contains(asset.id))
+                    AssetCardView(asset: asset,
+                                  density: model.density,
+                                  isSelected: model.selection.contains(asset.id),
+                                  cellWidth: model.gridCellWidth)
                 }
             }
             .padding(14)
@@ -320,6 +325,8 @@ struct LibraryContentView: View {
 
         }
         .scrollContentBackground(.hidden)
+        .onAppear { installGridZoomMonitor() }
+        .onDisappear { removeGridZoomMonitor() }
     }
 
     // MARK: 时间线
@@ -335,7 +342,8 @@ struct LibraryContentView: View {
                                 ForEach(section.assets) { asset in
                                     AssetCardView(asset: asset,
                                                   density: model.density,
-                                                  isSelected: model.selection.contains(asset.id))
+                                                  isSelected: model.selection.contains(asset.id),
+                                                  cellWidth: model.gridCellWidth)
                                         .frame(width: timelineCardWidth)
                                 }
                             }
@@ -366,7 +374,7 @@ struct LibraryContentView: View {
     }
 
     private var timelineCardWidth: CGFloat {
-        CGFloat(model.density.thumbnailMinWidth) + 44
+        model.gridCellWidth + 44
     }
 
     // MARK: 框选（橡皮筋）
@@ -380,14 +388,27 @@ struct LibraryContentView: View {
                     .onChanged { value in
                         if marqueeStart == nil {
                             marqueeStart = value.startLocation
+                            marqueeBaseSelection = model.selection
+                            let modifiers = NSEvent.modifierFlags
+                            marqueeAdditive = modifiers.contains(.shift) || modifiers.contains(.command)
                         }
                         guard let start = marqueeStart else { return }
-                        marqueeRect = MarqueeGeometry.rect(from: start, to: value.location)
+                        let rect = MarqueeGeometry.rect(from: start, to: value.location)
+                        marqueeRect = rect
+                        // 拖动过程中实时更新：以按下瞬间的选择为基准，避免累积抖动。
+                        guard !MarqueeGeometry.isClick(rect) else { return }
+                        model.selection = MarqueeGeometry.selection(in: rect,
+                                                                   frames: cardFrames,
+                                                                   current: marqueeBaseSelection,
+                                                                   shift: marqueeAdditive,
+                                                                   command: false)
                     }
                     .onEnded { value in
                         defer {
                             marqueeStart = nil
                             marqueeRect = nil
+                            marqueeBaseSelection = []
+                            marqueeAdditive = false
                         }
                         guard let start = marqueeStart else {
                             model.clearSelection()
@@ -398,12 +419,11 @@ struct LibraryContentView: View {
                             model.clearSelection()
                             return
                         }
-                        let modifiers = NSEvent.modifierFlags
                         model.selection = MarqueeGeometry.selection(in: rect,
                                                                    frames: cardFrames,
-                                                                   current: model.selection,
-                                                                   shift: modifiers.contains(.shift),
-                                                                   command: modifiers.contains(.command))
+                                                                   current: marqueeBaseSelection,
+                                                                   shift: marqueeAdditive,
+                                                                   command: false)
                         if !model.selection.isEmpty {
                             AppLog.debug("框选：命中 \(model.selection.count) 张")
                         }
@@ -525,6 +545,33 @@ struct LibraryContentView: View {
         .padding(.horizontal, 8)
         .padding(.bottom, 6)
     }
+    // MARK: 网格实时缩放（触摸板捏合 / ⌃+滚轮）
+
+    private func installGridZoomMonitor() {
+        guard gridZoomMonitor == nil else { return }
+        gridZoomMonitor = NSEvent.addLocalMonitorForEvents(matching: [.magnify, .scrollWheel]) { event in
+            guard event.window === NSApp.mainWindow,
+                  !model.density.isList,
+                  !model.showsMap,
+                  !model.showsTimeline else { return event }
+            if event.type == .magnify {
+                model.adjustGridCellWidth(by: event.magnification * model.gridCellWidth * 1.6)
+                return nil
+            }
+            guard event.modifierFlags.contains(.control) else { return event }
+            let delta = event.scrollingDeltaY
+            guard abs(delta) > 0.01 else { return event }
+            model.adjustGridCellWidth(by: delta * 1.2)
+            return nil
+        }
+    }
+
+    private func removeGridZoomMonitor() {
+        if let monitor = gridZoomMonitor {
+            NSEvent.removeMonitor(monitor)
+            gridZoomMonitor = nil
+        }
+    }
 }
 
 extension LibraryDensity {
@@ -536,4 +583,5 @@ extension LibraryDensity {
         case .list: return "list.bullet"
         }
     }
+
 }

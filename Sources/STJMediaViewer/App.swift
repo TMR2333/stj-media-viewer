@@ -35,7 +35,7 @@ struct STJMediaViewerApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // 关闭系统窗口标签页（macOS 自带的「窗口标签」会把多个窗口合成顶部胶囊，和本应用的目录标签条混淆）。
+        // 关闭系统窗口标签页（macOS 自带的「窗口标签」会把多个窗口合成顶部胶囊，与单窗口浏览模式不一致）。
         NSWindow.allowsAutomaticWindowTabbing = false
     }
 

@@ -57,29 +57,14 @@ final class LibraryModel: ObservableObject {
     @Published var availableUpdate: UpdateInfo?
     @Published var isCheckingUpdate = false
     @Published var updateCheckMessage: String?
-    // MARK: - 目录标签页（不再要求目录里存在 catalog.db）
+    // MARK: - 打开的目录（单目录模式）
 
-    /// 一个「目录标签页」：直接把某个图片目录作为一个库打开，素材文件保持原地不动。
-    struct FolderTab: Identifiable, Hashable {
-        let directory: URL
-        var id: String { WorkspacePaths.libraryID(for: directory) }
-        var name: String { directory.lastPathComponent }
-        var path: String { directory.path }
-    }
+    /// 当前直接浏览的素材目录（素材目录保持只读，不写 catalog.db）。
+    @Published var openedDirectory: URL?
 
-    @Published var folderTabs: [FolderTab] = []
-    @Published var activeFolderTabID: String?
-
-    private static let folderTabsKey = "folderTabs"
-    private static let activeFolderTabKey = "activeFolderTab"
     private var workspaceCatalog: Catalog?
 
-    var activeFolderTab: FolderTab? {
-        guard let activeFolderTabID else { return nil }
-        return folderTabs.first { $0.id == activeFolderTabID }
-    }
-
-    /// 应用支持目录里的工作区数据库（所有目录共用一个，素材目录不生成任何文件）。
+    /// 应用支持目录里的工作区数据库（素材目录不生成任何文件）。
     private func ensureWorkspaceCatalog() throws -> Catalog {
         if let workspaceCatalog, FileManager.default.fileExists(atPath: workspaceCatalog.databaseURL.path) {
             return workspaceCatalog
@@ -94,29 +79,12 @@ final class LibraryModel: ObservableObject {
         return catalog
     }
 
-    private func persistFolderTabs() {
-        UserDefaults.standard.set(folderTabs.map(\.path), forKey: Self.folderTabsKey)
-        UserDefaults.standard.set(activeFolderTabID, forKey: Self.activeFolderTabKey)
-    }
-
-    private func restoreFolderTabsIfNeeded() {
-        guard folderTabs.isEmpty else { return }
-        let defaults = UserDefaults.standard
-        let paths = defaults.stringArray(forKey: Self.folderTabsKey) ?? []
-        let existing = paths
-            .map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
-        folderTabs = existing.map { FolderTab(directory: $0) }
-        if let active = defaults.string(forKey: Self.activeFolderTabKey),
-           folderTabs.contains(where: { $0.id == active }) {
-            activeFolderTabID = active
-        }
-    }
-
     @Published var presentedError: String?
     @Published var isBatchEditorPresented = false
     @Published var searchFocused = false
     @Published var listDensityOverride: LibraryDensity?
+    /// 网格单元实时宽度（可由触摸板捏合 / ⌃+滚轮调整，持久化）。
+    @Published private(set) var gridCellWidth: CGFloat = LibraryModel.loadGridCellWidth()
     @Published var showsTimeline = false
     @Published var showsMap = false
     /// 画廊里当前预览的 LUT 名称；nil 表示原图。
@@ -215,6 +183,7 @@ final class LibraryModel: ObservableObject {
     @Published var cloudSyncSummary: String?
     @Published var cloudDiagnostics: [DiagnosticStep]?
     @Published var isCloudAlbumPresented = false
+    @Published var isSoundLibraryPresented = false
     private var cloudSyncTask: Task<Void, Never>?
     @Published var organizeSummary: String?
     /// 画廊模式当前查看的素材 ID；非 nil 时弹出画廊窗口。
@@ -234,8 +203,30 @@ final class LibraryModel: ObservableObject {
         set {
             listDensityOverride = newValue
             settings.density = newValue
+            // 切换到固定档位时，网格宽度同步为档位基准值；列表模式不参与缩放。
+            if !newValue.isList {
+                setGridCellWidth(newValue.thumbnailMinWidth)
+            }
             AppLog.breadcrumb("切换视图密度：\(newValue.title)")
         }
+    }
+
+    private static func loadGridCellWidth() -> CGFloat {
+        let stored = UserDefaults.standard.double(forKey: "gridCellWidth")
+        return stored > 0 ? CGFloat(stored) : LibraryDensity.medium.thumbnailMinWidth
+    }
+
+    /// 设置网格单元宽度（限制在 96…320，持久化到 UserDefaults）。
+    func setGridCellWidth(_ width: CGFloat) {
+        let clamped = min(max(width, 96), 320)
+        guard abs(clamped - gridCellWidth) > 0.5 else { return }
+        gridCellWidth = clamped
+        UserDefaults.standard.set(Double(clamped), forKey: "gridCellWidth")
+    }
+
+    /// 按增量调整网格宽度（捏合 / ⌃+滚轮）。
+    func adjustGridCellWidth(by delta: CGFloat) {
+        setGridCellWidth(gridCellWidth + delta)
     }
 
     var selectedAssets: [Asset] {
@@ -301,12 +292,8 @@ final class LibraryModel: ObservableObject {
         if let path = defaults.string(forKey: "dataDirectory"), !path.isEmpty {
             await open(directory: URL(fileURLWithPath: (path as NSString).expandingTildeInPath), quiet: true)
         } else {
-            restoreFolderTabsIfNeeded()
-            if let active = activeFolderTab {
-                await switchFolderTab(active.id)
-                AppLog.breadcrumb("启动：恢复目录标签 \(active.name)")
-            } else if let last = defaults.string(forKey: "lastFolderDirectory"), !last.isEmpty,
-                      FileManager.default.fileExists(atPath: last) {
+            if let last = defaults.string(forKey: "lastFolderDirectory"), !last.isEmpty,
+               FileManager.default.fileExists(atPath: last) {
                 await openFolder(URL(fileURLWithPath: last), quiet: true)
             } else if let last = LastLibraryStore.lastDirectoryPath {
                 await open(directory: URL(fileURLWithPath: last), quiet: true)
@@ -314,6 +301,23 @@ final class LibraryModel: ObservableObject {
                 AppLog.breadcrumb("启动：未指定目录，等待用户选择")
             }
         }
+        #if DEBUG
+        if let sectionName = defaults.string(forKey: "sidebarSectionOnLaunch"),
+           let section = SidebarSection(rawValue: sectionName) {
+            sidebarSelection = .section(section)
+            AppLog.breadcrumb("启动参数侧栏分区：\(section.title)")
+        }
+        if defaults.object(forKey: "gridCellWidthOnLaunch") != nil {
+            setGridCellWidth(CGFloat(defaults.double(forKey: "gridCellWidthOnLaunch")))
+            AppLog.breadcrumb("启动参数网格宽度：\(Int(gridCellWidth))")
+        }
+        if defaults.bool(forKey: "soundLibraryOnLaunch") {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                self.presentSoundLibrary()
+            }
+        }
+        #endif
         if let preselect = defaults.string(forKey: "preselectAssetID"), !preselect.isEmpty {
             selection = [preselect]
             AppLog.breadcrumb("启动参数预置选中项：\(preselect)")
@@ -436,30 +440,16 @@ final class LibraryModel: ObservableObject {
         #endif
     }
 
-    /// 打开一个目录（默认走「直接识别图片」的工作区模式，不需要 catalog.db）。
+    /// 打开一个目录（直接识别其中的图片/视频/音频，不需要 catalog.db）。
     func openFolder(_ folder: URL, quiet: Bool = false) async {
         let dir = folder.resolvingSymlinksInPath().standardizedFileURL
-        let tab = FolderTab(directory: dir)
-        if !folderTabs.contains(where: { $0.id == tab.id }) {
-            folderTabs.append(tab)
-        }
-        activeFolderTabID = tab.id
-        persistFolderTabs()
+        openedDirectory = dir
         UserDefaults.standard.set(dir.path, forKey: "lastFolderDirectory")
-        await activate(tab, quiet: quiet)
+        await activate(directory: dir, quiet: quiet)
     }
 
-    /// 切换到已打开的目录标签页。
-    func switchFolderTab(_ id: String) async {
-        guard let tab = folderTabs.first(where: { $0.id == id }) else { return }
-        guard id != activeFolderTabID || catalog == nil else { return }
-        activeFolderTabID = id
-        persistFolderTabs()
-        await activate(tab, quiet: true)
-    }
-
-    /// 激活某个目录标签：打开工作区库 → 首次访问时索引 → 按目录过滤并刷新。
-    private func activate(_ tab: FolderTab, quiet: Bool) async {
+    /// 激活一个目录：打开工作区库 → 首次访问时索引 → 按目录过滤并刷新。
+    private func activate(directory: URL, quiet: Bool) async {
         do {
             let catalog = try ensureWorkspaceCatalog()
             self.catalog = catalog
@@ -467,67 +457,46 @@ final class LibraryModel: ObservableObject {
             ThumbnailStore.shared.configure(cacheDirectory: WorkspacePaths.thumbnailRoot)
             cachedThumbnailCount = ThumbnailStore.shared.cachedThumbnailCount()
 
-            var libraryID = (try? catalog.libraryID(forDirectory: tab.directory)) ?? tab.id
+            let id = WorkspacePaths.libraryID(for: directory)
+            var libraryID = (try? catalog.libraryID(forDirectory: directory)) ?? id
             var scoped = filter
             scoped.libraryIDs = [libraryID]
             let known = (try? catalog.count(filter: scoped)) ?? 0
             if known == 0 {
-                if !quiet { showStatus("正在索引 \(tab.name)…") }
+                if !quiet { showStatus("正在索引 \(directory.lastPathComponent)…") }
                 let summary = try await Task.detached(priority: .userInitiated) {
-                    try Importer.importFolder(tab.directory,
+                    try Importer.importFolder(directory,
                                               databaseURL: WorkspacePaths.databaseURL,
                                               cacheDirectory: WorkspacePaths.thumbnailRoot,
-                                              libraryName: tab.name)
+                                              libraryName: directory.lastPathComponent)
                 }.value
-                AppLog.breadcrumb("索引目录：\(tab.directory.path) → 新增 \(summary.added)、跳过 \(summary.skipped)、缩略图 \(summary.thumbnails)")
-                libraryID = (try? catalog.libraryID(forDirectory: tab.directory)) ?? libraryID
+                AppLog.breadcrumb("索引目录：\(directory.path) → 新增 \(summary.added)、跳过 \(summary.skipped)、缩略图 \(summary.thumbnails)")
+                libraryID = (try? catalog.libraryID(forDirectory: directory)) ?? libraryID
             }
             filter.libraryIDs = [libraryID]
             selection = []
-            await reloadNow(reason: "切换目录 \(tab.name)")
+            await reloadNow(reason: "打开目录 \(directory.lastPathComponent)")
             if !quiet {
-                showStatus("已索引 \(tab.name)：\(totalCount) 张")
+                showStatus("已索引 \(directory.lastPathComponent)：\(totalCount) 张")
             }
         } catch {
-            AppLog.error("打开目录失败：\(tab.directory.path) — \(error.localizedDescription)")
+            AppLog.error("打开目录失败：\(directory.path) — \(error.localizedDescription)")
             presentedError = error.localizedDescription
         }
     }
 
-    /// 关闭标签页（只从标签栏移除，不删除磁盘上的任何东西）。
-    func closeFolderTab(_ id: String) {
-        guard let index = folderTabs.firstIndex(where: { $0.id == id }) else { return }
-        folderTabs.remove(at: index)
-        if activeFolderTabID == id {
-            let next = folderTabs.indices.contains(index) ? folderTabs[index] : folderTabs.last
-            if let next {
-                Task { await switchFolderTab(next.id) }
-            } else {
-                activeFolderTabID = nil
-                filter.libraryIDs = []
-                selection = []
-                catalog = nil
-                assets = []
-                totalCount = 0
-            }
-        }
-        persistFolderTabs()
-    }
-
     /// 选择一个（或多个）图片目录，作为新标签页打开并索引。
-    func openFolderFromPanel(multiple: Bool = true) async {
+    func openFolderFromPanel() async {
         let panel = NSOpenPanel()
-        panel.title = "打开图片文件夹"
-        panel.message = "选择一个图片目录，直接索引其中的图片与视频（不会在目录里写任何素材库文件）"
+        panel.title = "打开素材文件夹"
+        panel.message = "选择一个素材目录，直接索引其中的图片、视频与音频（不会在目录里写任何素材库文件）"
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.allowsMultipleSelection = multiple
+        panel.allowsMultipleSelection = false
         panel.prompt = "打开"
-        if let activeFolderTab { panel.directoryURL = activeFolderTab.directory.deletingLastPathComponent() }
-        guard panel.runModal() == .OK else { return }
-        for url in panel.urls {
-            await openFolder(url)
-        }
+        if let openedDirectory { panel.directoryURL = openedDirectory.deletingLastPathComponent() }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        await openFolder(url)
     }
 
     /// 兼容入口：若目录里有 catalog.db 则按旧「共享素材库文件」方式打开；否则按目录索引。
@@ -542,7 +511,7 @@ final class LibraryModel: ObservableObject {
 
     private func openLegacyCatalog(directory: URL, quiet: Bool = false) async {
         do {
-            activeFolderTabID = nil
+            openedDirectory = nil
             filter.libraryIDs = []
             let catalog = try Catalog(directory: directory)
             self.catalog = catalog
@@ -686,6 +655,8 @@ final class LibraryModel: ObservableObject {
             next.kinds = [1]
         case .section(.videos):
             next.kinds = [2]
+        case .section(.audio):
+            next.kinds = [3]
         case .section(.pick):
             next.pick = 1
         case .section(.rejected):
@@ -1431,6 +1402,12 @@ final class LibraryModel: ObservableObject {
     // MARK: - 云相册（WebDAV）
 
     /// 打开云相册：远端浏览 + 预览 + 导入 + 上传，替代原先分散的「上传」与「浏览云端」两个入口。
+    /// 打开音效库（当前素材库里的音频素材，支持试听）。
+    func presentSoundLibrary() {
+        AudioPreviewPlayer.shared.stop()
+        isSoundLibraryPresented = true
+    }
+
     func presentCloudAlbum() {
         guard SettingsStore.shared.webdavCredentials() != nil else {
             presentedError = "请先在设置 → 云同步里填写 WebDAV 地址与账号口令"

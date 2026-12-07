@@ -1,3 +1,19 @@
+## v1.43.0 — 2026-12-07（macOS）
+
+### 新增
+- **音效库（音频素材）**：扫描器识别 `wav/mp3/m4a/aac/flac/ogg/opus/aiff/aif/wma/caf` 为 `kind = 3` 音频素材（与 Windows `SoundService.AudioExtensions` 对齐），写入时长；新增 `STJCore/Audio.swift`（时长探测、PCM 分桶波形、`CGContext` 波形图 + 缓存）与 App 层 `AudioPreviewPlayer` / `AudioWaveformView` / `SoundLibraryView`（按目录分组的列表、搜索、单击试听、进度条 seek、双击定位）。
+- 侧栏新增「音效素材」分区（计数与筛选联动）；网格卡片与检视面板显示波形与播放按钮，音频卡片副标题改为「时长 · 格式」并隐藏星级。
+- 入口：侧栏「工具 → 音效库…」与菜单 `⌥⌘S`；工具区与快捷键表同步更新。
+- 新增 8 项 `AudioSupportTests`（扩展名、时长、波形桶、波形图、扫描分类、`Asset.isAudio/kindText`）。
+
+### 变更
+- **网格实时缩放**：触摸板捏合或 `⌃`+滚轮实时调整网格单元宽度（96–320 pt），宽度持久化到 `gridCellWidth`；`⌘1`–`⌘4` 密度档位仍可用，切换档位时同步基准宽度。
+- **框选实时选择**：橡皮筋拖动过程中即更新选中（以按下瞬间的选中集为基准，`⇧` 叠加、`⌘` 反向），松手收尾不再跳变。
+- 移除多目录标签页：删除 `FolderTabBar` 与 `FolderTab` 状态，`⌘T` / `⇧⌘W` 一并移除，回到单目录浏览（"效果太差"）。
+- 检视面板空态重做：未选择素材时改为左上对齐的标题 + 说明，限制换行宽度，不再因 `.inspector` 列宽变窄而溢出面板块。
+- 修复浅色外观下波形图不可见：波形改为模板图 + `foregroundStyle` 上色，不再把 SwiftUI 层级样式转成 `CGColor`。
+- 去重 `RootView` 里重复挂载的 `.task` / `.alert`（启动参数打开设置、错误弹窗各只保留一份）。
+
 ## v1.42.1 — 2026-11-23（macOS / iOS 0.3.1）
 
 ### 修复

@@ -191,14 +191,19 @@ struct CardFramePreferenceKey: PreferenceKey {
 
 struct AssetCardView: View {
     @EnvironmentObject private var model: LibraryModel
+    @ObservedObject private var audioPlayer = AudioPreviewPlayer.shared
     @StateObject private var dragAnchor = CardDragAnchor()
     @State private var hovering = false
 
     var asset: Asset
     var density: LibraryDensity
     var isSelected: Bool
+    /// 网格单元宽度（实时缩放时传入）；nil 时按密度档位估算。
+    var cellWidth: CGFloat? = nil
 
     private var thumbHeight: CGFloat {
+        if density.isList { return 0 }
+        if let cellWidth { return max(72, cellWidth * 0.86) }
         switch density {
         case .small: return 100
         case .medium: return 152
@@ -210,13 +215,29 @@ struct AssetCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             thumbnail
+                .overlay(alignment: .center) {
+                    if asset.isAudio {
+                        Button {
+                            audioPlayer.toggle(asset.fileURL, name: asset.fileName,
+                                               durationHint: asset.durationSeconds)
+                        } label: {
+                            Image(systemName: audioPlayer.isPlaying(asset.fileURL)
+                                  ? "pause.circle.fill" : "play.circle.fill")
+                                .font(.system(size: 30))
+                                .foregroundStyle(.white, Color.accentColor)
+                                .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                        }
+                        .buttonStyle(.plain)
+                        .help(audioPlayer.isPlaying(asset.fileURL) ? "暂停试听" : "试听")
+                    }
+                }
             VStack(alignment: .leading, spacing: 2) {
                 Text(asset.fileName)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 HStack(spacing: 5) {
-                    Text(asset.isVideo ? (asset.durationText ?? "视频") : asset.dimensionText)
+                    Text(subtitleText)
                         .font(.system(size: 9.5))
                         .foregroundStyle(.secondary)
                     if !asset.themes.isEmpty {
@@ -265,11 +286,32 @@ struct AssetCardView: View {
         .accessibilityLabel("\(asset.fileName)，\(asset.capturedText)，\(asset.city ?? "未填写城市")")
     }
 
+    /// 卡片副标题：音频显示「时长 · 格式」，视频显示时长，图片显示尺寸。
+    private var subtitleText: String {
+        if asset.isAudio {
+            let duration = asset.durationText ?? "音频"
+            let format = asset.formatCode.uppercased()
+            return format.isEmpty ? duration : "\(duration) · \(format)"
+        }
+        if asset.isVideo {
+            return asset.durationText ?? "视频"
+        }
+        return asset.dimensionText
+    }
+
     private var thumbnail: some View {
         Color.clear
             .frame(height: thumbHeight)
             .frame(maxWidth: .infinity)
-            .overlay(ThumbnailView(asset: asset, targetSize: max(thumbHeight * 2, 240)))
+            .overlay {
+                if asset.isAudio {
+                    AudioWaveformView(url: asset.fileURL, tint: .secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                } else {
+                    ThumbnailView(asset: asset, targetSize: max(thumbHeight * 2, 240))
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(alignment: .topLeading) {
                 HStack(spacing: 4) {
@@ -279,6 +321,7 @@ struct AssetCardView: View {
                         CapsuleBadge(text: "RAW", tint: .orange)
                     }
                     if asset.isVideo { CapsuleBadge(text: "视频", systemImage: "play.fill", tint: .pink) }
+                    if asset.isAudio { CapsuleBadge(text: "音频", systemImage: "waveform", tint: .teal) }
                     if asset.isLog { CapsuleBadge(text: asset.logProfile ?? "LOG", tint: .purple) }
                     if let count = groupCount {
                         CapsuleBadge(text: "合并·\(count)", systemImage: "rectangle.stack.fill", tint: .teal)
@@ -316,7 +359,9 @@ struct AssetCardView: View {
             }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 4) {
-                    RatingStars(rating: asset.rating)
+                    if !asset.isAudio {
+                        RatingStars(rating: asset.rating)
+                    }
                     if asset.isPick == 1 {
                         Image(systemName: "star.circle.fill")
                             .font(.system(size: 9))

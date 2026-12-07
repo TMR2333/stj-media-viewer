@@ -13,16 +13,6 @@ struct AppCommands: Commands {
                 Task { await model.openFolderFromPanel() }
             }
             .keyboardShortcut("o", modifiers: .command)
-            Button("新建目录标签页…") {
-                Task { await model.openFolderFromPanel(multiple: false) }
-            }
-            .keyboardShortcut("t", modifiers: .command)
-            Button("关闭标签页") {
-                if let id = model.activeFolderTabID { model.closeFolderTab(id) }
-            }
-            .keyboardShortcut("w", modifiers: [.command, .shift])
-            .disabled(model.activeFolderTabID == nil)
-            Divider()
             Button("打开素材库文件（catalog.db）…") {
                 Task { await model.openFromPanel() }
             }
@@ -156,6 +146,10 @@ struct AppCommands: Commands {
                 Button("移动到…") { model.organizeSelection(mode: .move) }
             }
             .disabled(model.selection.isEmpty || model.isOrganizing)
+            Divider()
+            Button("音效库…") { model.presentSoundLibrary() }
+                .keyboardShortcut("s", modifiers: [.command, .option])
+                .disabled(model.dataDirectory == nil)
             Divider()
             if model.isCloudSyncing {
                 Button("取消云同步") { model.cancelCloudSync() }

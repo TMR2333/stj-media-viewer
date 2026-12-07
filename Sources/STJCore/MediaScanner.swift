@@ -137,6 +137,8 @@ public enum MediaScanner {
         "mef", "iiq", "k25", "kdc", "dcr", "raw"
     ]
     public static let videoExtensions: Set<String> = ["mov", "mp4", "m4v", "avi", "mkv"]
+    /// 音频素材（音效库）：与 Windows 版 SoundService 的扩展名集合一致。
+    public static let audioExtensions: Set<String> = AudioSupport.extensions
 
     /// 扫描时跳过这些目录：缩略图缓存、隐藏缓存目录，避免把缓存图当成素材导入。
     public static let skippedDirectoryNames: Set<String> = ["Cache", ".thumbnails", ".stjcache", ".build"]
@@ -177,7 +179,8 @@ public enum MediaScanner {
             let format = fileURL.pathExtension.lowercased()
             let isImage = imageExtensions.contains(format) || rawExtensions.contains(format)
             let isVideo = videoExtensions.contains(format)
-            if !isImage && !isVideo { continue }
+            let isAudio = audioExtensions.contains(format)
+            if !isImage && !isVideo && !isAudio { continue }
 
             result.scannedFileCount += 1
             let relative = relativePath(of: fileURL, rootPath: rootPath)
@@ -188,6 +191,7 @@ public enum MediaScanner {
                     relativePath: relative,
                     libraryID: libraryID,
                     isVideo: isVideo,
+                    isAudio: isAudio,
                     format: format,
                     size: values?.fileSize,
                     modified: values?.contentModificationDate
@@ -215,10 +219,21 @@ public enum MediaScanner {
         relativePath: String,
         libraryID: String,
         isVideo: Bool,
+        isAudio: Bool = false,
         format: String,
         size: Int?,
         modified: Date?
     ) throws -> ScannedAsset {
+        if isAudio {
+            return audioAsset(
+                url: url,
+                libraryID: libraryID,
+                relativePath: relativePath,
+                format: format,
+                size: size,
+                modified: modified
+            )
+        }
         if isVideo {
             return videoAsset(
                 url: url,
@@ -236,6 +251,33 @@ public enum MediaScanner {
             format: format,
             size: size,
             modified: modified
+        )
+    }
+
+    // MARK: 音频
+
+    static func audioAsset(
+        url: URL,
+        libraryID: String,
+        relativePath: String,
+        format: String,
+        size: Int?,
+        modified: Date?
+    ) -> ScannedAsset {
+        ScannedAsset(
+            libraryID: libraryID,
+            path: url,
+            relativePath: relativePath,
+            sizeBytes: Int64(size ?? 0),
+            fileModifiedAt: modified,
+            kind: 3,
+            formatCode: format,
+            mimeType: UTType(filenameExtension: format)?.preferredMIMEType,
+            imageFlavor: 0,
+            isRaw: false,
+            durationSeconds: AudioSupport.duration(of: url),
+            capturedAt: modified,
+            capturedAtSource: "file"
         )
     }
 

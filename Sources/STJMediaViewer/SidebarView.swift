@@ -32,6 +32,12 @@ struct SidebarView: View {
                         symbol: SidebarSection.videos.symbol,
                         count: count(for: .videos))
                         .tag(SidebarSelection.section(.videos))
+                    if count(for: .audio) > 0 {
+                        row(title: SidebarSection.audio.title,
+                            symbol: SidebarSection.audio.symbol,
+                            count: count(for: .audio))
+                            .tag(SidebarSelection.section(.audio))
+                    }
                 }
             }
 
@@ -99,6 +105,10 @@ struct SidebarView: View {
                         enabled: model.dataDirectory != nil && !model.isDuplicateScanning) {
                     model.findDuplicates()
                 }
+                toolRow("音效库…", symbol: "waveform", shortcut: "⌥⌘S",
+                        enabled: model.dataDirectory != nil) {
+                    model.presentSoundLibrary()
+                }
                 toolRow("云相册…", symbol: "photo.stack", shortcut: "⌥⌘L",
                         enabled: true) {
                     model.presentCloudAlbum()
@@ -122,10 +132,10 @@ struct SidebarView: View {
                     Image(systemName: "externaldrive")
                         .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(model.activeFolderTab?.name ?? "未打开目录")
+                        Text(model.openedDirectory?.lastPathComponent ?? "未打开目录")
                             .font(.system(size: 11, weight: .medium))
                             .lineLimit(1)
-                        Text(model.activeFolderTab?.path ?? "选择一个图片文件夹即可直接浏览（不写入任何素材库文件）")
+                        Text(model.openedDirectory?.path ?? "选择一个图片文件夹即可直接浏览（不写入任何素材库文件）")
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -171,6 +181,7 @@ struct SidebarView: View {
         case .all: return model.facets.total
         case .images: return kindCount("1")
         case .videos: return kindCount("2")
+        case .audio: return kindCount("3")
         case .pick: return model.facets.picked
         case .rejected: return model.facets.rejected
         case .uncategorized: return model.facets.unsetCounts[.collection] ?? 0
