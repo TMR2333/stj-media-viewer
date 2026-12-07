@@ -2130,11 +2130,23 @@ public sealed partial class LibraryPage : Page
             flyout.Items.Add(new MenuFlyoutSeparator());
         }
 
+        // 多选时才出现：手动把"文件名不同、自动配对没配上的" RAW 与 JPG 配成一组
+        var multiSelected = TargetAssets(item);
+        if (multiSelected.Count > 1 &&
+            multiSelected.Any(a => a.IsRaw) &&
+            multiSelected.Any(a => !a.IsRaw && a.Kind == MediaKind.Image))
+        {
+            var pairItem = new MenuFlyoutItem { Text = "配对 RAW 和 JPG（所选）…" };
+            pairItem.Click += async (_, _) => await PairRawJpgAsync(multiSelected);
+            flyout.Items.Add(pairItem);
+        }
+
         var mergeSelected = new MenuFlyoutItem { Text = "合并所选为一个大文件夹…" };
         mergeSelected.Click += async (_, _) => await ShowMergeGroupsDialogAsync(TargetAssets(item));
         flyout.Items.Add(mergeSelected);
 
-        if (!item.IsMergeGroupCard)
+        // 只有正在查看某个合并组时，才提供"设为封面 / 移出合并组"
+        if (!item.IsMergeGroupCard && ViewModel.MergeGroupGroup.SelectedIds.Any())
         {
             var coverItem = new MenuFlyoutItem { Text = "设为合并组封面" };
             coverItem.Click += async (_, _) => await SetMergeCoverAsync(item.Asset);
@@ -2326,6 +2338,27 @@ public sealed partial class LibraryPage : Page
         var selected = AssetList.SelectedItems.OfType<AssetCardItem>().Select(i => i.Asset).ToList();
         if (selected.Count == 0) selected.Add(fallback.Asset);
         return selected;
+    }
+
+    /// <summary>把选中的 RAW 与 JPG 手动配成一组（复用合并组：一张卡片、成组删除/操作）。</summary>
+    private async Task PairRawJpgAsync(IReadOnlyList<MediaAsset> selected)
+    {
+        try
+        {
+            var jpeg = selected.FirstOrDefault(a => !a.IsRaw && a.Kind == MediaKind.Image);
+            var name = jpeg is null
+                ? "RAW + JPG 配对"
+                : Path.GetFileNameWithoutExtension(jpeg.FileName) + "（RAW+JPG）";
+            var group = await AppServices.Store.CreateMergeGroupAsync(name, selected.Select(a => a.Id));
+            AppEvents.SetStatus($"已配对 {selected.Count} 个文件：{group.DisplayName}");
+            await ViewModel.RefreshMergeGroupsAsync();
+            ViewModel.RequestRefresh(immediate: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("配对 RAW 和 JPG 失败", ex);
+            AppEvents.SetError("配对失败：" + ex.Message);
+        }
     }
 
     private async Task ApplyToTargetsAsync(AssetCardItem fallback, Action<MediaAsset> mutate, string status)
