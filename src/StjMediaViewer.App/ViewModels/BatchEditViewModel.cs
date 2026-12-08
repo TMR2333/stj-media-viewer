@@ -258,6 +258,8 @@ public sealed partial class BatchEditViewModel : ObservableObject
                 if (patch.Rating is { } r) asset.Rating = r;
                 if (patch.ColorLabel is not null) asset.ColorLabel = patch.ColorLabel.Length == 0 ? null : patch.ColorLabel;
                 if (patch.IsPick is { } pick) asset.IsPick = pick;
+                if (patch.Latitude is { } blat) asset.Latitude = blat;
+                if (patch.Longitude is { } blon) asset.Longitude = blon;
                 if (patch.Title is not null) asset.Title = patch.Title.Length == 0 ? null : patch.Title;
                 if (patch.Caption is not null) asset.Caption = patch.Caption.Length == 0 ? null : patch.Caption;
                 AppServices.Thumbs.Invalidate(asset.Id);
@@ -265,7 +267,23 @@ public sealed partial class BatchEditViewModel : ObservableObject
 
             foreach (var item in Items) item.Refresh();
             LibraryViewModel.Shared.RequestRefresh();
-            AppEvents.SetStatus($"已为 {affected} 条素材写入：{patch.Describe()}");
+
+            // 批量填写同时写回 XMP 边车，避免"只在索引库里、迁移/找回时看不到"
+            var xmpOk = 0;
+            foreach (var asset in targets)
+            {
+                try
+                {
+                    if (await AppServices.Xmp.WriteSidecarAsync(asset)) xmpOk++;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"批量填写后写 XMP 失败：{asset.FileName}", ex);
+                }
+            }
+            AppEvents.SetStatus(xmpOk > 0
+                ? $"已为 {affected} 条素材写入：{patch.Describe()}；并写回 XMP {xmpOk} 个"
+                : $"已为 {affected} 条素材写入：{patch.Describe()}（未写 XMP）");
             Log.Info($"[batch] 批量写入 {affected} 条：{patch.Describe()}");
             return affected;
         }

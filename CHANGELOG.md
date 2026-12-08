@@ -7,6 +7,11 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.46.1 — 2026-12-08
+
+- 修复「批量填写」只写索引库、不写 XMP 的问题：保存后自动为每条素材写回 XMP 边车（含经纬度），状态栏显示写回数量；
+- 检视面板/地图保存位置时同步写 XMP（此前地图已写、检视面板补齐）。
+
 ## v1.46.0 — 2026-12-07
 
 - XMP 边车现在写入经纬度（exif:GPSLatitude / exif:GPSLongitude），坐标可随边车迁移、也能在重新扫描后从 XMP 读回索引；

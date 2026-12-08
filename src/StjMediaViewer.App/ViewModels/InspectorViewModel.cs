@@ -581,6 +581,8 @@ public sealed partial class InspectorViewModel : ObservableObject
                 City = place?.City ?? "",
             };
             await AppServices.Store.ApplyBatchEditAsync(new[] { CurrentAsset.Id }, patch);
+            try { await AppServices.Xmp.WriteSidecarAsync(CurrentAsset); }
+            catch (Exception ex) { Log.Warn("位置写 XMP 失败", ex); }
             CurrentAsset.Latitude = latitude;
             CurrentAsset.Longitude = longitude;
             if (place is not null)
