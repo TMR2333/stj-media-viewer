@@ -489,4 +489,17 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- 提示 / 进度控件统一（Gallery 化） -->
+    <Style TargetType="InfoBar">
+        <Setter Property="Margin" Value="0,2,0,6" />
+        <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusMedium}" />
+        <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
+        <Setter Property="FontSize" Value="{ThemeResource AppFontCaptionSize}" />
+    </Style>
+
+    <Style TargetType="ProgressRing">
+        <Setter Property="Foreground" Value="{ThemeResource AccentBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
 </ResourceDictionary>

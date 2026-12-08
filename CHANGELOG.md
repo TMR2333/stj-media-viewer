@@ -7,6 +7,10 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.69.0 — 2026-12-09（本地构建，暂未上传）
+
+- 提示与进度统一：全局 InfoBar 统一圆角/间距/字体，ProgressRing 统一强调色与垂直居中；云相册、素材库、合集等页的提示条外观一致。
+
 ## v1.68.0 — 2026-12-09（本地构建，暂未上传）
 
 - 勾选类控件统一：全局 CheckBox / ToggleSwitch 统一 13px 字号、32 高、垂直居中，批量填写与设置页的勾选项与工具条节奏一致。
