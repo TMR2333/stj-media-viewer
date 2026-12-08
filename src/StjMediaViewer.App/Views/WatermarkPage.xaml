@@ -183,8 +183,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:WatermarkPresetOption">
-                                        <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                                Padding="10,3,10,3" MinHeight="28"
+                                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                                 Click="Preset_Click" Tag="{x:Bind Preset}">
                                             <TextBlock Text="{x:Bind Name}" Style="{ThemeResource AppMicroTextStyle}" />
                                         </Button>
@@ -203,8 +202,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:WatermarkInkOption">
-                                            <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                                    Padding="10,3,10,3" MinHeight="28"
+                                            <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                                     Click="Ink_Click" Tag="{x:Bind Ink}">
                                                 <TextBlock Text="{x:Bind Name}" Style="{ThemeResource AppMicroTextStyle}" />
                                             </Button>

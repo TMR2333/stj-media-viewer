@@ -394,6 +394,20 @@
         <Setter Property="Foreground" Value="{ThemeResource TextSecondaryBrush}" />
     </Style>
 
+    <!-- 紧凑次级按钮：卡片内/浮层里的小按钮，统一 10,3 内边距与 28 高 -->
+    <Style x:Key="AppCompactSubtleButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource AppSurfaceAltBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource AppStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusMedium}" />
+        <Setter Property="Padding" Value="10,3,10,3" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
+        <Setter Property="FontSize" Value="{ThemeResource AppFontCaptionSize}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
+    </Style>
+
     <Style x:Key="AppSubtleButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{ThemeResource AppSurfaceAltBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource AppStrokeBrush}" />

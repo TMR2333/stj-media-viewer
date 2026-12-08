@@ -121,12 +121,12 @@
                                 Click="Start_Click"
                                 Visibility="{x:Bind ViewModel.StartVisibility, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE768;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <FontIcon Glyph="&#xE768;" FontSize="{ThemeResource AppFontCaptionSize}" Foreground="{ThemeResource TextOnAccentBrush}" />
                                 <TextBlock Text="{x:Bind ViewModel.StartButtonText, Mode=OneWay}"
-                                           Style="{ThemeResource AppCaptionTextStyle}" />
+                                           FontSize="{ThemeResource AppFontCaptionSize}" Foreground="{ThemeResource TextOnAccentBrush}" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="14,2,14,2" MinHeight="32"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="Pause_Click"
                                 Visibility="{x:Bind ViewModel.PauseVisibility, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -134,7 +134,7 @@
                                 <TextBlock Text="暂停" Style="{ThemeResource AppCaptionTextStyle}" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="14,2,14,2" MinHeight="32"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="Cancel_Click"
                                 Visibility="{x:Bind ViewModel.CancelVisibility, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="6">

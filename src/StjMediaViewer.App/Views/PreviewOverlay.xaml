@@ -201,43 +201,43 @@
                         Padding="6,4"
                         Visibility="{x:Bind ViewModel.EditBarVisibility, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="ZoomOut_Click" ToolTipService.ToolTip="缩小（-）">
                             <FontIcon Glyph="&#xE71F;" FontSize="{ThemeResource AppFontCaptionSize}" />
                         </Button>
                         <TextBlock Text="{x:Bind ViewModel.ZoomText, Mode=OneWay}"
                                    Style="{ThemeResource AppCaptionTextStyle}"
                                    MinWidth="48" TextAlignment="Center" VerticalAlignment="Center" />
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="ZoomIn_Click" ToolTipService.ToolTip="放大（+）">
                             <FontIcon Glyph="&#xE8A3;" FontSize="{ThemeResource AppFontCaptionSize}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="ZoomFit_Click" Content="适合" ToolTipService.ToolTip="完整显示整张图（0）" />
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="ZoomFill_Click" Content="铺满" ToolTipService.ToolTip="铺满窗口（会裁掉溢出的边缘）" />
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="ZoomActual_Click" Content="100%" ToolTipService.ToolTip="原始比例（1）" />
 
                         <Border Width="1" Height="18" Background="{ThemeResource AppDividerBrush}" Margin="4,0" />
 
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="RotateLeft_Click" ToolTipService.ToolTip="逆时针旋转 90°（Shift+R）">
                             <TextBlock Text="↺" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="RotateRight_Click" ToolTipService.ToolTip="顺时针旋转 90°（R）">
                             <TextBlock Text="↻" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="FlipH_Click" ToolTipService.ToolTip="水平翻转（F）">
                             <TextBlock Text="⇄" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="FlipV_Click" ToolTipService.ToolTip="垂直翻转（V）">
                             <TextBlock Text="⇅" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,3,10,3" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="ResetEdits_Click" Content="重置" ToolTipService.ToolTip="清除旋转 / 翻转" />
 
                         <TextBlock Text="{x:Bind ViewModel.EditSummary, Mode=OneWay}"

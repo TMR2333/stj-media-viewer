@@ -544,7 +544,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         </Grid>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="8,3,8,3" MinHeight="32"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="TabAdd_Click" ToolTipService.ToolTip="新建标签页（当前筛选）">
                             <FontIcon Glyph="&#xE710;" FontSize="12" />
                         </Button>

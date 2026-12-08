@@ -375,8 +375,8 @@
                         Style="{ThemeResource AppPrimaryButtonStyle}"
                         Click="Apply_Click">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE73E;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                        <TextBlock Text="写入勾选的素材" Style="{ThemeResource AppCaptionTextStyle}" />
+                        <FontIcon Glyph="&#xE73E;" FontSize="{ThemeResource AppFontCaptionSize}" Foreground="{ThemeResource TextOnAccentBrush}" />
+                        <TextBlock Text="写入勾选的素材" FontFamily="{ThemeResource AppFontCaptionFamily}" FontSize="{ThemeResource AppFontCaptionSize}" Foreground="{ThemeResource TextOnAccentBrush}" />
                     </StackPanel>
                 </Button>
             </Grid>

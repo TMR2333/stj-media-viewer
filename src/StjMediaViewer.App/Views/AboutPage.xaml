@@ -89,7 +89,7 @@
                     BorderBrush="{ThemeResource AppCardStrokeBrush}"
                     BorderThickness="{ThemeResource AppCardStrokeThickness}"
                     CornerRadius="{ThemeResource AppRadiusLarge}"
-                    Padding="20,16">
+                    Padding="{ThemeResource AppCardPadding}">
                 <StackPanel Spacing="12">
                     <StackPanel Spacing="2">
                         <TextBlock Text="作者" Style="{ThemeResource AppSectionHeaderTextStyle}" />
@@ -246,7 +246,7 @@
                         BorderBrush="{ThemeResource AppCardStrokeBrush}"
                         BorderThickness="{ThemeResource AppCardStrokeThickness}"
                         CornerRadius="{ThemeResource AppRadiusLarge}"
-                        Padding="20,16">
+                        Padding="{ThemeResource AppCardPadding}">
                     <StackPanel Spacing="10">
                         <TextBlock Text="构建于" Style="{ThemeResource AppSectionHeaderTextStyle}" />
                         <ItemsControl x:Name="StackItems">
@@ -264,7 +264,7 @@
                         BorderBrush="{ThemeResource AppCardStrokeBrush}"
                         BorderThickness="{ThemeResource AppCardStrokeThickness}"
                         CornerRadius="{ThemeResource AppRadiusLarge}"
-                        Padding="20,16">
+                        Padding="{ThemeResource AppCardPadding}">
                     <StackPanel Spacing="10">
                         <TextBlock Text="关于这个项目" Style="{ThemeResource AppSectionHeaderTextStyle}" />
                         <TextBlock Style="{ThemeResource AppCaptionTextStyle}"

@@ -155,8 +155,7 @@
                                         <Button HorizontalAlignment="Stretch"
                                                 Background="{ThemeResource AccentSubtleBrush}"
                                                 BorderBrush="{ThemeResource AccentBorderBrush}"
-                                                Style="{ThemeResource AppSubtleButtonStyle}"
-                                                Padding="12,2,12,2" MinHeight="32"
+                                                Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                                 IsEnabled="{x:Bind ScanEnabled}"
                                                 CommandParameter="{x:Bind}"
                                                 Click="ScanDevice_Click"
@@ -242,19 +241,19 @@
                     <!-- 分组工具条 -->
                     <StackPanel Orientation="Horizontal" Spacing="8"
                                 Visibility="{x:Bind ViewModel.PlanGroupsVisibility, Mode=OneWay}">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,1,10,1" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="SelectAll_Click">
                             <TextBlock Text="全选" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,1,10,1" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="SelectNone_Click">
                             <TextBlock Text="全不选" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,1,10,1" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="SelectPairs_Click">
                             <TextBlock Text="只选 RAW+JPEG 成对" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,1,10,1" MinHeight="28"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="SelectRawOnly_Click">
                             <TextBlock Text="只选 RAW 单张" Style="{ThemeResource AppCaptionTextStyle}" />
                         </Button>
@@ -460,8 +459,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button Background="{ThemeResource AccentSubtleBrush}"
                                     BorderBrush="{ThemeResource AccentBorderBrush}"
-                                    Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="14,2,14,2" MinHeight="32"
+                                    Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                     IsEnabled="{x:Bind ViewModel.CanStartImport, Mode=OneWay}"
                                     Click="StartImport_Click"
                                     Visibility="{x:Bind ViewModel.StartImportVisibility, Mode=OneWay}">
@@ -470,8 +468,7 @@
                                     <TextBlock Text="开始导入" Style="{ThemeResource AppCaptionTextStyle}" />
                                 </StackPanel>
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="14,2,14,2" MinHeight="32"
+                            <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                     Click="CancelImport_Click"
                                     Visibility="{x:Bind ViewModel.CancelImportVisibility, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -665,8 +662,7 @@
                                       IsOn="{x:Bind ViewModel.VerifyStrictMode, Mode=TwoWay}" />
                         <Button Background="{ThemeResource AccentSubtleBrush}"
                                 BorderBrush="{ThemeResource AccentBorderBrush}"
-                                Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="14,2,14,2" MinHeight="32"
+                                Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 VerticalAlignment="Bottom"
                                 Click="StartVerify_Click"
                                 Visibility="{x:Bind ViewModel.StartVerifyVisibility, Mode=OneWay}">
@@ -675,8 +671,7 @@
                                 <TextBlock Text="开始核验" Style="{ThemeResource AppCaptionTextStyle}" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="14,2,14,2" MinHeight="32"
+                        <Button Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 VerticalAlignment="Bottom"
                                 Click="CancelVerify_Click"
                                 Visibility="{x:Bind ViewModel.CancelVerifyVisibility, Mode=OneWay}">

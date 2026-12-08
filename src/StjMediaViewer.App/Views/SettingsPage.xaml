@@ -96,8 +96,8 @@
                     <Button Style="{ThemeResource AppPrimaryButtonStyle}"
                             Click="SaveAll_Click">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE74E;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="全部保存" Style="{ThemeResource AppCaptionTextStyle}" />
+                            <FontIcon Glyph="&#xE74E;" FontSize="{ThemeResource AppFontCaptionSize}" Foreground="{ThemeResource TextOnAccentBrush}" />
+                            <TextBlock Text="全部保存" FontFamily="{ThemeResource AppFontCaptionFamily}" FontSize="{ThemeResource AppFontCaptionSize}" Foreground="{ThemeResource TextOnAccentBrush}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -592,8 +592,7 @@
                                         <TextBlock Grid.Column="1" Text="{x:Bind}"
                                                    Style="{ThemeResource AppCaptionTextStyle}"
                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <Button Grid.Column="2" Style="{ThemeResource AppSubtleButtonStyle}"
-                                                Padding="8,3,8,3" MinHeight="32"
+                                        <Button Grid.Column="2" Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                                 Tag="{x:Bind}" Click="RemoveExcludedFolder_Click">
                                             <TextBlock Text="移除" Style="{ThemeResource AppMicroTextStyle}" />
                                         </Button>

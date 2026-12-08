@@ -44,8 +44,7 @@
                                       Margin="0,0,4,0" />
                         <Button Background="{ThemeResource AccentSubtleBrush}"
                                 BorderBrush="{ThemeResource AccentBorderBrush}"
-                                Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="14,2,14,2" MinHeight="32"
+                                Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                 Click="Scan_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE8B7;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -218,8 +217,7 @@
                                                                     <ColumnDefinition Width="*" />
                                                                 </Grid.ColumnDefinitions>
                                                                 <Button Grid.Column="0"
-                                                                        Style="{ThemeResource AppSubtleButtonStyle}"
-                                                                        Padding="8,1,8,1" MinHeight="26"
+                                                                        Style="{ThemeResource AppCompactSubtleButtonStyle}"
                                                                         Click="Keep_Click"
                                                                         Visibility="{x:Bind NotKeptVisibility, Mode=OneWay}">
                                                                     <TextBlock Text="{x:Bind KeepButtonText, Mode=OneWay}"

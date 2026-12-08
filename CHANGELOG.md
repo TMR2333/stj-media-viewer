@@ -7,6 +7,11 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.72.0 — 2026-12-09（本地构建，暂未上传）
+
+- 主按钮内容配色修正：按钮内文字/图标改为 `TextOnAccentBrush`（暗色深字、浅色白字），不再被 `AppCaptionTextStyle` 的次级前景色覆盖；设置「全部保存」、批量填写「写入勾选的素材」、AI 队列「开始」三处统一。
+- 间距与圆角审计：关于页、云相册的卡片内边距统一到 `AppCardPadding`；新增全局 `AppCompactSubtleButtonStyle`（10,3 内边距 / 28 高），把 8 个页面里 29 处字面量内边距的次级按钮收敛到同一套。
+
 ## v1.71.0 — 2026-12-09（本地构建，暂未上传）
 
 - 设置左侧导航图标：改为直接取每张分区卡片自带的 Glyph，图标与右侧卡片标题一致；导航 FontIcon 指定 Fluent 图标字体，并在标题猜图分支补齐 LUT / 设备 / 工具链 / 迁移 等。

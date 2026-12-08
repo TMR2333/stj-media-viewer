@@ -202,7 +202,7 @@
                                     BorderBrush="{ThemeResource AppCardStrokeBrush}"
                                     BorderThickness="{ThemeResource AppCardStrokeThickness}"
                                     CornerRadius="{ThemeResource AppCardRadius}"
-                                    Padding="16,14"
+                                    Padding="{ThemeResource AppCardPadding}"
                                     Margin="0,0,0,10">
                                 <Grid ColumnSpacing="16">
                                     <Grid.ColumnDefinitions>
@@ -282,7 +282,7 @@
                         BorderBrush="{ThemeResource AppCardStrokeBrush}"
                         BorderThickness="1"
                         CornerRadius="{ThemeResource AppCardRadius}"
-                        Padding="18,16">
+                        Padding="{ThemeResource AppCardPadding}">
                     <StackPanel Spacing="12">
                         <StackPanel Spacing="2">
                             <TextBlock Text="只上传某一类素材" Style="{ThemeResource AppSubtitleTextStyle}" />
@@ -378,7 +378,7 @@
                         BorderBrush="{ThemeResource AppSelectedBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="{ThemeResource AppCardRadius}"
-                        Padding="18,16">
+                        Padding="{ThemeResource AppCardPadding}">
                     <StackPanel Spacing="12">
                         <TextBlock Text="{x:Bind ViewModel.EditorTitle, Mode=OneWay}"
                                    Style="{ThemeResource AppSectionHeaderTextStyle}" />
@@ -578,7 +578,7 @@
                         BorderBrush="{ThemeResource AppCardStrokeBrush}"
                         BorderThickness="{ThemeResource AppCardStrokeThickness}"
                         CornerRadius="{ThemeResource AppCardRadius}"
-                        Padding="16,14">
+                        Padding="{ThemeResource AppCardPadding}">
                     <StackPanel Spacing="10">
                         <Grid>
                             <StackPanel Spacing="2">
@@ -628,7 +628,7 @@
                         BorderBrush="{ThemeResource AppCardStrokeBrush}"
                         BorderThickness="{ThemeResource AppCardStrokeThickness}"
                         CornerRadius="{ThemeResource AppCardRadius}"
-                        Padding="16,14">
+                        Padding="{ThemeResource AppCardPadding}">
                     <StackPanel Spacing="8">
                         <TextBlock Text="同步结果" Style="{ThemeResource AppSectionHeaderTextStyle}" />
                         <TextBlock Text="{x:Bind ViewModel.ReportSummary, Mode=OneWay}"
