@@ -177,6 +177,8 @@ public sealed partial class LibraryPage : Page
             _initializedOnce = true;
             SortBox.SelectedIndex = 0;
             SortOrderText.Text = ViewModel.Descending ? "降序" : "升序";
+            SortAscMenuItem.IsChecked = !ViewModel.Descending;
+            SortDescMenuItem.IsChecked = ViewModel.Descending;
             // 按侧边栏进入的是照片库还是视频库，先锁定媒体类型范围
             ViewModel.SetScope(LibraryScopeRules.FromViewId(ShellViewModel.Shared.SelectedNavId));
             if (ViewModel.Items.Count == 0) ViewModel.Initialize();
@@ -1226,6 +1228,23 @@ public sealed partial class LibraryPage : Page
     private void SortBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (SortBox.SelectedItem is ComboBoxItem { Tag: string tag }) ViewModel.SetSort(tag);
+    }
+
+    private void SortField_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string tag } || !int.TryParse(tag, out var index)) return;
+        if (index >= 0 && index < SortBox.Items.Count) SortBox.SelectedIndex = index;
+    }
+
+    private void SortDirection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleMenuFlyoutItem item) return;
+        var desc = string.Equals(item.Tag as string, "desc", StringComparison.Ordinal);
+        SortAscMenuItem.IsChecked = !desc;
+        SortDescMenuItem.IsChecked = desc;
+        if (ViewModel.Descending != desc) ViewModel.ToggleSortDirection();
+        SortOrderText.Text = desc ? "降序" : "升序";
+        AppEvents.SetStatus(desc ? "已切换为降序" : "已切换为升序");
     }
 
     private void SortOrder_Click(object sender, RoutedEventArgs e)

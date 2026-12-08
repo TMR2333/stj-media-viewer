@@ -7,6 +7,12 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.56.0 — 2026-12-08
+
+- 素材库工具条 Gallery 化：显示 / 排序 / 功能改为带图标和箭头的下拉按钮（DropDownButton），不再是"小字 + 独立下拉框"；
+- 排序菜单合并排序字段与升/降序（升序、降序为勾选项），移除单独的"降序"按钮；
+- 保留原 ComboBox 逻辑（隐藏），升降序切换与勾选状态同步。
+
 ## v1.55.0 — 2026-12-08
 
 - 自定义字体真正全局：视觉树遍历不再跳过显式设过字体的控件（图标字体除外），并为 TextBlock/Button/TextBox/ComboBox 等注册隐式字体样式，对话框、弹出层也生效；

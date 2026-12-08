@@ -535,10 +535,13 @@
                         </Button>
                         <Border Width="1" Height="16" Background="{ThemeResource AppDividerBrush}" Margin="6,0" />
 
-                        <Button x:Name="ViewMenuButton"
-                                Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                        <DropDownButton x:Name="ViewMenuButton"
+                                Background="{ThemeResource AppSurfaceAltBrush}"
+                                BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1"
+                                CornerRadius="{ThemeResource AppRadiusMedium}"
+                                Padding="12,4,12,4" MinHeight="32"
                                 ToolTipService.ToolTip="文件视图（网格 / 画廊 / 时间线 / 地图）与显示密度">
-                            <Button.Flyout>
+                            <DropDownButton.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
                                     <MenuFlyoutItem Text="网格视图" Tag="grid" Click="ViewMenu_Click">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A9;" /></MenuFlyoutItem.Icon>
@@ -566,16 +569,14 @@
                                         <ToggleMenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></ToggleMenuFlyoutItem.Icon>
                                     </ToggleMenuFlyoutItem>
                                 </MenuFlyout>
-                            </Button.Flyout>
-                            <StackPanel Orientation="Horizontal" Spacing="5">
+                            </DropDownButton.Flyout>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE8B6;" FontSize="{ThemeResource AppFontCaptionSize}" />
                                 <TextBlock Text="显示" Style="{ThemeResource AppCaptionTextStyle}" />
                             </StackPanel>
-                        </Button>
+                        </DropDownButton>
 
-                        <TextBlock Text="排序" Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center" />
-                        <ComboBox x:Name="SortBox" MinWidth="124" Height="30"
-                                  CornerRadius="{ThemeResource AppRadiusSmall}"
+                        <ComboBox x:Name="SortBox" Visibility="Collapsed"
                                   SelectionChanged="SortBox_SelectionChanged">
                             <ComboBoxItem Content="拍摄时间" Tag="capturedAt" />
                             <ComboBoxItem Content="文件名" Tag="fileName" />
@@ -583,11 +584,41 @@
                             <ComboBoxItem Content="评分" Tag="rating" />
                             <ComboBoxItem Content="质量分" Tag="quality" />
                         </ComboBox>
-                        <Button x:Name="SortOrderButton"
-                                Style="{StaticResource CompactButtonStyle}"
-                                Click="SortOrder_Click"
-                                ToolTipService.ToolTip="切换升序 / 降序">
-                            <TextBlock x:Name="SortOrderText" Text="降序" Style="{ThemeResource AppCaptionTextStyle}" />
+                        <DropDownButton x:Name="SortMenuButton"
+                                Background="{ThemeResource AppSurfaceAltBrush}"
+                                BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1"
+                                CornerRadius="{ThemeResource AppRadiusMedium}"
+                                Padding="12,4,12,4" MinHeight="32"
+                                ToolTipService.ToolTip="排序方式与升降序">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyoutItem Text="拍摄时间" Tag="0" Click="SortField_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE823;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="文件名" Tag="1" Click="SortField_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A5;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="文件大小" Tag="2" Click="SortField_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7C3;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="评分" Tag="3" Click="SortField_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE735;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="质量分" Tag="4" Click="SortField_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE9D9;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <ToggleMenuFlyoutItem x:Name="SortAscMenuItem" Text="升序" Tag="asc" Click="SortDirection_Click" />
+                                    <ToggleMenuFlyoutItem x:Name="SortDescMenuItem" Text="降序" Tag="desc" Click="SortDirection_Click" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8CB;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="排序" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </DropDownButton>
+                        <Button x:Name="SortOrderButton" Visibility="Collapsed" Click="SortOrder_Click">
+                            <TextBlock x:Name="SortOrderText" Text="降序" />
                         </Button>
 
                     </StackPanel>
@@ -599,10 +630,13 @@
                                   IsChecked="True"
                                   Click="FilterToggle_Click"
                                   VerticalAlignment="Center" />
-                    <Button x:Name="FunctionMenuButton"
-                            Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                    <DropDownButton x:Name="FunctionMenuButton"
+                            Background="{ThemeResource AppSurfaceAltBrush}"
+                            BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1"
+                            CornerRadius="{ThemeResource AppRadiusMedium}"
+                            Padding="12,4,12,4" MinHeight="32"
                             ToolTipService.ToolTip="查重 / 合集 / 合并 / 删除废片 / 批量填写">
-                        <Button.Flyout>
+                        <DropDownButton.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
                                 <MenuFlyoutItem Text="查重" Click="Duplicates_Click">
                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
@@ -621,12 +655,12 @@
                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                             </MenuFlyout>
-                        </Button.Flyout>
+                        </DropDownButton.Flyout>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE713;" FontSize="{ThemeResource AppFontCaptionSize}" />
                             <TextBlock Text="功能" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
-                    </Button>
+                    </DropDownButton>
                     <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                             Click="SelectAll_Click"
                             ToolTipService.ToolTip="全选当前清单（Cmd/Ctrl+A）">
