@@ -1628,14 +1628,24 @@ public sealed partial class SettingsViewModel : ObservableObject
         var progress = new Progress<(long received, long total, string file)>(p =>
         {
             VisualSearchProgress = p.total > 0 ? Math.Clamp(p.received * 100.0 / p.total, 0, 100) : 0;
-            VisualSearchStatusText = $"下载 {p.file} · {Formatting.FileSize(p.received)}";
+            VisualSearchStatusText = p.total > 0
+                ? $"下载中 {VisualSearchProgress:0}% · {Formatting.FileSize(p.received)} / {Formatting.FileSize(p.total)} · {p.file}"
+                : $"下载 {p.file} · {Formatting.FileSize(p.received)}";
         });
         try
         {
             await Services.VisualSearchModelService.DownloadAsync(mirror, progress);
             VisualSearchStatusText = Services.VisualSearchModelService.StatusText();
             VisualSearchProgress = 100;
-            AppEvents.SetStatus(Services.VisualSearchModelService.IsReady ? "画面搜索模型下载完成" : "下载结束，但文件不完整，请重试或换镜像");
+            if (Services.VisualSearchModelService.IsReady)
+            {
+                AppEvents.SetStatus("画面搜索模型下载完成");
+            }
+            else
+            {
+                VisualSearchStatusText = "未完成，缺少：" + string.Join("、", Services.VisualSearchModelService.MissingFiles.Select(Path.GetFileName));
+                AppEvents.SetError("画面搜索模型不完整，可重试或换镜像");
+            }
         }
         catch (OperationCanceledException)
         {

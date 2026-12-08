@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using StjMediaViewer.App.ViewModels;
+using StjMediaViewer.Core.Util;
 
 namespace StjMediaViewer.App.Services;
 
@@ -17,7 +18,7 @@ public static class VisualSearchModelService
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     /// <summary>模型要求的最小文件大小，避免半截文件被当成"已下载"。</summary>
-    private const long MinFileSize = 1024 * 64;
+    private const long MinFileSize = 1024 * 8;
 
     public static string ModelDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -62,6 +63,9 @@ public static class VisualSearchModelService
 
     public static int ReadyFileCount => RequiredFiles.Count(FileExistsAndSized);
 
+    /// <summary>还缺哪些文件（给界面提示用）。</summary>
+    public static IReadOnlyList<string> MissingFiles => RequiredFiles.Where(f => !FileExistsAndSized(f)).ToList();
+
     private static bool FileExistsAndSized(string relative)
     {
         try
@@ -72,57 +76,112 @@ public static class VisualSearchModelService
         catch { return false; }
     }
 
-    /// <summary>下载（或续传）缺失的模型文件；镜像失败会提示切换。</summary>
+    /// <summary>下载（或续传）缺失的模型文件；失败自动换镜像重试。</summary>
     public static async Task DownloadAsync(
-        VisualSearchMirror mirror,
+        VisualSearchMirror preferredMirror,
         IProgress<(long received, long total, string file)>? progress,
         CancellationToken ct = default)
     {
         Directory.CreateDirectory(ModelDirectory);
-        long receivedTotal = 0;
 
-        foreach (var relative in RequiredFiles)
+        var missing = RequiredFiles.Where(f => !FileExistsAndSized(f)).ToList();
+        if (missing.Count == 0) return;
+
+        // 先 HEAD 一次拿到总大小，进度条才有百分比；拿不到就按未知处理
+        long totalBytes = 0;
+        foreach (var relative in missing)
         {
+            try
+            {
+                var size = await GetContentLengthAsync(new Uri(new Uri(preferredMirror.BaseUrl), relative).ToString(), ct);
+                if (size > 0) totalBytes += size;
+            }
+            catch { }
+        }
+
+        long receivedTotal = 0;
+        var mirrors = new[] { preferredMirror }
+            .Concat(Mirrors.Where(m => !ReferenceEquals(m, preferredMirror)))
+            .ToArray();
+
+        for (var index = 0; index < missing.Count; index++)
+        {
+            var relative = missing[index];
             ct.ThrowIfCancellationRequested();
             var target = Path.Combine(ModelDirectory, relative);
             if (FileExistsAndSized(relative)) continue;
-
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            var temp = target + ".part";
-            long existing = File.Exists(temp) ? new FileInfo(temp).Length : 0;
 
-            var url = new Uri(new Uri(mirror.BaseUrl), relative).ToString();
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.UserAgent.ParseAdd("StjMediaViewer/1.0");
-            if (existing > 0) request.Headers.Range = new RangeHeaderValue(existing, null);
-
-            using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+            var done = false;
+            Exception? lastError = null;
+            for (var attempt = 0; attempt < 6 && !done; attempt++)
             {
-                File.Move(temp, target, overwrite: true);
-                continue;
-            }
-            response.EnsureSuccessStatusCode();
-
-            var append = existing > 0 && response.StatusCode == HttpStatusCode.PartialContent;
-            await using (var input = await response.Content.ReadAsStreamAsync(ct))
-            await using (var output = new FileStream(temp, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
-            {
-                var buffer = new byte[81920];
-                long received = append ? existing : 0;
-                int read;
-                while ((read = await input.ReadAsync(buffer, ct)) > 0)
+                var mirror = mirrors[attempt % mirrors.Length];
+                var temp = target + ".part";
+                long existing = File.Exists(temp) ? new FileInfo(temp).Length : 0;
+                try
                 {
-                    await output.WriteAsync(buffer.AsMemory(0, read), ct);
-                    received += read;
-                    progress?.Report((receivedTotal + received, 0, Path.GetFileName(relative)));
+                    var url = new Uri(new Uri(mirror.BaseUrl), relative).ToString();
+                    using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                    request.Headers.UserAgent.ParseAdd("StjMediaViewer/1.0");
+                    if (existing > 0) request.Headers.Range = new RangeHeaderValue(existing, null);
+
+                    using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+                    if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+                    {
+                        File.Move(temp, target, overwrite: true);
+                        done = true;
+                        break;
+                    }
+                    response.EnsureSuccessStatusCode();
+
+                    var append = existing > 0 && response.StatusCode == HttpStatusCode.PartialContent;
+                    long contentLength = response.Content.Headers.ContentLength ?? 0;
+                    await using (var input = await response.Content.ReadAsStreamAsync(ct))
+                    await using (var output = new FileStream(temp, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+                    {
+                        var buffer = new byte[81920];
+                        long received = append ? existing : 0;
+                        int read;
+                        while ((read = await input.ReadAsync(buffer, ct)) > 0)
+                        {
+                            await output.WriteAsync(buffer.AsMemory(0, read), ct);
+                            received += read;
+                            progress?.Report((receivedTotal + received, totalBytes, Path.GetFileName(relative)));
+                        }
+                    }
+
+                    // 校验：有 Content-Length 时必须收够，否则当失败重试（换镜像）
+                    var actual = new FileInfo(temp).Length;
+                    if (contentLength > 0 && append && actual != existing + contentLength)
+                        throw new IOException($"文件不完整：{actual} / {existing + contentLength}");
+                    if (contentLength > 0 && !append && actual != contentLength)
+                        throw new IOException($"文件不完整：{actual} / {contentLength}");
+
+                    File.Move(temp, target, overwrite: true);
+                    receivedTotal += actual;
+                    done = true;
+                    progress?.Report((receivedTotal, totalBytes, Path.GetFileName(relative)));
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    Log.Warn($"[visual-model] {mirror.Name} 下载 {relative} 失败（第 {attempt + 1} 次）", ex);
                 }
             }
 
-            File.Move(temp, target, overwrite: true);
-            receivedTotal += new FileInfo(target).Length;
-            progress?.Report((receivedTotal, 0, Path.GetFileName(relative)));
+            if (!done)
+                throw new IOException($"下载 {Path.GetFileName(relative)} 失败：{lastError?.Message}");
         }
+    }
+
+    private static async Task<long> GetContentLengthAsync(string url, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Head, url);
+        req.Headers.UserAgent.ParseAdd("StjMediaViewer/1.0");
+        using var res = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        return res.Content.Headers.ContentLength ?? 0;
     }
 
     public static Task DeleteAsync()
