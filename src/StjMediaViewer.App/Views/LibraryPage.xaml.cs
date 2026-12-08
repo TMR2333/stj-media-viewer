@@ -41,10 +41,28 @@ public sealed class MediaTabItem : System.ComponentModel.INotifyPropertyChanged
         set
         {
             _isActive = value;
-            Background = value
-                ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(38, 255, 255, 255))
-                : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
             PropertyChanged?.Invoke(this, new(nameof(IsActive)));
+            PropertyChanged?.Invoke(this, new(nameof(ActiveVisibility)));
+            PropertyChanged?.Invoke(this, new(nameof(ActiveBackground)));
+        }
+    }
+
+    public Microsoft.UI.Xaml.Visibility ActiveVisibility =>
+        _isActive ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    /// <summary>选中态用强调色浅底，未选中用普通控件底色（标签栏与工具控件统一外观）。</summary>
+    public Microsoft.UI.Xaml.Media.Brush ActiveBackground
+    {
+        get
+        {
+            try
+            {
+                var key = _isActive ? "AccentSubtleBrush" : "AppSurfaceAltBrush";
+                if (Application.Current?.Resources.TryGetValue(key, out var value) == true && value is Microsoft.UI.Xaml.Media.Brush brush)
+                    return brush;
+            }
+            catch { }
+            return new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         }
     }
 

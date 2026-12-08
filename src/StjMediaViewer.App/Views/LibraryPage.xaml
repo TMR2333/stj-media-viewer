@@ -424,17 +424,9 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <Border x:Name="ToolbarTitleBorder"
-                                Background="{ThemeResource AppSurfaceAltBrush}"
-                                BorderBrush="{ThemeResource AppStrokeBrush}"
-                                BorderThickness="1"
-                                CornerRadius="{ThemeResource AppRadiusMedium}"
-                                Padding="12,4,12,4"
-                                VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind ViewModel.ResultText, Mode=OneWay}"
-                                       Style="{ThemeResource AppSubtitleTextStyle}"
-                                       VerticalAlignment="Center" />
-                        </Border>
+                        <TextBlock Text="{x:Bind ViewModel.ResultText, Mode=OneWay}"
+                                   Style="{ThemeResource AppSubtitleTextStyle}"
+                                   VerticalAlignment="Center" />
                         <Border Background="{ThemeResource AccentSubtleBrush}"
                                 BorderBrush="{ThemeResource AccentBorderBrush}"
                                 BorderThickness="1"
