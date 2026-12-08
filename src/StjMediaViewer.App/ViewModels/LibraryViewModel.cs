@@ -135,6 +135,10 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLibraryEmpty;
 
+    /// <summary>空状态区域正在首屏加载（显示转圈而不是图标）。</summary>
+    [ObservableProperty]
+    private bool _emptyBusy;
+
     [ObservableProperty]
     private string _resultText = "";
 
@@ -653,6 +657,7 @@ public sealed partial class LibraryViewModel : ObservableObject
 
             IsLoading = true;
             LoadingVisibility = Visibility.Visible;
+            UpdateEmptyState();
 
             var pageQuery = BuildQuery(0, PageSize);
             var facetQuery = BuildFacetQuery();
@@ -703,6 +708,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             {
                 IsLoading = false;
                 LoadingVisibility = Visibility.Collapsed;
+                UpdateEmptyState();
             }
         }
     }
@@ -1282,12 +1288,20 @@ public sealed partial class LibraryViewModel : ObservableObject
 
     private void UpdateEmptyState()
     {
-        var show = Items.Count == 0 && !IsLoading;
+        var show = Items.Count == 0;
+        EmptyBusy = show && IsLoading;
         EmptyVisibility = show ? Visibility.Visible : Visibility.Collapsed;
         OnPropertyChanged(nameof(EmptyActionVisibility));
         OnPropertyChanged(nameof(EmptyClearVisibility));
         OnPropertyChanged(nameof(EmptyActionText));
         if (!show) return;
+
+        if (EmptyBusy)
+        {
+            EmptyTitle = "正在加载素材…";
+            EmptyCaption = "首次加载或刷新需要一点时间，请稍候。";
+            return;
+        }
 
         if (TotalCount == 0)
         {

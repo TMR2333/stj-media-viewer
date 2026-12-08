@@ -1017,6 +1017,7 @@
                       Visibility="{x:Bind ViewModel.EmptyVisibility, Mode=OneWay}"
                       Background="{ThemeResource AppTransparentBrush}">
                     <uic:EmptyState Glyph="&#xE8B7;"
+                                    IsBusy="{x:Bind ViewModel.EmptyBusy, Mode=OneWay}"
                                     Title="{x:Bind ViewModel.EmptyTitle, Mode=OneWay}"
                                     Description="{x:Bind ViewModel.EmptyCaption, Mode=OneWay}"
                                     ActionText="{x:Bind ViewModel.EmptyActionText, Mode=OneWay}"

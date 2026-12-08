@@ -31,10 +31,34 @@ public sealed partial class EmptyState : UserControl
     public static readonly DependencyProperty ActionCommandProperty = DependencyProperty.Register(
         nameof(ActionCommand), typeof(ICommand), typeof(EmptyState), new PropertyMetadata(null));
 
+    public static readonly DependencyProperty IsBusyProperty = DependencyProperty.Register(
+        nameof(IsBusy), typeof(bool), typeof(EmptyState), new PropertyMetadata(false, OnBusyChanged));
+
     public EmptyState()
     {
         InitializeComponent();
         ApplyGlyph();
+        ApplyAction();
+        ApplyBusy();
+    }
+
+    /// <summary>加载中：显示转圈，隐藏图标与操作按钮。</summary>
+    public bool IsBusy
+    {
+        get => (bool)GetValue(IsBusyProperty);
+        set => SetValue(IsBusyProperty, value);
+    }
+
+    private static void OnBusyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((EmptyState)d).ApplyBusy();
+
+    private void ApplyBusy()
+    {
+        var busy = IsBusy;
+        BusyRing.IsActive = busy;
+        BusyRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        if (busy) StateGlyph.Visibility = Visibility.Collapsed;
+        else ApplyGlyph();
         ApplyAction();
     }
 
@@ -100,7 +124,7 @@ public sealed partial class EmptyState : UserControl
         var text = ActionText;
         var hasAction = !string.IsNullOrWhiteSpace(text);
         ActionButton.Content = hasAction ? text : string.Empty;
-        ActionButton.Visibility = hasAction ? Visibility.Visible : Visibility.Collapsed;
+        ActionButton.Visibility = hasAction && !IsBusy ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ActionButton_Click(object sender, RoutedEventArgs e)
