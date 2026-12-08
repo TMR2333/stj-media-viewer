@@ -503,11 +503,12 @@
                                                        ToolTipService.ToolTip="{x:Bind FullTitle, Mode=OneWay}"
                                                        Tapped="Tab_Tapped" Tag="{x:Bind}" />
                                             <Button Grid.Column="1"
-                                                    Style="{ThemeResource AppSubtleButtonStyle}"
-                                                    Padding="4,0,4,0" MinHeight="20" MinWidth="20"
+                                                    Background="Transparent" BorderThickness="0"
+                                                    Padding="2" MinHeight="16" MinWidth="16"
+                                                    Visibility="{x:Bind CloseVisibility, Mode=OneWay}"
                                                     Click="TabClose_Click" Tag="{x:Bind}"
                                                     ToolTipService.ToolTip="关闭标签页">
-                                                <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                                <FontIcon Glyph="&#xE711;" FontSize="9" />
                                             </Button>
                                             <Border Grid.Column="2" Width="7" Background="Transparent"
                                                     PointerPressed="TabResizeStart" PointerMoved="TabResizeMove"
@@ -760,8 +761,10 @@
             <Border x:Name="FilterHost"
                     Grid.Column="0"
                     Background="{ThemeResource AppSurfaceBrush}"
-                    BorderBrush="{ThemeResource AppDividerBrush}"
-                    BorderThickness="0,0,1,0">
+                    BorderBrush="{ThemeResource AppCardStrokeBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource AppRadiusMedium}"
+                    Margin="8,6,4,6">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

@@ -63,6 +63,13 @@ public sealed class MediaTabItem : System.ComponentModel.INotifyPropertyChanged
         set { _width = double.IsNaN(value) ? double.NaN : Math.Clamp(value, 90, 520); PropertyChanged?.Invoke(this, new(nameof(Width))); }
     }
 
+    private Microsoft.UI.Xaml.Visibility _closeVisibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+    public Microsoft.UI.Xaml.Visibility CloseVisibility
+    {
+        get => _closeVisibility;
+        set { _closeVisibility = value; PropertyChanged?.Invoke(this, new(nameof(CloseVisibility))); }
+    }
+
     private string _fullTitle = "所有素材";
     public string FullTitle
     {
@@ -829,6 +836,13 @@ public sealed partial class LibraryPage : Page
     //  工具条
     // ==================================================================================
     // ===================== 标签页 =====================
+    /// <summary>只有一个标签时隐藏关闭按钮。</summary>
+    private void RefreshCloseButtons()
+    {
+        var visibility = Tabs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var t in Tabs) t.CloseVisibility = visibility;
+    }
+
     private void InitializeTabsIfNeeded()
     {
         if (Tabs.Count > 0) return;
@@ -837,6 +851,7 @@ public sealed partial class LibraryPage : Page
         Tabs.Add(tab);
         tab.IsActive = true;
         _activeTab = tab;
+        RefreshCloseButtons();
     }
 
     private string CurrentTabTitle()
@@ -907,6 +922,7 @@ public sealed partial class LibraryPage : Page
         if ((sender as FrameworkElement)?.Tag is not MediaTabItem tab) return;
         CaptureActiveTab();
         Tabs.Remove(tab);
+        RefreshCloseButtons();
         if (Tabs.Count == 0)
         {
             var fresh = new MediaTabItem { Title = "所有素材" };
@@ -924,6 +940,7 @@ public sealed partial class LibraryPage : Page
         var tab = new MediaTabItem { Title = UniqueTabTitle(CurrentTabTitle()) };
         tab.State = CloneState(ViewModel.CaptureViewState());
         Tabs.Add(tab);
+        RefreshCloseButtons();
         ActivateTab(tab);
     }
 
