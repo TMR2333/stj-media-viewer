@@ -309,15 +309,49 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty] private string _mergeGroupBannerText = "";
     [ObservableProperty] private Visibility _mergeGroupBannerVisibility = Visibility.Collapsed;
 
-    /// <summary>把当前视图状态压栈（打开合并组之前调用）。</summary>
-    public void PushViewState()
+    /// <summary>抓取当前视图状态快照（标签页用）。</summary>
+    public LibraryViewState CaptureViewState()
     {
         var groups = new Dictionary<FilterGroupKind, HashableStringSet>();
         foreach (var group in Groups)
             groups[group.Kind] = new HashableStringSet(group.SelectedIds);
-        _viewStates.Push(new LibraryViewState(
+        return new LibraryViewState(
             groups, Scope, OnlyRaw, OnlyLog, OnlyColored, OnlyUncolored,
-            ShellViewModel.Shared.SearchText ?? ""));
+            ShellViewModel.Shared.SearchText ?? "");
+    }
+
+    /// <summary>应用一个视图状态快照（标签页切换用）。</summary>
+    public void ApplyViewState(LibraryViewState state)
+    {
+        _suppressRefresh = true;
+        try
+        {
+            Scope = state.Scope;
+            OnPropertyChanged(nameof(Scope));
+            OnPropertyChanged(nameof(ScopeTitle));
+            foreach (var group in Groups)
+            {
+                group.ClearSilently();
+                if (!state.Groups.TryGetValue(group.Kind, out var ids)) continue;
+                foreach (var option in group.Options)
+                    if (ids.Contains(option.Id)) option.SetSelectedSilently(true);
+            }
+            OnlyRaw = state.OnlyRaw;
+            OnlyLog = state.OnlyLog;
+            OnlyColored = state.OnlyColored;
+            OnlyUncolored = state.OnlyUncolored;
+            ShellViewModel.Shared.SearchText = state.SearchText;
+        }
+        finally { _suppressRefresh = false; }
+        UpdateActiveFilterSummary();
+        UpdateKindChipVisibility();
+        RequestRefresh(immediate: true);
+    }
+
+    /// <summary>把当前视图状态压栈（打开合并组之前调用）。</summary>
+    public void PushViewState()
+    {
+        _viewStates.Push(CaptureViewState());
         OnPropertyChanged(nameof(CanGoBack));
     }
 

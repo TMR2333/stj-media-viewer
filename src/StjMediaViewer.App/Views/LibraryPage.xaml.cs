@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,6 +21,42 @@ namespace StjMediaViewer.App.Views;
 /// 状态全部放在 <see cref="LibraryViewModel.Shared"/> 里（换皮肤会重建页面），
 /// 页面只负责把 UI 事件翻译成 ViewModel 调用。
 /// </summary>
+/// <summary>一个标签页：保存筛选/搜索快照，切换时整体恢复。</summary>
+public sealed class MediaTabItem : System.ComponentModel.INotifyPropertyChanged
+{
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    private string _title = "";
+    private bool _isActive;
+    private Microsoft.UI.Xaml.Media.Brush _background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+
+    public string Title
+    {
+        get => _title;
+        set { _title = value; PropertyChanged?.Invoke(this, new(nameof(Title))); }
+    }
+
+    public bool IsActive
+    {
+        get => _isActive;
+        set
+        {
+            _isActive = value;
+            Background = value
+                ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(38, 255, 255, 255))
+                : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            PropertyChanged?.Invoke(this, new(nameof(IsActive)));
+        }
+    }
+
+    public Microsoft.UI.Xaml.Media.Brush Background
+    {
+        get => _background;
+        private set { _background = value; PropertyChanged?.Invoke(this, new(nameof(Background))); }
+    }
+
+    public LibraryViewModel.LibraryViewState State { get; set; } = null!;
+}
+
 public sealed partial class LibraryPage : Page
 {
     private static string _density = "medium";
@@ -29,6 +66,11 @@ public sealed partial class LibraryPage : Page
     private bool _initializedOnce;
     private ScrollViewer? _listScrollViewer;
     private readonly List<ScrollViewer> _trackedScrollViewers = new();
+
+    /// <summary>标签页集合（默认「所有素材」）。</summary>
+    public ObservableCollection<MediaTabItem> Tabs { get; } = new();
+
+    private MediaTabItem? _activeTab;
 
     public LibraryPage()
     {
@@ -98,6 +140,7 @@ public sealed partial class LibraryPage : Page
             _ = DemoOriginAsync();
 
         AttachEvents();
+        InitializeTabsIfNeeded();
         _density = DensityFromSettings();
         AppEvents.DensityChanged += OnDensityChangedExternal;
         ApplyDensity(_density);
@@ -768,6 +811,153 @@ public sealed partial class LibraryPage : Page
     // ==================================================================================
     //  工具条
     // ==================================================================================
+    // ===================== 标签页 =====================
+    private void InitializeTabsIfNeeded()
+    {
+        if (Tabs.Count > 0) return;
+        var tab = new MediaTabItem { Title = "所有素材" };
+        tab.State = ViewModel.CaptureViewState();
+        Tabs.Add(tab);
+        tab.IsActive = true;
+        _activeTab = tab;
+    }
+
+    private void CaptureActiveTab()
+    {
+        if (_activeTab is not null) _activeTab.State = ViewModel.CaptureViewState();
+    }
+
+    private void ActivateTab(MediaTabItem tab)
+    {
+        foreach (var t in Tabs) t.IsActive = ReferenceEquals(t, tab);
+        _activeTab = tab;
+        if (tab.State is not null) ViewModel.ApplyViewState(tab.State);
+    }
+
+    private void Tab_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not MediaTabItem tab || ReferenceEquals(tab, _activeTab)) return;
+        CaptureActiveTab();
+        ActivateTab(tab);
+    }
+
+    private void TabClose_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not MediaTabItem tab) return;
+        CaptureActiveTab();
+        Tabs.Remove(tab);
+        if (Tabs.Count == 0)
+        {
+            var fresh = new MediaTabItem { Title = "所有素材" };
+            fresh.State = ViewModel.CaptureViewState();
+            Tabs.Add(fresh);
+            ActivateTab(fresh);
+            return;
+        }
+        if (ReferenceEquals(tab, _activeTab)) ActivateTab(Tabs[^1]);
+    }
+
+    private void TabAdd_Click(object sender, RoutedEventArgs e)
+    {
+        CaptureActiveTab();
+        var tab = new MediaTabItem { Title = $"标签 {Tabs.Count + 1}" };
+        tab.State = CloneState(ViewModel.CaptureViewState());
+        Tabs.Add(tab);
+        ActivateTab(tab);
+    }
+
+    private void NextTab_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender,
+        Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (Tabs.Count < 2) return;
+        var index = _activeTab is null ? 0 : Math.Max(0, Tabs.IndexOf(_activeTab));
+        CaptureActiveTab();
+        ActivateTab(Tabs[(index + 1) % Tabs.Count]);
+        args.Handled = true;
+    }
+
+    private void FilterOption_DragStarting(UIElement sender, DragStartingEventArgs args)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not FilterOptionViewModel option) return;
+        args.Data.SetText($"{option.Owner.Kind}|{option.Id}|{option.Display}");
+        args.Data.RequestedOperation = DataPackageOperation.Copy;
+    }
+
+    private void Tab_DragOver(object sender, DragEventArgs e)
+    {
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.Handled = true;
+    }
+
+    private void TabStrip_DragOver(object sender, DragEventArgs e) => Tab_DragOver(sender, e);
+
+    private async void Tab_Drop(object sender, DragEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not MediaTabItem tab) return;
+        var payload = await TryReadDragAsync(e);
+        if (payload is null) return;
+        var (kind, id, display) = payload.Value;
+        CaptureActiveTab();
+        var state = CloneState(tab.State ?? ViewModel.CaptureViewState());
+        AddOptionToState(state, kind, id);
+        tab.State = state;
+        tab.Title = display;
+        if (ReferenceEquals(tab, _activeTab)) ViewModel.ApplyViewState(state);
+        else ActivateTab(tab);
+        e.Handled = true;
+    }
+
+    private async void TabStrip_Drop(object sender, DragEventArgs e)
+    {
+        var payload = await TryReadDragAsync(e);
+        if (payload is null) return;
+        var (kind, id, display) = payload.Value;
+        CaptureActiveTab();
+        var tab = new MediaTabItem { Title = display };
+        var state = CloneState(ViewModel.CaptureViewState());
+        AddOptionToState(state, kind, id);
+        tab.State = state;
+        Tabs.Add(tab);
+        ActivateTab(tab);
+        e.Handled = true;
+    }
+
+    private static async Task<(FilterGroupKind Kind, string Id, string Display)?> TryReadDragAsync(DragEventArgs e)
+    {
+        try
+        {
+            var text = await e.DataView.GetTextAsync();
+            var parts = text.Split('|');
+            if (parts.Length < 3) return null;
+            if (!Enum.TryParse<FilterGroupKind>(parts[0], out var kind)) return null;
+            return (kind, parts[1], parts[2]);
+        }
+        catch { return null; }
+    }
+
+    private static LibraryViewModel.LibraryViewState CloneState(LibraryViewModel.LibraryViewState source)
+    {
+        var groups = new Dictionary<FilterGroupKind, LibraryViewModel.HashableStringSet>();
+        foreach (var pair in source.Groups)
+        {
+            var set = new LibraryViewModel.HashableStringSet();
+            foreach (var v in pair.Value) set.Add(v);
+            groups[pair.Key] = set;
+        }
+        return new LibraryViewModel.LibraryViewState(groups, source.Scope, source.OnlyRaw, source.OnlyLog,
+            source.OnlyColored, source.OnlyUncolored, source.SearchText);
+    }
+
+    private static void AddOptionToState(LibraryViewModel.LibraryViewState state, FilterGroupKind kind, string id)
+    {
+        if (!state.Groups.TryGetValue(kind, out var set))
+        {
+            set = new LibraryViewModel.HashableStringSet();
+            state.Groups[kind] = set;
+        }
+        set.Add(id);
+    }
+
     private void ClearFilters_Click(object sender, RoutedEventArgs e)
     {
         // 清空筛选同时清掉顶栏搜索框（两处状态必须同步，否则用户会看到"残留搜索词"）。

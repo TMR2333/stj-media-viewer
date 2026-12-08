@@ -5,10 +5,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:uic="using:StjMediaViewer.App.Controls"
     xmlns:vm="using:StjMediaViewer.App.ViewModels"
+    xmlns:local="using:StjMediaViewer.App.Views"
     xmlns:views="using:StjMediaViewer.App.Views"
     Background="{ThemeResource AppTransparentBrush}"
     NavigationCacheMode="Required"
     SizeChanged="Page_SizeChanged">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Modifiers="Menu" Key="Tab" Invoked="NextTab_Invoked" />
+        <KeyboardAccelerator Modifiers="Control" Key="Tab" Invoked="NextTab_Invoked" />
+    </Page.KeyboardAccelerators>
 
     <Page.Resources>
         <!-- ================= 列表容器：去掉默认内边距，卡片自己控制留白 ================= -->
@@ -395,6 +401,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -682,7 +689,55 @@
         <!-- ==================================================================
              三栏：筛选栏 / 网格 / 检视面板
              ================================================================== -->
-        <Grid Grid.Row="1">
+        <!-- 标签页栏：类似资源管理器；筛选项可拖到标签上 -->
+        <Border Grid.Row="1"
+                Background="{ThemeResource AppSurfaceAltBrush}"
+                BorderBrush="{ThemeResource AppDividerBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="10,6,10,0"
+                AllowDrop="True" DragOver="TabStrip_DragOver" Drop="TabStrip_Drop">
+            <ScrollViewer HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <ItemsControl ItemsSource="{x:Bind Tabs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:MediaTabItem">
+                                <Border Background="{x:Bind Background, Mode=OneWay}"
+                                        CornerRadius="6,6,0,0"
+                                        Padding="10,4,6,4"
+                                        Margin="0,0,0,-1"
+                                        AllowDrop="True" DragOver="Tab_DragOver" Drop="Tab_Drop"
+                                        Tag="{x:Bind}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="{x:Bind Title, Mode=OneWay}"
+                                                   Style="{ThemeResource AppCaptionTextStyle}"
+                                                   VerticalAlignment="Center"
+                                                   Tapped="Tab_Tapped" Tag="{x:Bind}" />
+                                        <Button Style="{ThemeResource AppSubtleButtonStyle}"
+                                                Padding="4,0,4,0" MinHeight="20" MinWidth="20"
+                                                Click="TabClose_Click" Tag="{x:Bind}"
+                                                ToolTipService.ToolTip="关闭标签页">
+                                            <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="8,2,8,2" MinHeight="26"
+                            Click="TabAdd_Click" ToolTipService.ToolTip="新建标签页（当前筛选）">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                    </Button>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="FilterColumn" Width="248" />
                 <ColumnDefinition Width="*" />
@@ -768,6 +823,8 @@
                                                 <DataTemplate x:DataType="vm:FilterOptionViewModel">
                                                     <Button Style="{StaticResource FilterRowButtonStyle}"
                                                             Click="FilterOption_Click"
+                                                            CanDrag="True"
+                                                            DragStarting="FilterOption_DragStarting"
                                                             Opacity="{x:Bind RowOpacity, Mode=OneWay}">
                                                         <Grid>
                                                             <!-- 选中色块满铺整行（与按钮 hover 底严格重合），内容再内缩 -->

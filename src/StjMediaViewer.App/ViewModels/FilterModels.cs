@@ -46,6 +46,8 @@ public sealed partial class FilterOptionViewModel : ObservableObject
         Count = count;
     }
 
+    public FilterGroupViewModel Owner => _owner;
+
     public string Id { get; }
     public string Display { get; set; }
     public string Hint { get; set; } = "";
