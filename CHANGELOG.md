@@ -7,6 +7,12 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.55.0 — 2026-12-08
+
+- 自定义字体真正全局：视觉树遍历不再跳过显式设过字体的控件（图标字体除外），并为 TextBlock/Button/TextBox/ComboBox 等注册隐式字体样式，对话框、弹出层也生效；
+- 统一工具条控件字重/字号（Compact 按钮与开关 30 高、字重 Normal、圆角统一），解决同一行按钮字体不一致；
+- 标签页增高到 32、圆角由 6 缩小到 3。
+
 ## v1.54.0 — 2026-12-08
 
 - 设置页改为 WinUI Gallery 式布局：左侧分类导航（自动按卡片标题生成）+ 右侧内容，点击分类平滑滚动到对应分区；

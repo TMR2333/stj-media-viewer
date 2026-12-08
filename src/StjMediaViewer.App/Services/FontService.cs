@@ -1,6 +1,7 @@
 using Windows.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Win32;
 using StjMediaViewer.Core.Models;
@@ -137,6 +138,15 @@ public sealed class FontService
 
     // ---------------- 全局生效：视觉树遍历 + 隐式样式 + 字重自适应 ----------------
 
+    private static bool IsIconFamily(FontFamily? family)
+    {
+        var name = family?.Source ?? "";
+        return name.Contains("Segoe Fluent Icons", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Segoe MDL2", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Cascadia", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Consolas", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static readonly string[] WeightStyleNames =
     {
         "Thin", "ExtraLight", "UltraLight", "Light", "SemiLight", "Regular", "Normal",
@@ -216,14 +226,14 @@ public sealed class FontService
 
             if (node is TextBlock text)
             {
-                if (text.ReadLocalValue(TextBlock.FontFamilyProperty) == DependencyProperty.UnsetValue)
+                if (!IsIconFamily(text.FontFamily))
                     text.FontFamily = new FontFamily(CurrentBodyFamily);
                 if (text.FontWeight.Weight != 400)
                     text.FontWeight = new FontWeight { Weight = ResolveWeight(text.FontWeight.Weight) };
             }
             else if (node is Control control)
             {
-                if (control.ReadLocalValue(Control.FontFamilyProperty) == DependencyProperty.UnsetValue)
+                if (!IsIconFamily(control.FontFamily))
                     control.FontFamily = new FontFamily(CurrentBodyFamily);
                 if (control is ContentControl cc && cc.FontWeight.Weight != 400)
                     cc.FontWeight = new FontWeight { Weight = ResolveWeight(cc.FontWeight.Weight) };
@@ -244,6 +254,18 @@ public sealed class FontService
             var style = new Style(typeof(TextBlock));
             style.Setters.Add(new Setter(TextBlock.FontFamilyProperty, new FontFamily(body)));
             app.Resources[typeof(TextBlock)] = style;
+
+            // 其余常用控件也注册隐式字体：对话框/弹出层没有走视觉树遍历时同样生效
+            foreach (var type in new[]
+                     {
+                         typeof(Button), typeof(ToggleButton), typeof(TextBox), typeof(PasswordBox),
+                         typeof(ComboBox), typeof(CheckBox), typeof(RadioButton),
+                     })
+            {
+                var controlStyle = new Style(type);
+                controlStyle.Setters.Add(new Setter(Control.FontFamilyProperty, new FontFamily(body)));
+                app.Resources[type] = controlStyle;
+            }
         }
         catch (Exception ex)
         {

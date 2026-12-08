@@ -60,11 +60,13 @@
             <!-- 静止态给一圈很淡的圆角边框，选中态换成强调色（不是无边框纯文字） -->
             <Setter Property="BorderBrush" Value="{ThemeResource AppCardStrokeBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusSmall}" />
-            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusMedium}" />
+            <Setter Property="MinHeight" Value="30" />
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Padding" Value="9,2,9,2" />
+            <Setter Property="Padding" Value="10,3,10,3" />
+            <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
             <Setter Property="FontSize" Value="{ThemeResource AppFontCaptionSize}" />
+            <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="Foreground" Value="{ThemeResource TextSecondaryBrush}" />
             <Setter Property="UseSystemFocusVisuals" Value="False" />
             <Setter Property="Template">
@@ -145,11 +147,13 @@
             <Setter Property="Background" Value="{ThemeResource AppTransparentBrush}" />
             <Setter Property="BorderBrush" Value="{ThemeResource AppCardStrokeBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusSmall}" />
-            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusMedium}" />
+            <Setter Property="MinHeight" Value="30" />
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Padding" Value="9,2,9,2" />
+            <Setter Property="Padding" Value="10,3,10,3" />
+            <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
             <Setter Property="FontSize" Value="{ThemeResource AppFontCaptionSize}" />
+            <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="Foreground" Value="{ThemeResource TextSecondaryBrush}" />
         </Style>
 
@@ -479,8 +483,9 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="local:MediaTabItem">
                                     <Border Background="{x:Bind Background, Mode=OneWay}"
-                                            CornerRadius="6,6,0,0"
-                                            Padding="10,4,6,4"
+                                            CornerRadius="3,3,0,0"
+                                            Padding="10,6,6,6"
+                                            MinHeight="32"
                                             MinWidth="90"
                                             MaxWidth="280"
                                             Width="{x:Bind Width, Mode=OneWay}"
