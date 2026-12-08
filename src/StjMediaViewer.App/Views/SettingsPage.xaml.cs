@@ -60,11 +60,47 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private void SettingsSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        try
+        {
+            var query = SettingsSearch.Text?.Trim() ?? "";
+            if (_settingsSections.Count == 0) return;
+
+            if (query.Length == 0)
+            {
+                SettingsNav.ItemsSource = _settingsSections
+                    .OfType<Controls.SectionCard>().Select(c => c.Header).ToList();
+                foreach (var c in _settingsSections) c.Visibility = Visibility.Visible;
+                return;
+            }
+
+            var matched = _settingsSections
+                .Where(c => c is Controls.SectionCard card &&
+                            (card.Header?.Contains(query, StringComparison.OrdinalIgnoreCase) == true ||
+                             card.Subtitle?.Contains(query, StringComparison.OrdinalIgnoreCase) == true))
+                .Select(c => (Controls.SectionCard)c)
+                .ToList();
+
+            foreach (var c in _settingsSections)
+                c.Visibility = matched.Contains(c) ? Visibility.Visible : Visibility.Collapsed;
+
+            SettingsNav.ItemsSource = matched.Select(c => c.Header).ToList();
+            if (matched.Count > 0) SettingsNav.SelectedIndex = 0;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("搜索设置失败", ex);
+        }
+    }
+
     private void SettingsNav_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         var index = SettingsNav.SelectedIndex;
-        if (index < 0 || index >= _settingsSections.Count) return;
-        var card = _settingsSections[index];
+        if (index < 0) return;
+        var visible = _settingsSections.Where(c => c.Visibility == Visibility.Visible).ToList();
+        if (index >= visible.Count) return;
+        var card = visible[index];
         try
         {
             var point = card.TransformToVisual(PageContent).TransformPoint(new Windows.Foundation.Point(0, 0));
