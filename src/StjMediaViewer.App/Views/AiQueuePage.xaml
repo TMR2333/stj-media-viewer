@@ -118,10 +118,7 @@
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Background="{ThemeResource AccentSubtleBrush}"
-                                BorderBrush="{ThemeResource AccentBorderBrush}"
-                                Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="14,2,14,2" MinHeight="32"
+                        <Button Style="{ThemeResource AppPrimaryButtonStyle}"
                                 Click="Start_Click"
                                 Visibility="{x:Bind ViewModel.StartVisibility, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="6">

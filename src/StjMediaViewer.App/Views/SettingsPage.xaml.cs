@@ -101,11 +101,11 @@ public sealed partial class SettingsPage : Page
                 .Select(c => (Controls.SectionCard)c)
                 .ToList();
 
-            foreach (var c in _settingsSections)
-                c.Visibility = matched.Contains(c) ? Visibility.Visible : Visibility.Collapsed;
-
             SettingsNav.ItemsSource = matched.Select(c => new SettingsNavEntry(c.Header, GlyphFor(c.Header))).ToList();
+            foreach (var c in _settingsSections)
+                c.Visibility = matched.Count > 0 && ReferenceEquals(c, matched[0]) ? Visibility.Visible : Visibility.Collapsed;
             if (matched.Count > 0) SettingsNav.SelectedIndex = 0;
+            PageScroll.ChangeView(null, 0, null, disableAnimation: true);
         }
         catch (Exception ex)
         {
@@ -117,15 +117,21 @@ public sealed partial class SettingsPage : Page
     {
         var index = SettingsNav.SelectedIndex;
         if (index < 0) return;
-        var visible = _settingsSections.Where(c => c.Visibility == Visibility.Visible).ToList();
+        var visible = _settingsSections.Where(c => c.Visibility != Visibility.Collapsed || true).ToList();
         if (index >= visible.Count) return;
         var card = visible[index];
+
+        // Gallery 式面板切换：只显示选中的分区，其余隐藏；顶部对齐
         try
         {
-            var point = card.TransformToVisual(PageContent).TransformPoint(new Windows.Foundation.Point(0, 0));
-            PageScroll.ChangeView(null, Math.Max(0, point.Y - 8), null, disableAnimation: false);
+            foreach (var section in _settingsSections)
+                section.Visibility = ReferenceEquals(section, card) ? Visibility.Visible : Visibility.Collapsed;
+            PageScroll.ChangeView(null, 0, null, disableAnimation: true);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Log.Warn("切换设置分区失败", ex);
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

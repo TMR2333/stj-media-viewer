@@ -372,7 +372,7 @@
                                Foreground="{ThemeResource TextSecondaryBrush}" />
                 </StackPanel>
                 <Button Grid.Column="1"
-                        Style="{ThemeResource AppSubtleButtonStyle}" Padding="14,4,14,4" MinHeight="32"
+                        Style="{ThemeResource AppPrimaryButtonStyle}"
                         Click="Apply_Click">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE73E;" FontSize="{ThemeResource AppFontCaptionSize}" />
