@@ -17,6 +17,9 @@
     </Page.KeyboardAccelerators>
 
     <Page.Resources>
+        <Style x:Key="CompactMenuPresenterStyle" TargetType="MenuFlyoutPresenter">
+            <Setter Property="Padding" Value="4,6,4,6" />
+        </Style>
         <!-- ================= 列表容器：去掉默认内边距，卡片自己控制留白 ================= -->
         <Style x:Key="AssetItemStyle" TargetType="ListViewItem">
             <Setter Property="Padding" Value="0" />
@@ -482,16 +485,18 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="local:MediaTabItem">
-                                    <Border Background="{x:Bind Background, Mode=OneWay}"
-                                            CornerRadius="3,3,0,0"
-                                            Padding="10,6,6,6"
+                                    <Border Background="{ThemeResource AppSurfaceAltBrush}"
+                                            BorderBrush="{ThemeResource AppStrokeBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="{ThemeResource AppRadiusMedium}"
+                                            Padding="10,4,4,4"
                                             MinHeight="32"
                                             MinWidth="90"
                                             MaxWidth="280"
                                             Width="{x:Bind Width, Mode=OneWay}"
                                             CanDrag="True"
                                             DragStarting="TabDragStarting"
-                                            Margin="0,0,0,-1"
+                                            Margin="0,0,2,0"
                                             AllowDrop="True" DragOver="Tab_DragOver" Drop="Tab_Drop"
                                             Tag="{x:Bind}">
                                         <Grid ColumnSpacing="6">
@@ -540,7 +545,8 @@
                                 HorizontalContentAlignment="Left"
                                 ToolTipService.ToolTip="文件视图（网格 / 画廊 / 时间线 / 地图）与显示密度">
                             <DropDownButton.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft"
+                                            MenuFlyoutPresenterStyle="{StaticResource CompactMenuPresenterStyle}">
                                     <MenuFlyoutItem Text="网格视图" Tag="grid" Click="ViewMenu_Click">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A9;" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
@@ -630,7 +636,8 @@
                                 Style="{ThemeResource AppToolbarDropDownStyle}"
                             ToolTipService.ToolTip="查重 / 合集 / 合并 / 删除废片 / 批量填写">
                         <DropDownButton.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyout Placement="BottomEdgeAlignedRight"
+                                        MenuFlyoutPresenterStyle="{StaticResource CompactMenuPresenterStyle}">
                                 <MenuFlyoutItem Text="查重" Click="Duplicates_Click">
                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
