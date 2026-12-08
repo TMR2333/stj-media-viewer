@@ -53,6 +53,7 @@
                         <DataTemplate x:DataType="local:SettingsNavEntry">
                             <StackPanel Orientation="Horizontal" Spacing="10" Padding="2,3">
                                 <FontIcon Glyph="{x:Bind Glyph}" FontSize="16"
+                                          FontFamily="{ThemeResource AppIconFontFamily}"
                                           Foreground="{ThemeResource TextSecondaryBrush}" />
                                 <TextBlock Text="{x:Bind Title}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />

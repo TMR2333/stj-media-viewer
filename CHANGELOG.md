@@ -7,6 +7,11 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.71.0 — 2026-12-09（本地构建，暂未上传）
+
+- 设置左侧导航图标：改为直接取每张分区卡片自带的 Glyph，图标与右侧卡片标题一致；导航 FontIcon 指定 Fluent 图标字体，并在标题猜图分支补齐 LUT / 设备 / 工具链 / 迁移 等。
+- 主按钮（全部保存等）适配暗色：改用主题自适应 `TextOnAccentBrush` 前景色，自绘 Normal / PointerOver / Pressed / Disabled 状态，暗色下不再出现浅蓝底白字的低对比。
+
 ## v1.70.0 — 2026-12-09（本地构建，暂未上传）
 
 - 加载态统一：`EmptyState` 新增 `IsBusy`，素材库首屏加载时在空白区显示转圈与"正在加载素材…"，不再只有顶部 2px 细条；空状态/加载态由同一控件承载。

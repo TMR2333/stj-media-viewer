@@ -42,7 +42,7 @@ public sealed partial class SettingsPage : Page
             Collect(PageContent);
             SettingsNav.ItemsSource = _settingsSections
                 .OfType<Controls.SectionCard>()
-                .Select(c => new SettingsNavEntry(c.Header, GlyphFor(c.Header)))
+                .Select(c => new SettingsNavEntry(c.Header, CardGlyphOf(c)))
                 .ToList();
             if (SettingsNav.Items.Count > 0) SettingsNav.SelectedIndex = 0;
 
@@ -63,9 +63,21 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    /// <summary>优先用 SectionCard 自带的图标，保证左侧导航与卡片标题图标一致。</summary>
+    private static string CardGlyphOf(Controls.SectionCard card)
+    {
+        var glyph = card.Glyph;
+        return string.IsNullOrWhiteSpace(glyph) ? GlyphFor(card.Header) : glyph;
+    }
+
     private static string GlyphFor(string header)
     {
         var h = header ?? "";
+        if (h.Contains("LUT", StringComparison.OrdinalIgnoreCase)) return "\uE790";
+        if (h.Contains("设备")) return "\uE7F8";
+        if (h.Contains("工具") || h.Contains("缓存")) return "\uE90F";
+        if (h.Contains("迁移") || h.Contains("备份")) return "\uE8F1";
+        if (h.Contains("声音") || h.Contains("音频")) return "\uE8D6";
         if (h.Contains("AI", StringComparison.OrdinalIgnoreCase)) return "\uE9D2";
         if (h.Contains("字体") || h.Contains("外观") || h.Contains("界面")) return "\uE8D2";
         if (h.Contains("地图") || h.Contains("定位")) return "\uE707";
@@ -88,7 +100,7 @@ public sealed partial class SettingsPage : Page
             {
                 SettingsNav.ItemsSource = _settingsSections
                     .OfType<Controls.SectionCard>()
-                    .Select(c => new SettingsNavEntry(c.Header, GlyphFor(c.Header)))
+                    .Select(c => new SettingsNavEntry(c.Header, CardGlyphOf(c)))
                     .ToList();
                 foreach (var c in _settingsSections) c.Visibility = Visibility.Visible;
                 return;
@@ -101,7 +113,7 @@ public sealed partial class SettingsPage : Page
                 .Select(c => (Controls.SectionCard)c)
                 .ToList();
 
-            SettingsNav.ItemsSource = matched.Select(c => new SettingsNavEntry(c.Header, GlyphFor(c.Header))).ToList();
+            SettingsNav.ItemsSource = matched.Select(c => new SettingsNavEntry(c.Header, CardGlyphOf(c))).ToList();
             foreach (var c in _settingsSections)
                 c.Visibility = matched.Count > 0 && ReferenceEquals(c, matched[0]) ? Visibility.Visible : Visibility.Collapsed;
             if (matched.Count > 0) SettingsNav.SelectedIndex = 0;
