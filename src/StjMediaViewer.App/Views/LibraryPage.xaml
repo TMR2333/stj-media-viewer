@@ -468,6 +468,8 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Grid AllowDrop="True" DragOver="TabBlank_DragOver" Drop="TabBlank_Drop"
+                              MinWidth="40" VerticalAlignment="Center">
                         <ItemsControl ItemsSource="{x:Bind Tabs}" VerticalAlignment="Center">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -479,7 +481,8 @@
                                     <Border Background="{x:Bind Background, Mode=OneWay}"
                                             CornerRadius="6,6,0,0"
                                             Padding="10,4,6,4"
-                                            MinWidth="120"
+                                            MinWidth="90"
+                                            MaxWidth="280"
                                             Width="{x:Bind Width, Mode=OneWay}"
                                             CanDrag="True"
                                             DragStarting="TabDragStarting"
@@ -496,7 +499,8 @@
                                                        Style="{ThemeResource AppCaptionTextStyle}"
                                                        VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis"
-                                                       MaxWidth="220"
+                                                       TextWrapping="NoWrap"
+                                                       ToolTipService.ToolTip="{x:Bind FullTitle, Mode=OneWay}"
                                                        Tapped="Tab_Tapped" Tag="{x:Bind}" />
                                             <Button Grid.Column="1"
                                                     Style="{ThemeResource AppSubtleButtonStyle}"
@@ -505,14 +509,20 @@
                                                     ToolTipService.ToolTip="关闭标签页">
                                                 <FontIcon Glyph="&#xE711;" FontSize="10" />
                                             </Button>
-                                            <Border Grid.Column="2" Width="6" Background="Transparent"
+                                            <Border Grid.Column="2" Width="7" Background="Transparent"
                                                     PointerPressed="TabResizeStart" PointerMoved="TabResizeMove"
-                                                    PointerReleased="TabResizeEnd" PointerCanceled="TabResizeEnd" />
+                                                    PointerReleased="TabResizeEnd" PointerCanceled="TabResizeEnd"
+                                                    ToolTipService.ToolTip="拖动调整标签宽度">
+                                                <Border Width="1" Margin="0,3"
+                                                        Background="{ThemeResource AppDividerBrush}"
+                                                        HorizontalAlignment="Center" />
+                                            </Border>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </Grid>
                         <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="8,2,8,2" MinHeight="26"
                                 Click="TabAdd_Click" ToolTipService.ToolTip="新建标签页（当前筛选）">
                             <FontIcon Glyph="&#xE710;" FontSize="12" />

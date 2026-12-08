@@ -56,11 +56,18 @@ public sealed class MediaTabItem : System.ComponentModel.INotifyPropertyChanged
 
     public Guid Id { get; } = Guid.NewGuid();
 
-    private double _width = 190;
+    private double _width = double.NaN;   // NaN = 自适应内容宽度
     public double Width
     {
         get => _width;
-        set { _width = Math.Clamp(value, 120, 520); PropertyChanged?.Invoke(this, new(nameof(Width))); }
+        set { _width = double.IsNaN(value) ? double.NaN : Math.Clamp(value, 90, 520); PropertyChanged?.Invoke(this, new(nameof(Width))); }
+    }
+
+    private string _fullTitle = "所有素材";
+    public string FullTitle
+    {
+        get => _fullTitle;
+        set { _fullTitle = value; PropertyChanged?.Invoke(this, new(nameof(FullTitle))); }
     }
 
     public LibraryViewModel.LibraryViewState State { get; set; } = null!;
@@ -825,7 +832,7 @@ public sealed partial class LibraryPage : Page
     private void InitializeTabsIfNeeded()
     {
         if (Tabs.Count > 0) return;
-        var tab = new MediaTabItem { Title = "所有素材" };
+        var tab = new MediaTabItem { Title = "所有素材", FullTitle = "所有素材" };
         tab.State = ViewModel.CaptureViewState();
         Tabs.Add(tab);
         tab.IsActive = true;
@@ -835,7 +842,17 @@ public sealed partial class LibraryPage : Page
     private string CurrentTabTitle()
     {
         var summary = ViewModel.ActiveFilterSummary;
-        return string.IsNullOrWhiteSpace(summary) ? "所有素材" : summary;
+        if (string.IsNullOrWhiteSpace(summary)) return "所有素材";
+        // 「常用设备: Sony Zv-e10m2 · JPG / RAW: 仅 JPG」→「Sony Zv-e10m2 · 仅 JPG」
+        var parts = summary.Split('·', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part =>
+            {
+                var colon = part.LastIndexOf(':');
+                return colon >= 0 ? part[(colon + 1)..].Trim() : part.Trim();
+            })
+            .Where(p => p.Length > 0)
+            .ToList();
+        return parts.Count == 0 ? summary : string.Join(" · ", parts);
     }
 
     private string UniqueTabTitle(string title)
@@ -851,6 +868,7 @@ public sealed partial class LibraryPage : Page
         if (_activeTab is null) return;
         _activeTab.State = ViewModel.CaptureViewState();
         _activeTab.Title = CurrentTabTitle();
+        _activeTab.FullTitle = string.IsNullOrWhiteSpace(ViewModel.ActiveFilterSummary) ? "所有素材" : ViewModel.ActiveFilterSummary;
     }
 
     private void ActivateTab(MediaTabItem tab)
@@ -874,6 +892,7 @@ public sealed partial class LibraryPage : Page
     {
         if (e.PropertyName != nameof(LibraryViewModel.ActiveFilterSummary) || _activeTab is null) return;
         _activeTab.Title = CurrentTabTitle();
+        _activeTab.FullTitle = string.IsNullOrWhiteSpace(ViewModel.ActiveFilterSummary) ? "所有素材" : ViewModel.ActiveFilterSummary;
     }
 
     private void Tab_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
@@ -971,7 +990,9 @@ public sealed partial class LibraryPage : Page
         if ((sender as FrameworkElement)?.DataContext is not MediaTabItem tab) return;
         _resizingTab = tab;
         _resizeStartX = e.GetCurrentPoint(this).Position.X;
-        _resizeStartWidth = tab.Width;
+        _resizeStartWidth = double.IsNaN(tab.Width)
+            ? (((sender as FrameworkElement)?.ActualWidth) ?? 90)
+            : tab.Width;
         ((UIElement)sender).CapturePointer(e.Pointer);
         e.Handled = true;
     }
@@ -988,6 +1009,27 @@ public sealed partial class LibraryPage : Page
     {
         _resizingTab = null;
         try { ((UIElement)sender).ReleasePointerCapture(e.Pointer); } catch { }
+        e.Handled = true;
+    }
+
+    private void TabBlank_DragOver(object sender, DragEventArgs e)
+    {
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.Handled = true;
+    }
+
+    private async void TabBlank_Drop(object sender, DragEventArgs e)
+    {
+        var payload = await TryReadDragAsync(e);
+        if (payload is null) return;
+        var (kind, id, display) = payload.Value;
+        CaptureActiveTab();
+        var tab = new MediaTabItem { Title = UniqueTabTitle(display), FullTitle = display };
+        var state = CloneState(ViewModel.CaptureViewState());
+        AddOptionToState(state, kind, id);
+        tab.State = state;
+        Tabs.Add(tab);
+        ActivateTab(tab);
         e.Handled = true;
     }
 
