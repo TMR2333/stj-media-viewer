@@ -71,6 +71,8 @@ public sealed class BatchEditPatch
         if (City is not null) parts.Add(City.Length == 0 ? "清空城市" : $"城市 {City}");
         if (Province is not null) parts.Add(Province.Length == 0 ? "清空省份" : $"省份 {Province}");
         if (Country is not null) parts.Add(Country.Length == 0 ? "清空国家" : $"国家 {Country}");
+        if (Latitude is { } lat) parts.Add($"纬度 {lat:0.######}");
+        if (Longitude is { } lon) parts.Add($"经度 {lon:0.######}");
         if (DeviceKey is not null) parts.Add(DeviceKey.Length == 0 ? "清空设备" : $"设备 {DeviceKey}");
         if (CameraMake is not null) parts.Add(CameraMake.Length == 0 ? "清空品牌" : $"品牌 {CameraMake}");
         if (Theme is not null) parts.Add(Theme.Length == 0 ? "清空主题" : $"主题 {Theme}");

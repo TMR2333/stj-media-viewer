@@ -60,6 +60,12 @@ public sealed partial class OrganizePage : Page
         }
     }
 
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (Frame.CanGoBack) Frame.GoBack();
+        else Frame.Navigate(typeof(LibraryPage));
+    }
+
     private async void AiOrganize_Click(object sender, RoutedEventArgs e)
     {
         await ViewModel.AiOrganizeCommand.ExecuteAsync(null);

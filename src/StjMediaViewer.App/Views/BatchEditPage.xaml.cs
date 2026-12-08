@@ -62,6 +62,12 @@ public sealed partial class BatchEditPage : Page
         }
     }
 
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (Frame.CanGoBack) Frame.GoBack();
+        else Frame.Navigate(typeof(LibraryPage));
+    }
+
     private void SelectAll_Click(object sender, RoutedEventArgs e)
     {
         var all = ViewModel.Items.All(i => i.IsChecked);

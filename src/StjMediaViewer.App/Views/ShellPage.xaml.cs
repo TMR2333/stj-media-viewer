@@ -402,10 +402,22 @@ public sealed partial class ShellPage : Page
         var viewId = Core.Models.LibraryScopeRules.ToViewId(scope);
         // 关闭分库模式时统一回"素材库"
         if (!AppServices.Settings.Current.SplitMediaKindLibraries) viewId = "library";
-        ViewModel.SelectedNavId = viewId;
-        PersistNavId(viewId);
-        NavigateTo(viewId);
-        SyncNavSelection(viewId);
+
+        // 防抖：导入完成后的自动切库延迟 1.2s 生效；期间用户若自己点了别的库，就不覆盖。
+        var requestedFrom = ViewModel.SelectedNavId;
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(1200);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (!string.Equals(ViewModel.SelectedNavId, requestedFrom, StringComparison.Ordinal)) return;
+            ViewModel.SelectedNavId = viewId;
+            PersistNavId(viewId);
+            NavigateTo(viewId);
+            SyncNavSelection(viewId);
+        };
+        timer.Start();
     }
 
     private void BackToLibrary_Click(object sender, RoutedEventArgs e) => SyncNavSelection("library");

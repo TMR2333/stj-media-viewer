@@ -81,5 +81,11 @@ public sealed partial class AiQueuePage : Page
         AppEvents.SetStatus($"XMP 写入完成（{count} 个）");
     }
 
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (Frame.CanGoBack) Frame.GoBack();
+        else Frame.Navigate(typeof(LibraryPage));
+    }
+
     private void GoSettings_Click(object sender, RoutedEventArgs e) => ShellPage.Current?.NavigateToView("settings");
 }

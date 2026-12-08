@@ -24,7 +24,14 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="1">
-                    <TextBlock Text="整理" Style="{ThemeResource AppSubtitleTextStyle}" />
+<Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="30"
+                        HorizontalAlignment="Left" Click="Back_Click" ToolTipService.ToolTip="返回上一页">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xE72B;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                        <TextBlock Text="返回" Style="{ThemeResource AppCaptionTextStyle}" />
+                    </StackPanel>
+                </Button>
+                                    <TextBlock Text="整理" Style="{ThemeResource AppSubtitleTextStyle}" />
                     <TextBlock Text="按设备 / 年份 / 城市 / 主题等分类，把磁盘上和云端目录里的真实文件移动进对应文件夹。"
                                Style="{ThemeResource AppCaptionTextStyle}" />
                 </StackPanel>

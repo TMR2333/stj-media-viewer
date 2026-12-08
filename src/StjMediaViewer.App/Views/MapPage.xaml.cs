@@ -35,7 +35,14 @@ public sealed partial class MapPage : Page
     {
         InitializeComponent();
         Loaded += OnLoaded;
-        Unloaded += (_, _) => _pushCts?.Cancel();
+        AppEvents.AssetUpdated += OnGeoChanged;
+        AppEvents.LibraryContentChanged += OnLibraryContentChanged;
+        Unloaded += (_, _) =>
+        {
+            _pushCts?.Cancel();
+            AppEvents.AssetUpdated -= OnGeoChanged;
+            AppEvents.LibraryContentChanged -= OnLibraryContentChanged;
+        };
         Inspector.PreviewRequested += (_, asset) =>
         {
             var quickLook = new QuickLookWindow();
@@ -413,6 +420,7 @@ public sealed partial class MapPage : Page
     // ==========================================================================
     private MediaAsset? _selectedAsset;
     private bool _panelInListMode;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _geoRefreshTimer;
     private string _groupPanelTitle = "位置素材";
     private List<MediaAsset> _groupAssets = new();
     private bool _inspectorOpen;
@@ -562,6 +570,22 @@ public sealed partial class MapPage : Page
         PostToMap(new { type = "focus", lat, lon, zoom });
     }
 
+    // 批量填写/检视面板改了坐标后，地图自动重新聚合，不用手动重进页面
+    private void OnGeoChanged(object? sender, MediaAsset asset) => QueueGeoRefresh();
+
+    private void OnLibraryContentChanged(object? sender, EventArgs e) => QueueGeoRefresh();
+
+    private void QueueGeoRefresh()
+    {
+        if (!IsLoaded) return;
+        _geoRefreshTimer ??= DispatcherQueue.CreateTimer();
+        _geoRefreshTimer.Stop();
+        _geoRefreshTimer.Interval = TimeSpan.FromMilliseconds(900);
+        _geoRefreshTimer.IsRepeating = false;
+        _geoRefreshTimer.Tick += (_, _) => _ = PushGeoLevelsAsync();
+        _geoRefreshTimer.Start();
+    }
+
     private void PostToMap(object payload)
     {
         try { WebView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(payload)); }
@@ -578,8 +602,12 @@ public sealed partial class MapPage : Page
         _searchCts = cts;
         try
         {
+            // 防抖：输入法还在组词时不要每次都重建联想列表（会打断 IME）
+            await Task.Delay(280, cts.Token);
+            if (cts.IsCancellationRequested || !string.Equals(sender.Text?.Trim(), text, StringComparison.Ordinal)) return;
             var items = await BuildSearchItemsAsync(text, cts.Token);
-            if (!cts.IsCancellationRequested) sender.ItemsSource = items;
+            if (!cts.IsCancellationRequested && string.Equals(sender.Text?.Trim(), text, StringComparison.Ordinal))
+                sender.ItemsSource = items;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Log.Warn("[map] 搜索失败", ex); }
