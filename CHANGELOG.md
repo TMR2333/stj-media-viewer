@@ -7,6 +7,10 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.66.0 — 2026-12-09（本地构建，暂未上传）
+
+- 统一页面内边距为 AppPagePadding（原先硬编码的 24,18 等改为主题令牌），页面边距与卡片间距更一致。
+
 ## v1.65.0 — 2026-12-09（本地构建，暂未上传）
 
 - 继续统一全站次级按钮：13 个页面里手写 Padding/MinHeight 的按钮全部改用 AppToolbarButtonStyle，尺寸/圆角/字号完全一致。

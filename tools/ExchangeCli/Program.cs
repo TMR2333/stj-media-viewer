@@ -96,7 +96,7 @@ internal static class Program
     }
 
     private const string AssetSortKeysCaptured = "capturedAt";
-    private const string Version = "1.65.0";
+    private const string Version = "1.66.0";
 
     private static string DefaultDataDir() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StjMediaViewer");

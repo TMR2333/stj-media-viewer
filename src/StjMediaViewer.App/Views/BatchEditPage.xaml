@@ -30,7 +30,7 @@
         </Grid.RowDefinitions>
 
         <!-- 页头 -->
-        <Grid Padding="24,18,24,10" ColumnSpacing="16">
+        <Grid Padding="{ThemeResource AppPagePadding}" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

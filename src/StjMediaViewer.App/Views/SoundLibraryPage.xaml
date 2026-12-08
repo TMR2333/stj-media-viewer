@@ -6,7 +6,7 @@
     xmlns:vm="using:StjMediaViewer.App.ViewModels"
     xmlns:controls="using:StjMediaViewer.App.Controls">
 
-    <Grid Background="{ThemeResource AppWindowBackgroundBrush}" Padding="24,18,24,18" RowSpacing="12">
+    <Grid Background="{ThemeResource AppWindowBackgroundBrush}" Padding="{ThemeResource AppPagePadding}" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
