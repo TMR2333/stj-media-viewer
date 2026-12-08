@@ -64,7 +64,7 @@
                         </StackPanel>
                         <Button Grid.Column="1"
                                 Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30"
+                                Padding="12,4,12,4" MinHeight="32"
                                 Click="RefreshDevices_Click"
                                 ToolTipService.ToolTip="重新枚举存储设备">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -178,7 +178,7 @@
                                    Style="{ThemeResource AppCaptionTextStyle}"
                                    VerticalAlignment="Center" />
                         <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30"
+                                Padding="12,4,12,4" MinHeight="32"
                                 Click="BrowseFolder_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE8B7;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -388,7 +388,7 @@
                                          PlaceholderText="选择导入目标目录" />
                                 <Button Grid.Column="1"
                                         Style="{ThemeResource AppSubtleButtonStyle}"
-                                        Padding="12,2,12,2" MinHeight="30"
+                                        Padding="12,4,12,4" MinHeight="32"
                                         Click="ChangeDestination_Click">
                                     <TextBlock Text="更改…" Style="{ThemeResource AppCaptionTextStyle}" />
                                 </Button>
@@ -509,7 +509,7 @@
                                Style="{ThemeResource AppMicroTextStyle}"
                                TextTrimming="CharacterEllipsis" />
                     <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                            Padding="12,2,12,2" MinHeight="30"
+                            Padding="12,4,12,4" MinHeight="32"
                             HorizontalAlignment="Left"
                             Click="CancelImport_Click">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -592,7 +592,7 @@
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30"
+                                Padding="12,4,12,4" MinHeight="32"
                                 Click="OpenDestination_Click"
                                 IsEnabled="{x:Bind ViewModel.CanOpenDestination, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -601,7 +601,7 @@
                             </StackPanel>
                         </Button>
                         <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30"
+                                Padding="12,4,12,4" MinHeight="32"
                                 Click="BatchEdit_Click"
                                 Visibility="{x:Bind ViewModel.BatchEditVisibility, Mode=OneWay}"
                                 ToolTipService.ToolTip="为这批刚导入的素材批量填写日期 / 城市 / 分类">
@@ -611,7 +611,7 @@
                             </StackPanel>
                         </Button>
                         <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30"
+                                Padding="12,4,12,4" MinHeight="32"
                                 Click="Reimport_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE72C;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -643,7 +643,7 @@
                                      PlaceholderText="选择导出前的源目录" />
                             <Button Grid.Column="1"
                                     Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="12,2,12,2" MinHeight="30"
+                                    Padding="12,4,12,4" MinHeight="32"
                                     Click="VerifySource_Click">
                                 <TextBlock Text="选择…" Style="{ThemeResource AppCaptionTextStyle}" />
                             </Button>
@@ -662,7 +662,7 @@
                                      PlaceholderText="选择导出后的目标目录" />
                             <Button Grid.Column="1"
                                     Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="12,2,12,2" MinHeight="30"
+                                    Padding="12,4,12,4" MinHeight="32"
                                     Click="VerifyDestination_Click">
                                 <TextBlock Text="选择…" Style="{ThemeResource AppCaptionTextStyle}" />
                             </Button>

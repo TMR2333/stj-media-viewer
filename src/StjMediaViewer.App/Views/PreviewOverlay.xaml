@@ -311,10 +311,10 @@
 
                     <!-- 选用 / 废片 -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28" Click="Pick_Click">
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32" Click="Pick_Click">
                             <TextBlock Text="选用" Style="{ThemeResource AppMicroTextStyle}" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28" Click="Reject_Click">
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32" Click="Reject_Click">
                             <TextBlock Text="废片" Style="{ThemeResource AppMicroTextStyle}" />
                         </Button>
                         <TextBlock Text="{x:Bind ViewModel.PickText, Mode=OneWay}"
@@ -335,7 +335,7 @@
                                    Style="{ThemeResource AppMicroTextStyle}"
                                    VerticalAlignment="Center"
                                    FontFamily="{ThemeResource AppMonoFontFamily}" />
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28" Click="ZoomReset_Click">
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32" Click="ZoomReset_Click">
                             <TextBlock Text="适应窗口" Style="{ThemeResource AppMicroTextStyle}" />
                         </Button>
                     </StackPanel>

@@ -55,8 +55,7 @@
                                Foreground="{ThemeResource SuccessBrush}"
                                VerticalAlignment="Center"
                                Visibility="{x:Bind ViewModel.SavedHintVisibility, Mode=OneWay}" />
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                            Padding="12,2,12,2" MinHeight="28"
+                    <Button Style="{ThemeResource AppPrimaryButtonStyle}"
                             Click="SaveAll_Click">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE74E;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -209,7 +208,7 @@
                                 Background="{ThemeResource AccentSubtleBrush}"
                                 BorderBrush="{ThemeResource AccentBorderBrush}"
                                 Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30"
+                                Padding="12,4,12,4" MinHeight="32"
                                 Click="TestConnection_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE8D4;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -431,7 +430,7 @@
                         <Button Background="{ThemeResource AccentSubtleBrush}"
                                 BorderBrush="{ThemeResource AccentBorderBrush}"
                                 Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30"
+                                Padding="12,4,12,4" MinHeight="32"
                                 Click="AddLibrary_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE8F4;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -524,7 +523,7 @@
                         <Button Background="{ThemeResource AccentSubtleBrush}"
                                 BorderBrush="{ThemeResource AccentBorderBrush}"
                                 Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30"
+                                Padding="12,4,12,4" MinHeight="32"
                                 Click="AddExcludedFolder_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE8F4;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -559,7 +558,7 @@
                                                    Style="{ThemeResource AppCaptionTextStyle}"
                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         <Button Grid.Column="2" Style="{ThemeResource AppSubtleButtonStyle}"
-                                                Padding="8,2,8,2" MinHeight="26"
+                                                Padding="8,3,8,3" MinHeight="32"
                                                 Tag="{x:Bind}" Click="RemoveExcludedFolder_Click">
                                             <TextBlock Text="移除" Style="{ThemeResource AppMicroTextStyle}" />
                                         </Button>
@@ -723,7 +722,7 @@
                             <TextBox Grid.Column="0" PlaceholderText="留空自动探测（程序目录 / tools/ffmpeg/bin / PATH）"
                                      Text="{x:Bind ViewModel.FfmpegPath, Mode=TwoWay}" />
                             <Button Grid.Column="1" Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="12,2,12,2" MinHeight="30" Click="ReloadFfmpeg_Click">
+                                    Padding="12,4,12,4" MinHeight="32" Click="ReloadFfmpeg_Click">
                                 <TextBlock Text="重新探测" Style="{ThemeResource AppCaptionTextStyle}" />
                             </Button>
                         </Grid>
@@ -759,7 +758,7 @@
                                       IsActive="{x:Bind ViewModel.IsClearingCache, Mode=OneWay}"
                                       Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
                         <Button Grid.Column="2" Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30" Click="ClearCache_Click">
+                                Padding="12,4,12,4" MinHeight="32" Click="ClearCache_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE74D;" FontSize="{ThemeResource AppFontCaptionSize}" />
                                 <TextBlock Text="清空缓存" Style="{ThemeResource AppCaptionTextStyle}" />
@@ -780,11 +779,11 @@
                                      PlaceholderText="留空 = %LOCALAPPDATA%\StjMediaViewer\Cache"
                                      Text="{x:Bind ViewModel.CachePath, Mode=TwoWay}" />
                             <Button Grid.Column="1" Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="12,2,12,2" MinHeight="30" Click="PickCacheFolder_Click">
+                                    Padding="12,4,12,4" MinHeight="32" Click="PickCacheFolder_Click">
                                 <TextBlock Text="浏览…" Style="{ThemeResource AppCaptionTextStyle}" />
                             </Button>
                             <Button Grid.Column="2" Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="12,2,12,2" MinHeight="30" Click="ResetCacheFolder_Click">
+                                    Padding="12,4,12,4" MinHeight="32" Click="ResetCacheFolder_Click">
                                 <TextBlock Text="恢复默认" Style="{ThemeResource AppCaptionTextStyle}" />
                             </Button>
                         </Grid>
@@ -829,7 +828,7 @@
                                        Style="{ThemeResource AppMicroTextStyle}"
                                        Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <Button Grid.Column="1" Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="12,2,12,2" MinHeight="30" Click="CleanCacheNow_Click">
+                                    Padding="12,4,12,4" MinHeight="32" Click="CleanCacheNow_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE74D;" FontSize="{ThemeResource AppFontCaptionSize}" />
                                     <TextBlock Text="立即清理" Style="{ThemeResource AppCaptionTextStyle}" />
@@ -853,7 +852,7 @@
                                        VerticalAlignment="Center" TextWrapping="Wrap" />
                             <Button Grid.Column="1" Style="{ThemeResource AppSubtleButtonStyle}"
                                     AutomationProperties.AutomationId="WarmupButton"
-                                    Padding="12,2,12,2" MinHeight="30" Click="Warmup_Click"
+                                    Padding="12,4,12,4" MinHeight="32" Click="Warmup_Click"
                                     ToolTipService.ToolTip="后台低优先级生成整库缩略图（可随时停止，下次继续）">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE896;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -889,14 +888,14 @@
                                Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
                     <ProgressBar Value="{x:Bind ViewModel.UpdateProgress, Mode=OneWay}" Maximum="100" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="UpdateCheck_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE72C;" FontSize="{ThemeResource AppFontCaptionSize}" />
                                 <TextBlock Text="检查更新" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="UpdateInstall_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE896;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -918,22 +917,22 @@
                                Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
                     <ProgressBar Value="{x:Bind ViewModel.VisualSearchProgress, Mode=OneWay}" Maximum="100" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="VisualSearchDownload_Click" ToolTipService.ToolTip="下载或继续下载（断点续传）">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE896;" FontSize="{ThemeResource AppFontCaptionSize}" />
                                 <TextBlock Text="下载 / 继续下载" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="VisualSearchVerify_Click">
                             <TextBlock Text="校验" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="VisualSearchDelete_Click">
                             <TextBlock Text="删除模型" />
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="VisualSearchOpenFolder_Click">
                             <TextBlock Text="打开模型目录" />
                         </Button>
@@ -963,7 +962,7 @@
                         <Button x:Name="BackfillButton"
                                 AutomationProperties.AutomationId="BackfillButton"
                                 Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30" Click="Backfill_Click"
+                                Padding="12,4,12,4" MinHeight="32" Click="Backfill_Click"
                                 ToolTipService.ToolTip="按拍摄位置补齐地图分组（可随时停止，下次继续）">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE895;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -972,7 +971,7 @@
                         </Button>
                         <Button x:Name="AmapPlaceButton"
                                 Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30" Click="AmapPlace_Click"
+                                Padding="12,4,12,4" MinHeight="32" Click="AmapPlace_Click"
                                 ToolTipService.ToolTip="用高德把坐标反查成 国家_省份_城市（按 100m 网格去重，速度较慢）">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE81D;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -982,7 +981,7 @@
                         <Button x:Name="GeoInfDelButton"
                                 AutomationProperties.AutomationId="GeoInfDelButton"
                                 Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,2,12,2" MinHeight="30" Click="GeoInfDel_Click"
+                                Padding="12,4,12,4" MinHeight="32" Click="GeoInfDel_Click"
                                 ToolTipService.ToolTip="删除所有缓存的地图信息数据，下次补齐时重新联网请求定位点">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE74D;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -1007,7 +1006,7 @@
                                Text="导出为 .json（stj-media-viewer/exchange v1）；导入时按「文件名 + 大小」匹配当前库里的素材，只更新匹配到的行，不新建素材、不移动文件。界面设置只包含明暗模式、网格密度与排序。" />
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="ExportExchange_Click"
                                 IsEnabled="{x:Bind ViewModel.ExchangeIdle, Mode=OneWay}"
                                 ToolTipService.ToolTip="导出界面偏好 + 图片编辑成果 + 合集结构">
@@ -1016,7 +1015,7 @@
                                 <TextBlock Text="导出设置与图片数据…" Style="{ThemeResource AppCaptionTextStyle}" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="ImportExchange_Click"
                                 IsEnabled="{x:Bind ViewModel.ExchangeIdle, Mode=OneWay}"
                                 ToolTipService.ToolTip="从 macOS / Windows 导出的 .json 恢复编辑成果">
@@ -1064,7 +1063,7 @@
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="OpenLogFolder_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE838;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -1072,14 +1071,14 @@
                             </StackPanel>
                         </Button>
                             <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                    Padding="12,2,12,2" MinHeight="30" Click="ReplayOnboarding_Click"
+                                    Padding="12,4,12,4" MinHeight="32" Click="ReplayOnboarding_Click"
                                     ToolTipService.ToolTip="重新看一遍功能演示，并可重设关键选项">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE81E;" FontSize="{ThemeResource AppFontCaptionSize}" />
                                     <TextBlock Text="重新播放新用户引导" Style="{ThemeResource AppCaptionTextStyle}" />
                                 </StackPanel>
                             </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 Click="OpenSettingsFolder_Click">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE8B7;" FontSize="{ThemeResource AppFontCaptionSize}" />

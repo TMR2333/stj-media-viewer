@@ -7,6 +7,12 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.53.0 — 2026-12-08
+
+- 设计系统统一（参考 WinUI Gallery）：新增 AppToolbarButtonStyle / AppToolbarIconButtonStyle / AppPrimaryButtonStyle，工具条按钮高度统一 32、内边距统一 12,4；
+- 全站工具条按钮规范化（13 个页面），消除 26/28/30 混用；设置页「全部保存」改为主按钮；
+- 卡片内边距 12→16,14，分区卡片标题图标 16→18，可读性与呼吸感提升。
+
 ## v1.52.0 — 2026-12-08
 
 - 自定义字体全局生效：导航后逐个控件套用所选字体（跳过图标字体），未显式指定字体的裸 TextBlock 也通过隐式样式覆盖；

@@ -524,14 +524,14 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         </Grid>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="8,2,8,2" MinHeight="26"
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="8,3,8,3" MinHeight="32"
                                 Click="TabAdd_Click" ToolTipService.ToolTip="新建标签页（当前筛选）">
                             <FontIcon Glyph="&#xE710;" FontSize="12" />
                         </Button>
                         <Border Width="1" Height="16" Background="{ThemeResource AppDividerBrush}" Margin="6,0" />
 
                         <Button x:Name="ViewMenuButton"
-                                Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                                Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                                 ToolTipService.ToolTip="文件视图（网格 / 画廊 / 时间线 / 地图）与显示密度">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -595,7 +595,7 @@
                                   Click="FilterToggle_Click"
                                   VerticalAlignment="Center" />
                     <Button x:Name="FunctionMenuButton"
-                            Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                            Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                             ToolTipService.ToolTip="查重 / 合集 / 合并 / 删除废片 / 批量填写">
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -622,7 +622,7 @@
                             <TextBlock Text="功能" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                             Click="SelectAll_Click"
                             ToolTipService.ToolTip="全选当前清单（Cmd/Ctrl+A）">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -630,7 +630,7 @@
                             <TextBlock Text="全选" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                             Click="DeleteRejects_Click"
                             ToolTipService.ToolTip="把标记为「废片」的素材移入系统回收站并从索引库移除">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -638,7 +638,7 @@
                             <TextBlock Text="删除废片" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
                             Click="BatchEdit_Click"
                             ToolTipService.ToolTip="给选中的素材批量填日期 / 城市 / 分类等信息">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -684,7 +684,7 @@
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28"
+                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
                                     Click="MergeGroupBack_Click"
                                     ToolTipService.ToolTip="返回打开合并组之前的素材库视图">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -718,26 +718,26 @@
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28"
+                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
                                     Click="CollectionSelectAll_Click"
                                     ToolTipService.ToolTip="选中这个合集里的全部素材">
                                 <TextBlock Text="全选" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28"
+                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
                                     Click="CollectionBatchEdit_Click"
                                     ToolTipService.ToolTip="把这个合集里的全部素材带进批量填写">
                                 <TextBlock Text="批量编辑" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28"
+                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
                                     Click="CollectionMetadata_Click"
                                     ToolTipService.ToolTip="查看合集内素材的元数据（打开检视面板）">
                                 <TextBlock Text="查看元数据" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28"
+                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
                                     Click="CollectionRename_Click">
                                 <TextBlock Text="重命名" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,2,10,2" MinHeight="28"
+                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
                                     Click="CollectionDelete_Click">
                                 <TextBlock Text="删除" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
