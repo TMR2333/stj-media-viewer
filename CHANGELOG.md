@@ -7,6 +7,10 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.68.0 — 2026-12-09（本地构建，暂未上传）
+
+- 勾选类控件统一：全局 CheckBox / ToggleSwitch 统一 13px 字号、32 高、垂直居中，批量填写与设置页的勾选项与工具条节奏一致。
+
 ## v1.67.0 — 2026-12-09（本地构建，暂未上传）
 
 - 菜单项紧凑化：MenuFlyoutItem / ToggleMenuFlyoutItem 统一 8,6 内边距与 32 高，减少左侧留白，排序/功能菜单视觉对齐。
