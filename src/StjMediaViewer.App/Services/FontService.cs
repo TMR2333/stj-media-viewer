@@ -1,5 +1,10 @@
+using Windows.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.Win32;
 using StjMediaViewer.Core.Models;
+using StjMediaViewer.App.Views;
 using StjMediaViewer.Core.Util;
 using System;
 using System.Collections.Generic;
@@ -114,10 +119,135 @@ public sealed class FontService
         try
         {
             AppServices.Design.ApplyFontFamilies(map, rebuild);
+            ApplyImplicitStyles(body);
         }
         catch (Exception ex)
         {
             Log.Warn("应用自定义字体失败", ex);
+        }
+
+        // 立即刷一遍当前窗口，之后导航出来的页面由 ShellPage 继续套用
+        try
+        {
+            var window = ShellPage.Current;
+            if (window?.Content is DependencyObject content) ApplyToTree(content);
+        }
+        catch { }
+    }
+
+    // ---------------- 全局生效：视觉树遍历 + 隐式样式 + 字重自适应 ----------------
+
+    private static readonly string[] WeightStyleNames =
+    {
+        "Thin", "ExtraLight", "UltraLight", "Light", "SemiLight", "Regular", "Normal",
+        "Medium", "DemiBold", "SemiBold", "Semibold", "Bold", "ExtraBold", "UltraBold", "Black", "Heavy",
+    };
+
+    private readonly Dictionary<string, HashSet<int>> _familyWeights = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>字体家族里实际存在的字重（从注册表里 "家族名 + 样式名" 的安装项推断）。</summary>
+    private HashSet<int> WeightsOf(string family)
+    {
+        if (string.IsNullOrWhiteSpace(family)) return new HashSet<int> { 400, 700 };
+        if (_familyWeights.TryGetValue(family, out var cached)) return cached;
+
+        var found = new HashSet<int>();
+        void Read(RegistryKey root)
+        {
+            try
+            {
+                using var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");
+                if (key is null) return;
+                foreach (var name in key.GetValueNames())
+                {
+                    if (!name.StartsWith(family, StringComparison.OrdinalIgnoreCase)) continue;
+                    var rest = name[family.Length..].Trim();
+                    foreach (var style in WeightStyleNames)
+                    {
+                        if (!rest.Contains(style, StringComparison.OrdinalIgnoreCase)) continue;
+                        found.Add(style switch
+                        {
+                            "Thin" => 100,
+                            "ExtraLight" or "UltraLight" => 200,
+                            "Light" or "SemiLight" => 300,
+                            "Medium" => 500,
+                            "DemiBold" or "SemiBold" or "Semibold" => 600,
+                            "Bold" => 700,
+                            "ExtraBold" or "UltraBold" => 800,
+                            "Black" or "Heavy" => 900,
+                            _ => 400,
+                        });
+                    }
+                }
+            }
+            catch { }
+        }
+        Read(Registry.LocalMachine);
+        Read(Registry.CurrentUser);
+        if (found.Count == 0) found.UnionWith(new[] { 400, 700 });
+        _familyWeights[family] = found;
+        return found;
+    }
+
+    /// <summary>把请求的字重映射到该字体实际拥有的最近字重。</summary>
+    public ushort ResolveWeight(ushort requested)
+    {
+        var weights = WeightsOf(CurrentBodyFamily);
+        if (weights.Contains(requested)) return requested;
+        return (ushort)weights.OrderBy(w => Math.Abs(w - requested)).ThenBy(w => w).First();
+    }
+
+    /// <summary>给整棵视觉树套上当前字体：只改"没显式指定字体"的元素，图标字体保持不动。</summary>
+    public void ApplyToTree(DependencyObject? root)
+    {
+        if (root is null) return;
+        try
+        {
+            Walk(root);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("全局字体遍历失败", ex);
+        }
+
+        void Walk(DependencyObject node)
+        {
+            if (node is FontIcon or SymbolIcon or MediaPlayerElement or WebView2 or Image) return;
+
+            if (node is TextBlock text)
+            {
+                if (text.ReadLocalValue(TextBlock.FontFamilyProperty) == DependencyProperty.UnsetValue)
+                    text.FontFamily = new FontFamily(CurrentBodyFamily);
+                if (text.FontWeight.Weight != 400)
+                    text.FontWeight = new FontWeight { Weight = ResolveWeight(text.FontWeight.Weight) };
+            }
+            else if (node is Control control)
+            {
+                if (control.ReadLocalValue(Control.FontFamilyProperty) == DependencyProperty.UnsetValue)
+                    control.FontFamily = new FontFamily(CurrentBodyFamily);
+                if (control is ContentControl cc && cc.FontWeight.Weight != 400)
+                    cc.FontWeight = new FontWeight { Weight = ResolveWeight(cc.FontWeight.Weight) };
+            }
+
+            var count = VisualTreeHelper.GetChildrenCount(node);
+            for (var i = 0; i < count; i++) Walk(VisualTreeHelper.GetChild(node, i));
+        }
+    }
+
+    /// <summary>注册 TextBlock 的隐式字体样式，覆盖没写 FontFamily 的裸 TextBlock。</summary>
+    private void ApplyImplicitStyles(string body)
+    {
+        try
+        {
+            var app = Application.Current;
+            if (app is null) return;
+            var style = new Style(typeof(TextBlock));
+            style.Setters.Add(new Setter(TextBlock.FontFamilyProperty, new FontFamily(body)));
+            app.Resources[typeof(TextBlock)] = style;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("注册隐式字体样式失败", ex);
         }
     }
 

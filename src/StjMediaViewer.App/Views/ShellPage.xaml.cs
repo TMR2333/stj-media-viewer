@@ -31,6 +31,8 @@ public sealed partial class ShellPage : Page
             ContentFrame.Navigated += (_, args) =>
             {
                 if (args.Content is Control page) page.FontFamily = bodyFont;
+                // 全局生效：把自定义字体逐个套到页面里的每个控件（图标字体跳过）
+                AppServices.Font.ApplyToTree(args.Content as DependencyObject);
             };
         }
         Current = this;
