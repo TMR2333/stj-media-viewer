@@ -24,9 +24,54 @@ public sealed partial class SettingsPage : Page
         Loaded += (_, _) => ApplyDemoScroll();
         Loaded += (_, _) => RunExchangeDemoIfRequested();
         Loaded += OnLoaded;
+        Loaded += (_, _) => DispatcherQueue.TryEnqueue(BuildSettingsNav);
     }
 
     public SettingsViewModel ViewModel => SettingsViewModel.Shared;
+
+    private readonly System.Collections.Generic.List<Microsoft.UI.Xaml.Controls.Control> _settingsSections = new();
+
+    private void BuildSettingsNav()
+    {
+        try
+        {
+            _settingsSections.Clear();
+            Collect(PageContent);
+            SettingsNav.ItemsSource = _settingsSections
+                .OfType<Controls.SectionCard>()
+                .Select(c => c.Header)
+                .ToList();
+            if (SettingsNav.Items.Count > 0) SettingsNav.SelectedIndex = 0;
+
+            void Collect(DependencyObject node)
+            {
+                var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
+                for (var i = 0; i < count; i++)
+                {
+                    var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i);
+                    if (child is Controls.SectionCard card) _settingsSections.Add(card);
+                    else Collect(child);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("构建设置导航失败", ex);
+        }
+    }
+
+    private void SettingsNav_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var index = SettingsNav.SelectedIndex;
+        if (index < 0 || index >= _settingsSections.Count) return;
+        var card = _settingsSections[index];
+        try
+        {
+            var point = card.TransformToVisual(PageContent).TransformPoint(new Windows.Foundation.Point(0, 0));
+            PageScroll.ChangeView(null, Math.Max(0, point.Y - 8), null, disableAnimation: false);
+        }
+        catch { }
+    }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {

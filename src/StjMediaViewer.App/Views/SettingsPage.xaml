@@ -26,8 +26,30 @@
         </Style>
     </Page.Resources>
 
-    <!-- 内容区加一层半透明表面（Glass 下 55%），保证文字不直接落在光场上（可读性优先） -->
-    <ScrollViewer x:Name="PageScroll" VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto"
+    <!-- WinUI Gallery 式设置布局：左侧分类导航 + 右侧内容 -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="216" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0"
+                Background="{ThemeResource AppSurfaceAltBrush}"
+                BorderBrush="{ThemeResource AppCardStrokeBrush}"
+                BorderThickness="0,0,1,0"
+                Padding="8,14,8,14">
+            <StackPanel Spacing="10">
+                <TextBlock Text="设置" Style="{ThemeResource AppTitleTextStyle}" Margin="10,0,0,2" />
+                <ListView x:Name="SettingsNav"
+                          SelectionMode="Single"
+                          IsItemClickEnabled="True"
+                          SelectionChanged="SettingsNav_SelectionChanged"
+                          Background="Transparent" />
+            </StackPanel>
+        </Border>
+
+    <ScrollViewer Grid.Column="1"
+                  x:Name="PageScroll" VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto"
                   HorizontalContentAlignment="Stretch"
                   Background="{ThemeResource AppSurfaceBrush}"
                   Padding="{ThemeResource AppPagePadding}">
@@ -1099,4 +1121,5 @@
             <Border Height="12" Background="{ThemeResource AppTransparentBrush}" />
         </StackPanel>
     </ScrollViewer>
+    </Grid>
 </Page>

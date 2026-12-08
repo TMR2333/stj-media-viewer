@@ -7,6 +7,11 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.54.0 — 2026-12-08
+
+- 设置页改为 WinUI Gallery 式布局：左侧分类导航（自动按卡片标题生成）+ 右侧内容，点击分类平滑滚动到对应分区；
+- 延续 v1.53 的统一按钮/卡片令牌，整体层级与间距进一步对齐 Gallery。
+
 ## v1.53.0 — 2026-12-08
 
 - 设计系统统一（参考 WinUI Gallery）：新增 AppToolbarButtonStyle / AppToolbarIconButtonStyle / AppPrimaryButtonStyle，工具条按钮高度统一 32、内边距统一 12,4；
