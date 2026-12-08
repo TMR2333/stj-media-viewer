@@ -10,6 +10,16 @@ namespace StjMediaViewer.App.ViewModels;
 /// </summary>
 public static class Formatting
 {
+    /// <summary>地点统一显示为「国家_省份_城市」（缺哪级就跳过哪级）。</summary>
+    public static string Place(string? country, string? province, string? city)
+    {
+        var parts = new[] { country, province, city }
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => p!.Trim())
+            .ToList();
+        return parts.Count == 0 ? "未标注地点" : string.Join("_", parts);
+    }
+
     public static string FileSize(long bytes)
     {
         if (bytes <= 0) return "—";

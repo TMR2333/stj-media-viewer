@@ -356,6 +356,7 @@ public sealed partial class InspectorViewModel : ObservableObject
         Groups.Add(shot);
 
         var place = new MetaGroup("地点");
+        place.Add("拍摄地点", Formatting.Place(a.Country, a.Province, a.City));
         place.Add("国家", a.Country);
         place.Add("省份", a.Province);
         place.Add("城市", a.City, ClassDimension.City, a);

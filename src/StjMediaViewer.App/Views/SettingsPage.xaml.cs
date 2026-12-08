@@ -82,6 +82,12 @@ public sealed partial class SettingsPage : Page
         catch (Exception ex) { Log.Warn("清理地图数据失败", ex); }
     }
 
+    private async void AmapPlace_Click(object sender, RoutedEventArgs e)
+    {
+        try { await ViewModel.AmapPlaceFillAsync(); }
+        catch (Exception ex) { AppEvents.SetError("高德反查失败：" + ex.Message); }
+    }
+
     private async void Backfill_Click(object sender, RoutedEventArgs e)
     {
         try { await ViewModel.ToggleBackfillAsync(); }

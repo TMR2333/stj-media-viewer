@@ -1467,6 +1467,68 @@ public sealed partial class SettingsViewModel : ObservableObject
     private int _backfillRunId;
 
     /// <summary>开始或取消地图位置回填</summary>
+    private bool _amapPlaceBusy;
+
+    /// <summary>用高德逆地理编码把「坐标 → 国家/省份/城市」批量补全（按 100m 网格缓存去重）。</summary>
+    public async Task AmapPlaceFillAsync()
+    {
+        if (_amapPlaceBusy) return;
+        var key = AppServices.Settings.UnprotectSecret(AppServices.Settings.Current.ProtectedMapApiKey);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            AppEvents.SetError("先在设置里填入高德 Web 服务 key");
+            return;
+        }
+
+        _amapPlaceBusy = true;
+        try
+        {
+            AppEvents.SetStatus("正在读取带经纬度的素材…");
+            var assets = await AppServices.Store.QueryAsync(new AssetQuery { Limit = 0 });
+            var targets = assets.Where(a => a.Latitude is not null && a.Longitude is not null).ToList();
+            if (targets.Count == 0)
+            {
+                AppEvents.SetStatus("没有带经纬度的素材（先在 XMP/照片里写入坐标）");
+                return;
+            }
+
+            var groups = targets
+                .GroupBy(a => Math.Round(a.Latitude!.Value, 3).ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                              Math.Round(a.Longitude!.Value, 3).ToString("F3", System.Globalization.CultureInfo.InvariantCulture))
+                .ToList();
+
+            using var geo = new StjMediaViewer.Core.Geo.AmapReverseGeocode(key);
+            int done = 0, updated = 0;
+            foreach (var group in groups)
+            {
+                var first = group.First();
+                var place = await geo.ReverseAsync(first.Latitude!.Value, first.Longitude!.Value);
+                done++;
+                if (place is not null)
+                {
+                    var patch = new BatchEditPatch
+                    {
+                        Country = string.IsNullOrWhiteSpace(place.Country) ? null : place.Country,
+                        Province = string.IsNullOrWhiteSpace(place.Province) ? null : place.Province,
+                        City = string.IsNullOrWhiteSpace(place.City) ? null : place.City,
+                    };
+                    if (patch.HasChanges)
+                        updated += await AppServices.Store.ApplyBatchEditAsync(group.Select(a => a.Id).ToList(), patch);
+                }
+                AppEvents.SetStatus($"高德反查补全中… {done}/{groups.Count} 组，已更新 {updated} 条");
+            }
+
+            AppEvents.SetStatus($"高德反查完成：{updated} 条素材已补全 国家/省份/城市");
+            AppEvents.RaiseLibraryContentChanged();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("高德反查补全失败", ex);
+            AppEvents.SetError("高德反查失败：" + ex.Message);
+        }
+        finally { _amapPlaceBusy = false; }
+    }
+
     public async Task ToggleBackfillAsync()
     {
         if (BackfillRunning)

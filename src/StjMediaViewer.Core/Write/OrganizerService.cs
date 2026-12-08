@@ -58,7 +58,7 @@ public sealed class OrganizerService
             OrganizeDimension.YearMonth => captured.ToString("yyyy-MM", CultureInfo.InvariantCulture),
             OrganizeDimension.Month => captured.ToString("MM", CultureInfo.InvariantCulture),
             OrganizeDimension.Day => captured.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            OrganizeDimension.City => Blank(asset.City) ? "未标注地点" : asset.City!,
+            OrganizeDimension.City => PlaceSegment(asset),
             OrganizeDimension.Country => Blank(asset.Country) ? "未标注国家" : asset.Country!,
             OrganizeDimension.Theme => Blank(asset.Theme) ? "未分类" : Vocabularies.ThemeDisplay(asset.Theme!, "zh-CN"),
             OrganizeDimension.Tone => Blank(asset.Tone) ? "未分类" : Vocabularies.ToneDisplay(asset.Tone!, "zh-CN"),
@@ -136,6 +136,16 @@ public sealed class OrganizerService
             return SanitizeFolder(splitValue!.Trim());
         }
         return CategoryPathFor(asset, options, customValue, geoValue);
+    }
+
+    /// <summary>地点统一成「国家_省份_城市」形式（缺级跳过）。</summary>
+    private static string PlaceSegment(MediaAsset asset)
+    {
+        var parts = new[] { asset.Country, asset.Province, asset.City }
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => p!.Trim())
+            .ToList();
+        return parts.Count == 0 ? "未标注地点" : string.Join("_", parts);
     }
 
     private static bool Blank(string? value) => string.IsNullOrWhiteSpace(value);

@@ -903,6 +903,15 @@
                                 <TextBlock Text="{x:Bind ViewModel.BackfillButtonText, Mode=OneWay}" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="AmapPlaceButton"
+                                Style="{ThemeResource AppSubtleButtonStyle}"
+                                Padding="12,2,12,2" MinHeight="30" Click="AmapPlace_Click"
+                                ToolTipService.ToolTip="用高德把坐标反查成 国家_省份_城市（按 100m 网格去重，速度较慢）">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE81D;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="高德反查补全地点" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="GeoInfDelButton"
                                 AutomationProperties.AutomationId="GeoInfDelButton"
                                 Style="{ThemeResource AppSubtleButtonStyle}"
