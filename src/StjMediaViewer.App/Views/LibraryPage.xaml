@@ -479,7 +479,10 @@
                                     <Border Background="{x:Bind Background, Mode=OneWay}"
                                             CornerRadius="6,6,0,0"
                                             Padding="10,4,6,4"
-                                            MinWidth="170"
+                                            MinWidth="120"
+                                            Width="{x:Bind Width, Mode=OneWay}"
+                                            CanDrag="True"
+                                            DragStarting="TabDragStarting"
                                             Margin="0,0,0,-1"
                                             AllowDrop="True" DragOver="Tab_DragOver" Drop="Tab_Drop"
                                             Tag="{x:Bind}">
@@ -487,6 +490,7 @@
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="6" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{x:Bind Title, Mode=OneWay}"
                                                        Style="{ThemeResource AppCaptionTextStyle}"
@@ -501,6 +505,9 @@
                                                     ToolTipService.ToolTip="关闭标签页">
                                                 <FontIcon Glyph="&#xE711;" FontSize="10" />
                                             </Button>
+                                            <Border Grid.Column="2" Width="6" Background="Transparent"
+                                                    PointerPressed="TabResizeStart" PointerMoved="TabResizeMove"
+                                                    PointerReleased="TabResizeEnd" PointerCanceled="TabResizeEnd" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -816,13 +823,13 @@
                                                       Margin="-15,0,-15,0">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:FilterOptionViewModel">
-                                                    <Button Style="{StaticResource FilterRowButtonStyle}"
-                                                            Click="FilterOption_Click"
-                                                            CanDrag="True"
-                                                            DragStarting="FilterOption_DragStarting"
-                                                            PointerPressed="FilterOption_PointerPressed"
-                                                            PointerMoved="FilterOption_PointerMoved"
-                                                            Opacity="{x:Bind RowOpacity, Mode=OneWay}">
+                                                    <Grid Background="Transparent"
+                                                          MinHeight="30"
+                                                          Margin="15,0,15,0"
+                                                          CanDrag="True"
+                                                          DragStarting="FilterOption_DragStarting"
+                                                          Tapped="FilterOption_Tapped"
+                                                          Opacity="{x:Bind RowOpacity, Mode=OneWay}">
                                                         <Grid>
                                                             <!-- 选中色块满铺整行（与按钮 hover 底严格重合），内容再内缩 -->
                                                             <Border Background="{ThemeResource AppSelectedBrush}"
@@ -854,7 +861,7 @@
                                                                            Visibility="{x:Bind CountVisibility, Mode=OneWay}" />
                                                             </Grid>
                                                         </Grid>
-                                                    </Button>
+                                                    </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>

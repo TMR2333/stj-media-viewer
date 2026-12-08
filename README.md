@@ -615,7 +615,7 @@ ffmpeg 是可选的：把 `ffmpeg.exe` 放到 `tools/ffmpeg/bin/`（或 PATH）�
 | 产物 | 大小 | 说明 |
 | --- | --- | --- |
 | `STJMediaViewer-Setup.exe` | ≈143 MB | **安装包**，带图形界面：可**自定义安装目录**、可选创建桌面快捷方式；装到用户目录，不需要管理员权限 |
-| `STJMediaViewer-1.50.2-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
+| `STJMediaViewer-1.51.0-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
 
 > 旧的 `*-portable-win-x64.zip` 已废弃：压缩包里的 exe 直接双击容易踩「没解压就在压缩包里运行 / SmartScreen 拦截」，
 > 现在改成**单文件便携 exe**，双击即用。
@@ -646,8 +646,8 @@ STJMediaViewer-Setup.exe                      交互式安装（选目录）
 STJMediaViewer-Setup.exe /S                   静默安装到默认目录
 STJMediaViewer-Setup.exe /S /D=D:\Apps\STJ  静默安装到指定目录
 STJMediaViewer-Setup.exe /uninstall           卸载（/S 静默；/D= 指定安装目录）
-STJMediaViewer-1.50.2-portable.exe            便携版：解压 + 启动
-STJMediaViewer-1.50.2-portable.exe /D=D:\STJ 便携版解压到指定目录
+STJMediaViewer-1.51.0-portable.exe            便携版：解压 + 启动
+STJMediaViewer-1.51.0-portable.exe /D=D:\STJ 便携版解压到指定目录
 ```
 
 **卸载**：Windows 设置 → 应用 → 已安装的应用（或 `Setup.exe /uninstall`）。
@@ -674,20 +674,20 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 - 安装包：`.dmg`（macOS，Universal）与 `.ipa`（iPadOS/iOS，未签名）都放在同一个发行版里，见 [§3.5 下载](#35-下载四端统一发行版)。
 - 数据兼容：两端共用同一份 `catalog.db`（同 schema、同筛选语义：`is_pick` 三态、`__unset__` 空值并集、多主题），
   素材库目录可以共用（同一时刻只让一端写库）；另有跨平台的「设置与图片数据导入导出」。
-- 历史：macOS/iPadOS 版最初在独立仓库 `stj-media-viewer-macos` 维护；该仓库的**源码历史、全部标签与发行版**（macOS `v1.36.0-macos`…`v1.50.2-macos`、iPadOS/iOS `v0.1.1-ios`…`v0.3.1-ios`）已整体并入本仓库，可直接在本仓库 releases 下载；独立仓库仅作只读存档。更早的 `v1.25.0-macos`…`v1.35.0-macos` 仍可在存档仓库查到。
+- 历史：macOS/iPadOS 版最初在独立仓库 `stj-media-viewer-macos` 维护；该仓库的**源码历史、全部标签与发行版**（macOS `v1.36.0-macos`…`v1.51.0-macos`、iPadOS/iOS `v0.1.1-ios`…`v0.3.1-ios`）已整体并入本仓库，可直接在本仓库 releases 下载；独立仓库仅作只读存档。更早的 `v1.25.0-macos`…`v1.35.0-macos` 仍可在存档仓库查到。
 
 ## 3.5 下载（四端统一发行版）
 
-四端安装包现在收录在**同一个发行版**里：[`v1.50.2` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.50.2)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.50.2>。
+四端安装包现在收录在**同一个发行版**里：[`v1.51.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.51.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.51.0>。
 
 | 平台 | 文件 | 版本 | 安装说明 |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | `STJMediaViewer-1.50.2-Setup.exe` / `-portable.exe` | 1.50.2 | 安装包，或免安装 portable（二者同一份二进制） |
-| macOS 14+（Universal） | `STJMediaViewer-1.50.2-macos-arm64-x86_64.dmg` | 1.50.2 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
+| Windows 10/11 x64 | `STJMediaViewer-1.51.0-Setup.exe` / `-portable.exe` | 1.51.0 | 安装包，或免安装 portable（二者同一份二进制） |
+| macOS 14+（Universal） | `STJMediaViewer-1.51.0-macos-arm64-x86_64.dmg` | 1.51.0 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
 | iPadOS / iOS 17+ | `STJMobile-0.3.1-unsigned.ipa` | 0.3.1 | 未签名 IPA，用 Sideloadly / AltStore / Xcode 自签安装 |
 | Android 8.0+ | `STJMediaViewer-Android-0.6.2.apk` | 0.6.2 | 允许安装未知来源后安装 |
 
-macOS/iPadOS 源码在主仓库 `macos` 分支；历史版本仍保留各自的独立发行版（`v1.50.2-macos`、`v0.3.1-ios` 等），最新版以统一发行版为准。详细说明与校验见 [`docs/DOWNLOADS.md`](docs/DOWNLOADS.md)。
+macOS/iPadOS 源码在主仓库 `macos` 分支；历史版本仍保留各自的独立发行版（`v1.51.0-macos`、`v0.3.1-ios` 等），最新版以统一发行版为准。详细说明与校验见 [`docs/DOWNLOADS.md`](docs/DOWNLOADS.md)。
 
 ## 3.6.1 UI/UX 审查产物
 
@@ -813,7 +813,7 @@ dotnet build tools/SelfCheck/StjMediaViewer.SelfCheck.csproj
 
 ### 3.5 版本号与发行流程
 
-当前版本 **v1.50.2**，历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本 **v1.51.0**，历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 - 规则：每次对外更新都 **+1 版本号**（`1.28.0` → `1.28.1` → `1.29.0` → …），同步改应用/安装器/便携版；
 - 每次发版：`git tag v<版本>` + 推送到 GitCode + 创建发行版（Release）；

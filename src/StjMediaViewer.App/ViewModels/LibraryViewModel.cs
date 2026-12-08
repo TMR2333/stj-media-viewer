@@ -320,6 +320,17 @@ public sealed partial class LibraryViewModel : ObservableObject
             ShellViewModel.Shared.SearchText ?? "");
     }
 
+    /// <summary>只把筛选选择恢复成快照（不触发刷新，用于刷新竞态后的二次校正）。</summary>
+    public void ApplyFilterSelectionOnly(LibraryViewState state)
+    {
+        foreach (var group in Groups)
+        {
+            if (!state.Groups.TryGetValue(group.Kind, out var ids)) continue;
+            foreach (var option in group.Options)
+                option.SetSelectedSilently(ids.Contains(option.Id));
+        }
+    }
+
     /// <summary>应用一个视图状态快照（标签页切换用）。</summary>
     public void ApplyViewState(LibraryViewState state)
     {

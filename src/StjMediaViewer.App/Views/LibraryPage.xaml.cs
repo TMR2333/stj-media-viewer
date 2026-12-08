@@ -54,6 +54,15 @@ public sealed class MediaTabItem : System.ComponentModel.INotifyPropertyChanged
         private set { _background = value; PropertyChanged?.Invoke(this, new(nameof(Background))); }
     }
 
+    public Guid Id { get; } = Guid.NewGuid();
+
+    private double _width = 190;
+    public double Width
+    {
+        get => _width;
+        set { _width = Math.Clamp(value, 120, 520); PropertyChanged?.Invoke(this, new(nameof(Width))); }
+    }
+
     public LibraryViewModel.LibraryViewState State { get; set; } = null!;
 }
 
@@ -829,6 +838,14 @@ public sealed partial class LibraryPage : Page
         return string.IsNullOrWhiteSpace(summary) ? "所有素材" : summary;
     }
 
+    private string UniqueTabTitle(string title)
+    {
+        if (Tabs.All(t => !string.Equals(t.Title, title, StringComparison.Ordinal))) return title;
+        var i = 2;
+        while (Tabs.Any(t => string.Equals(t.Title, $"{title} ({i})", StringComparison.Ordinal))) i++;
+        return $"{title} ({i})";
+    }
+
     private void CaptureActiveTab()
     {
         if (_activeTab is null) return;
@@ -840,7 +857,17 @@ public sealed partial class LibraryPage : Page
     {
         foreach (var t in Tabs) t.IsActive = ReferenceEquals(t, tab);
         _activeTab = tab;
-        if (tab.State is not null) ViewModel.ApplyViewState(tab.State);
+        if (tab.State is not null)
+        {
+            ViewModel.ApplyViewState(tab.State);
+            var snapshot = tab.State;
+            _ = DispatcherQueue.TryEnqueue(async () =>
+            {
+                await Task.Delay(180);
+                if (!ReferenceEquals(_activeTab, tab)) return;
+                ViewModel.ApplyFilterSelectionOnly(snapshot);
+            });
+        }
     }
 
     private void OnViewModelPropertyChangedForTabs(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -875,7 +902,7 @@ public sealed partial class LibraryPage : Page
     private void TabAdd_Click(object sender, RoutedEventArgs e)
     {
         CaptureActiveTab();
-        var tab = new MediaTabItem { Title = CurrentTabTitle() };
+        var tab = new MediaTabItem { Title = UniqueTabTitle(CurrentTabTitle()) };
         tab.State = CloneState(ViewModel.CaptureViewState());
         Tabs.Add(tab);
         ActivateTab(tab);
@@ -915,11 +942,53 @@ public sealed partial class LibraryPage : Page
         try { await ((UIElement)sender).StartDragAsync(point); } catch { }
     }
 
+    private void FilterOption_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        FilterOption_Click(sender, new RoutedEventArgs());
+        e.Handled = true;
+    }
+
     private void FilterOption_DragStarting(UIElement sender, DragStartingEventArgs args)
     {
         if ((sender as FrameworkElement)?.DataContext is not FilterOptionViewModel option) return;
         args.Data.SetText($"{option.Owner.Kind}|{option.Id}|{option.Display}");
         args.Data.RequestedOperation = DataPackageOperation.Copy;
+    }
+
+    private void TabDragStarting(UIElement sender, DragStartingEventArgs args)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not MediaTabItem tab) return;
+        args.Data.SetText("tab|" + tab.Id);
+        args.Data.RequestedOperation = DataPackageOperation.Move;
+    }
+
+    private MediaTabItem? _resizingTab;
+    private double _resizeStartX;
+    private double _resizeStartWidth;
+
+    private void TabResizeStart(object sender, PointerRoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not MediaTabItem tab) return;
+        _resizingTab = tab;
+        _resizeStartX = e.GetCurrentPoint(this).Position.X;
+        _resizeStartWidth = tab.Width;
+        ((UIElement)sender).CapturePointer(e.Pointer);
+        e.Handled = true;
+    }
+
+    private void TabResizeMove(object sender, PointerRoutedEventArgs e)
+    {
+        if (_resizingTab is null) return;
+        var dx = e.GetCurrentPoint(this).Position.X - _resizeStartX;
+        _resizingTab.Width = _resizeStartWidth + dx;
+        e.Handled = true;
+    }
+
+    private void TabResizeEnd(object sender, PointerRoutedEventArgs e)
+    {
+        _resizingTab = null;
+        try { ((UIElement)sender).ReleasePointerCapture(e.Pointer); } catch { }
+        e.Handled = true;
     }
 
     private void Tab_DragOver(object sender, DragEventArgs e)
@@ -933,6 +1002,27 @@ public sealed partial class LibraryPage : Page
     private async void Tab_Drop(object sender, DragEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not MediaTabItem tab) return;
+
+        // 拖的是另一个标签 → 重排
+        try
+        {
+            var raw = await e.DataView.GetTextAsync();
+            if (raw.StartsWith("tab|", StringComparison.Ordinal) &&
+                Guid.TryParse(raw["tab|".Length..], out var draggedId))
+            {
+                var dragged = Tabs.FirstOrDefault(t => t.Id == draggedId);
+                if (dragged is not null && !ReferenceEquals(dragged, tab))
+                {
+                    CaptureActiveTab();
+                    Tabs.Remove(dragged);
+                    Tabs.Insert(Math.Max(0, Tabs.IndexOf(tab)), dragged);
+                }
+                e.Handled = true;
+                return;
+            }
+        }
+        catch { }
+
         var payload = await TryReadDragAsync(e);
         if (payload is null) return;
         var (kind, id, display) = payload.Value;
