@@ -632,6 +632,8 @@
                                   IsChecked="True"
                                   Click="FilterToggle_Click"
                                   VerticalAlignment="Center" />
+                    <Border x:Name="ToolbarGroupSep1" Width="1" Height="18"
+                            Background="{ThemeResource AppDividerBrush}" Margin="2,0" />
                     <DropDownButton x:Name="FunctionMenuButton"
                                 Style="{ThemeResource AppToolbarDropDownStyle}"
                             ToolTipService.ToolTip="查重 / 合集 / 合并 / 删除废片 / 批量填写">
@@ -661,7 +663,7 @@
                             <TextBlock Text="功能" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
                     </DropDownButton>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                    <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             Click="SelectAll_Click"
                             ToolTipService.ToolTip="全选当前清单（Cmd/Ctrl+A）">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -669,7 +671,9 @@
                             <TextBlock Text="全选" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                    <Border x:Name="ToolbarGroupSep2" Width="1" Height="18"
+                            Background="{ThemeResource AppDividerBrush}" Margin="2,0" />
+                    <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             Click="DeleteRejects_Click"
                             ToolTipService.ToolTip="把标记为「废片」的素材移入系统回收站并从索引库移除">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -677,7 +681,7 @@
                             <TextBlock Text="删除废片" Style="{ThemeResource AppCaptionTextStyle}" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                    <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             Click="BatchEdit_Click"
                             ToolTipService.ToolTip="给选中的素材批量填日期 / 城市 / 分类等信息">
                         <StackPanel Orientation="Horizontal" Spacing="6">
