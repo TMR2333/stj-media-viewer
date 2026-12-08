@@ -138,6 +138,15 @@ public sealed class FontService
 
     // ---------------- 全局生效：视觉树遍历 + 隐式样式 + 字重自适应 ----------------
 
+    /// <summary>只覆盖"系统默认字体"，保留标题/显示字体（否则标题被压成正文、字重也变细）。</summary>
+    private static bool ShouldOverrideFamily(FontFamily? family)
+    {
+        if (IsIconFamily(family)) return false;
+        var name = family?.Source;
+        if (string.IsNullOrWhiteSpace(name)) return true;
+        return name.StartsWith("Segoe UI", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static bool IsIconFamily(FontFamily? family)
     {
         var name = family?.Source ?? "";
@@ -204,7 +213,10 @@ public sealed class FontService
     {
         var weights = WeightsOf(CurrentBodyFamily);
         if (weights.Contains(requested)) return requested;
-        return (ushort)weights.OrderBy(w => Math.Abs(w - requested)).ThenBy(w => w).First();
+        // 优先取"不小于请求值"的最近字重，避免标题被映射到更细的字重
+        var heavier = weights.Where(w => w >= requested).OrderBy(w => w).FirstOrDefault();
+        if (heavier != 0) return (ushort)heavier;
+        return (ushort)weights.OrderByDescending(w => w).First();
     }
 
     /// <summary>给整棵视觉树套上当前字体：只改"没显式指定字体"的元素，图标字体保持不动。</summary>
@@ -226,14 +238,14 @@ public sealed class FontService
 
             if (node is TextBlock text)
             {
-                if (!IsIconFamily(text.FontFamily))
+                if (ShouldOverrideFamily(text.FontFamily))
                     text.FontFamily = new FontFamily(CurrentBodyFamily);
                 if (text.FontWeight.Weight != 400)
                     text.FontWeight = new FontWeight { Weight = ResolveWeight(text.FontWeight.Weight) };
             }
             else if (node is Control control)
             {
-                if (!IsIconFamily(control.FontFamily))
+                if (ShouldOverrideFamily(control.FontFamily))
                     control.FontFamily = new FontFamily(CurrentBodyFamily);
                 if (control is ContentControl cc && cc.FontWeight.Weight != 400)
                     cc.FontWeight = new FontWeight { Weight = ResolveWeight(cc.FontWeight.Weight) };
