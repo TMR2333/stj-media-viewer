@@ -97,7 +97,7 @@
                                    Style="{ThemeResource AppMicroTextStyle}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                 ToolTipService.ToolTip="文件视图与显示密度">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -126,7 +126,7 @@
                                 <TextBlock Text="显示" Style="{ThemeResource AppCaptionTextStyle}" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                 ToolTipService.ToolTip="查重 / 批量填写">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedRight">

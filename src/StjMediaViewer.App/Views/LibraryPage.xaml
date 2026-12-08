@@ -727,7 +727,7 @@
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="MergeGroupBack_Click"
                                     ToolTipService.ToolTip="返回打开合并组之前的素材库视图">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -761,26 +761,26 @@
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="CollectionSelectAll_Click"
                                     ToolTipService.ToolTip="选中这个合集里的全部素材">
                                 <TextBlock Text="全选" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="CollectionBatchEdit_Click"
                                     ToolTipService.ToolTip="把这个合集里的全部素材带进批量填写">
                                 <TextBlock Text="批量编辑" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="CollectionMetadata_Click"
                                     ToolTipService.ToolTip="查看合集内素材的元数据（打开检视面板）">
                                 <TextBlock Text="查看元数据" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="CollectionRename_Click">
                                 <TextBlock Text="重命名" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="CollectionDelete_Click">
                                 <TextBlock Text="删除" Style="{ThemeResource AppMicroTextStyle}" />
                             </Button>

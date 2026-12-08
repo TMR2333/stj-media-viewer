@@ -26,7 +26,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                 Click="DuplicatesBack_Click" ToolTipService.ToolTip="返回素材库（Esc）">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <FontIcon Glyph="&#xE72B;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -75,8 +75,7 @@
                         <TextBlock Text="{x:Bind ViewModel.SelectionText, Mode=OneWay}"
                                    Style="{ThemeResource AppCaptionTextStyle}"
                                    Visibility="{x:Bind ViewModel.SelectionVisibility, Mode=OneWay}" />
-                        <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                Padding="12,4,12,4" MinHeight="32"
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                 Click="DeleteSelected_Click"
                                 Visibility="{x:Bind ViewModel.SelectionVisibility, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="6">

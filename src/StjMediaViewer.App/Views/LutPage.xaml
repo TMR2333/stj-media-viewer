@@ -31,14 +31,14 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                <Button Style="{ThemeResource AppToolbarButtonStyle}"
                         Click="Import_Click" ToolTipService.ToolTip="导入 .cube 文件到用户 LUT 目录">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE8B5;" FontSize="{ThemeResource AppFontCaptionSize}" />
                         <TextBlock Text="导入 LUT…" Style="{ThemeResource AppCaptionTextStyle}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                <Button Style="{ThemeResource AppToolbarButtonStyle}"
                         Click="OpenFolder_Click" ToolTipService.ToolTip="在资源管理器里打开用户 LUT 目录">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE838;" FontSize="{ThemeResource AppFontCaptionSize}" />
@@ -171,7 +171,7 @@
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="Apply_Click"
                                     Visibility="{x:Bind ViewModel.ApplyVisibility, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -179,14 +179,14 @@
                                     <TextBlock Text="应用到选中素材" Style="{ThemeResource AppCaptionTextStyle}" />
                                 </StackPanel>
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="Auto_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE777;" FontSize="{ThemeResource AppFontCaptionSize}" />
                                     <TextBlock Text="恢复自动匹配" Style="{ThemeResource AppCaptionTextStyle}" />
                                 </StackPanel>
                             </Button>
-                            <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,4,12,4" MinHeight="32"
+                            <Button Style="{ThemeResource AppToolbarButtonStyle}"
                                     Click="Delete_Click"
                                     Visibility="{x:Bind ViewModel.DeleteVisibility, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">

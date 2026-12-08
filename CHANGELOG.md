@@ -7,6 +7,10 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.65.0 — 2026-12-09（本地构建，暂未上传）
+
+- 继续统一全站次级按钮：13 个页面里手写 Padding/MinHeight 的按钮全部改用 AppToolbarButtonStyle，尺寸/圆角/字号完全一致。
+
 ## v1.64.0 — 2026-12-09（本地构建，暂未上传）
 
 - 素材库右侧工具条按功能分组：筛选 | 功能 · 全选 | 删除废片 · 批量填写，组间用竖线分隔（CommandBar 风格）；

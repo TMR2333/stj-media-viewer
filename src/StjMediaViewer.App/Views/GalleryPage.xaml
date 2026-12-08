@@ -33,7 +33,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                    <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             ToolTipService.ToolTip="切换文件视图（Esc 返回素材库）">
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -68,7 +68,7 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="10,4,10,4" MinHeight="32"
+                    <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             ToolTipService.ToolTip="查重 / 批量填写">
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
