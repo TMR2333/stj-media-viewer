@@ -1529,6 +1529,147 @@ public sealed partial class SettingsViewModel : ObservableObject
         finally { _amapPlaceBusy = false; }
     }
 
+    // ---------------- 软件更新 ----------------
+    public IReadOnlyList<string> UpdateSources { get; } = new[] { "GitHub", "GitCode" };
+    public string UpdateCurrentVersionText => "当前版本 v" + Services.UpdateService.CurrentVersionText;
+
+    [ObservableProperty] private int _updateSourceIndex;
+    [ObservableProperty] private string _updateStatusText = "未检查";
+    [ObservableProperty] private double _updateProgress;
+    [ObservableProperty] private bool _updateBusy;
+    private Services.ReleaseInfo? _pendingRelease;
+
+    public async Task CheckUpdateAsync()
+    {
+        if (UpdateBusy) return;
+        UpdateBusy = true;
+        UpdateStatusText = "正在检查更新…";
+        try
+        {
+            var release = await Services.UpdateService.CheckAsync(UpdateSourceIndex == 1);
+            if (release is null)
+            {
+                UpdateStatusText = "没有找到发行版";
+                return;
+            }
+            _pendingRelease = release;
+            if (Services.UpdateService.CompareTags(release.Tag, "v" + Services.UpdateService.CurrentVersionText) <= 0)
+            {
+                UpdateStatusText = $"已是最新版本（{release.Tag}）";
+                AppEvents.SetStatus("当前已是最新版本");
+            }
+            else
+            {
+                UpdateStatusText = $"发现新版本 {release.Tag}（{release.Source}）";
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText = "检查失败：" + ex.Message;
+        }
+        finally { UpdateBusy = false; }
+    }
+
+    public async Task DownloadAndInstallUpdateAsync()
+    {
+        if (UpdateBusy) return;
+        if (_pendingRelease is null)
+        {
+            await CheckUpdateAsync();
+            if (_pendingRelease is null) return;
+        }
+        if (Services.UpdateService.CompareTags(_pendingRelease.Tag, "v" + Services.UpdateService.CurrentVersionText) <= 0)
+        {
+            AppEvents.SetStatus("当前已是最新版本");
+            return;
+        }
+        UpdateBusy = true;
+        UpdateProgress = 0;
+        UpdateStatusText = "正在下载安装包…";
+        var progress = new Progress<(long received, long total)>(x =>
+        {
+            UpdateProgress = x.total > 0 ? Math.Clamp(x.received * 100.0 / x.total, 0, 100) : 0;
+            UpdateStatusText = $"下载安装包 {Formatting.FileSize(x.received)}" + (x.total > 0 ? $" / {Formatting.FileSize(x.total)}" : "");
+        });
+        try
+        {
+            var path = await Services.UpdateService.DownloadInstallerAsync(_pendingRelease, progress);
+            UpdateStatusText = "下载完成，正在启动安装…";
+            Services.UpdateService.LaunchInstaller(path);
+            AppEvents.SetStatus("安装程序已启动，本程序即将退出");
+            Microsoft.UI.Xaml.Application.Current.Exit();
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText = "更新失败：" + ex.Message;
+            AppEvents.SetError("更新失败：" + ex.Message);
+        }
+        finally { UpdateBusy = false; }
+    }
+
+    // ---------------- 画面搜索模型（本地 CLIP） ----------------
+    public IReadOnlyList<string> VisualSearchMirrors { get; } =
+        Services.VisualSearchModelService.Mirrors.Select(m => m.Name).ToList();
+
+    [ObservableProperty] private int _selectedVisualSearchMirrorIndex;
+    [ObservableProperty] private string _visualSearchStatusText = Services.VisualSearchModelService.StatusText();
+    [ObservableProperty] private double _visualSearchProgress;
+    [ObservableProperty] private bool _visualSearchBusy;
+
+    public async Task DownloadVisualSearchModelAsync()
+    {
+        if (VisualSearchBusy) return;
+        var index = Math.Clamp(SelectedVisualSearchMirrorIndex, 0, Services.VisualSearchModelService.Mirrors.Length - 1);
+        var mirror = Services.VisualSearchModelService.Mirrors[index];
+        VisualSearchBusy = true;
+        VisualSearchProgress = 0;
+        VisualSearchStatusText = $"正在从 {mirror.Name} 下载…";
+        AppEvents.SetStatus($"开始下载画面搜索模型（{mirror.Name}）");
+        var progress = new Progress<(long received, long total, string file)>(p =>
+        {
+            VisualSearchProgress = p.total > 0 ? Math.Clamp(p.received * 100.0 / p.total, 0, 100) : 0;
+            VisualSearchStatusText = $"下载 {p.file} · {Formatting.FileSize(p.received)}";
+        });
+        try
+        {
+            await Services.VisualSearchModelService.DownloadAsync(mirror, progress);
+            VisualSearchStatusText = Services.VisualSearchModelService.StatusText();
+            VisualSearchProgress = 100;
+            AppEvents.SetStatus(Services.VisualSearchModelService.IsReady ? "画面搜索模型下载完成" : "下载结束，但文件不完整，请重试或换镜像");
+        }
+        catch (OperationCanceledException)
+        {
+            VisualSearchStatusText = "已取消";
+        }
+        catch (Exception ex)
+        {
+            VisualSearchStatusText = "下载失败：" + ex.Message;
+            AppEvents.SetError("画面搜索模型下载失败：" + ex.Message);
+        }
+        finally
+        {
+            VisualSearchBusy = false;
+            VisualSearchProgress = Services.VisualSearchModelService.IsReady ? 100 : 0;
+        }
+    }
+
+    public Task VerifyVisualSearchModelAsync()
+    {
+        VisualSearchStatusText = Services.VisualSearchModelService.StatusText();
+        AppEvents.SetStatus(Services.VisualSearchModelService.IsReady ? "画面搜索模型已就绪" : "画面搜索模型" + VisualSearchStatusText);
+        return Task.CompletedTask;
+    }
+
+    public async Task DeleteVisualSearchModelAsync()
+    {
+        await Services.VisualSearchModelService.DeleteAsync();
+        VisualSearchStatusText = Services.VisualSearchModelService.StatusText();
+        VisualSearchProgress = 0;
+        AppEvents.SetStatus("已删除画面搜索模型");
+    }
+
+    public void OpenVisualSearchModelFolder() => Services.VisualSearchModelService.OpenFolder();
+
     public async Task ToggleBackfillAsync()
     {
         if (BackfillRunning)

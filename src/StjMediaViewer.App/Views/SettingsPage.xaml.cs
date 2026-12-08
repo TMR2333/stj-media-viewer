@@ -82,6 +82,37 @@ public sealed partial class SettingsPage : Page
         catch (Exception ex) { Log.Warn("清理地图数据失败", ex); }
     }
 
+    private async void UpdateCheck_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.CheckUpdateAsync();
+    }
+
+    private async void UpdateInstall_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.DownloadAndInstallUpdateAsync();
+    }
+
+    private async void VisualSearchDownload_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.DownloadVisualSearchModelAsync();
+    }
+
+    private async void VisualSearchVerify_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.VerifyVisualSearchModelAsync();
+    }
+
+    private async void VisualSearchDelete_Click(object sender, RoutedEventArgs e)
+    {
+        var ok = await AppServices.Dialogs.ConfirmAsync("删除画面搜索模型", "删除已下载的本地模型文件？下次使用需要重新下载。", "删除", "取消");
+        if (ok) await ViewModel.DeleteVisualSearchModelAsync();
+    }
+
+    private void VisualSearchOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.OpenVisualSearchModelFolder();
+    }
+
     private async void AmapPlace_Click(object sender, RoutedEventArgs e)
     {
         try { await ViewModel.AmapPlaceFillAsync(); }

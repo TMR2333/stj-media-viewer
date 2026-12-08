@@ -722,7 +722,31 @@ public sealed partial class LibraryPage : Page
         shell.UpdateSelectionSummary(ViewModel.SelectionCount);
     }
 
-    private void OnSearchChanged(object? sender, string text) => ViewModel.SetSearch(text);
+    private string? _visualSearchPromptText;
+
+    private void OnSearchChanged(object? sender, string text)
+    {
+        ViewModel.SetSearch(text);
+        _ = PromptVisualSearchIfEmptyAsync(text);
+    }
+
+    /// <summary>文字搜索 0 结果时，引导用户去设置下载画面搜索模型。</summary>
+    private async System.Threading.Tasks.Task PromptVisualSearchIfEmptyAsync(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        await System.Threading.Tasks.Task.Delay(900);
+        if (!string.Equals(ShellViewModel.Shared.SearchText, text, StringComparison.Ordinal)) return;
+        if (ViewModel.Items.Count > 0) return;
+        if (Services.VisualSearchModelService.IsReady) return;
+        if (_visualSearchPromptText == text) return;
+        _visualSearchPromptText = text;
+
+        var ok = await AppServices.Dialogs.ConfirmAsync(
+            "没有搜到结果",
+            "无法搜索到结果，尝试画面搜索功能？（需要联网下载）",
+            "去设置", "取消");
+        if (ok) ShellPage.Current?.NavigateToView("settings");
+    }
 
     private void OnLibraryContentChanged(object? sender, EventArgs e) => ViewModel.RefreshAfterExternalChange();
 

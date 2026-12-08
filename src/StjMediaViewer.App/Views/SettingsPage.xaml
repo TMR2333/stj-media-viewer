@@ -877,6 +877,73 @@
             <!-- ==================================================================
                  设置与图片数据迁移（跨平台交换文件 v1）
                  ================================================================== -->
+            <uic:SectionCard Header="软件更新" Subtitle="从 GitHub / GitCode 检查最新发行版，下载安装包并安装" Glyph="&#xE895;">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{x:Bind ViewModel.UpdateCurrentVersionText, Mode=OneWay}"
+                               Style="{ThemeResource AppCaptionTextStyle}" />
+                    <ComboBox x:Name="UpdateSourceBox" Header="更新源" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.UpdateSources}"
+                              SelectedIndex="{x:Bind ViewModel.UpdateSourceIndex, Mode=TwoWay}" />
+                    <TextBlock Text="{x:Bind ViewModel.UpdateStatusText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    <ProgressBar Value="{x:Bind ViewModel.UpdateProgress, Mode=OneWay}" Maximum="100" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                                Click="UpdateCheck_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE72C;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="检查更新" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                                Click="UpdateInstall_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE896;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="下载并安装" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </uic:SectionCard>
+
+            <uic:SectionCard Header="画面搜索模型" Subtitle="用文字搜画面/物体：本地 CLIP 模型，首次使用需下载；可切换镜像" Glyph="&#xE8B6;">
+                <StackPanel Spacing="10">
+                    <ComboBox x:Name="VisualSearchMirrorBox" Header="下载镜像"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.VisualSearchMirrors}"
+                              SelectedIndex="{x:Bind ViewModel.SelectedVisualSearchMirrorIndex, Mode=TwoWay}" />
+                    <TextBlock Text="{x:Bind ViewModel.VisualSearchStatusText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    <ProgressBar Value="{x:Bind ViewModel.VisualSearchProgress, Mode=OneWay}" Maximum="100" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                                Click="VisualSearchDownload_Click" ToolTipService.ToolTip="下载或继续下载（断点续传）">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE896;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="下载 / 继续下载" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                                Click="VisualSearchVerify_Click">
+                            <TextBlock Text="校验" />
+                        </Button>
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                                Click="VisualSearchDelete_Click">
+                            <TextBlock Text="删除模型" />
+                        </Button>
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
+                                Click="VisualSearchOpenFolder_Click">
+                            <TextBlock Text="打开模型目录" />
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Style="{ThemeResource AppMicroTextStyle}" Foreground="{ThemeResource TextTertiaryBrush}"
+                               TextWrapping="Wrap"
+                               Text="模型文件约 160MB（量化版 CLIP ViT-B/32），下载到 LocalAppData，不占安装目录。下载失败可换镜像或手动把文件放进模型目录。" />
+                </StackPanel>
+            </uic:SectionCard>
+
             <uic:SectionCard Header="地图与定位" Subtitle="按拍摄位置分组；补齐需要你自己的高德 Web 服务 key" Glyph="&#xE707;">
                 <StackPanel Spacing="10">
                     <Grid ColumnSpacing="12">
