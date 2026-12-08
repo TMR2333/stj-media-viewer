@@ -13,6 +13,9 @@ namespace StjMediaViewer.App.Views;
 /// 设置页：AI 接入（核心）/ 设计语言 / 媒体库 / 工具链 / 关于。
 /// 所有输入即时写回 <see cref="SettingsViewModel"/> 并防抖保存；页面不做业务判断。
 /// </summary>
+/// <summary>设置左侧导航项（分类标题 + 图标）。</summary>
+public sealed record SettingsNavEntry(string Title, string Glyph);
+
 public sealed partial class SettingsPage : Page
 {
     private bool _loadedOnce;
@@ -39,7 +42,7 @@ public sealed partial class SettingsPage : Page
             Collect(PageContent);
             SettingsNav.ItemsSource = _settingsSections
                 .OfType<Controls.SectionCard>()
-                .Select(c => c.Header)
+                .Select(c => new SettingsNavEntry(c.Header, GlyphFor(c.Header)))
                 .ToList();
             if (SettingsNav.Items.Count > 0) SettingsNav.SelectedIndex = 0;
 
@@ -60,6 +63,20 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private static string GlyphFor(string header)
+    {
+        var h = header ?? "";
+        if (h.Contains("AI", StringComparison.OrdinalIgnoreCase)) return "\uE9D2";
+        if (h.Contains("字体") || h.Contains("外观") || h.Contains("界面")) return "\uE8D2";
+        if (h.Contains("地图") || h.Contains("定位")) return "\uE707";
+        if (h.Contains("画面") || h.Contains("搜索")) return "\uE8B6";
+        if (h.Contains("更新")) return "\uE895";
+        if (h.Contains("迁移") || h.Contains("数据") || h.Contains("导入")) return "\uE8F1";
+        if (h.Contains("云")) return "\uE753";
+        if (h.Contains("关于") || h.Contains("版本")) return "\uE946";
+        return "\uE8A5";
+    }
+
     private void SettingsSearch_TextChanged(object sender, TextChangedEventArgs e)
     {
         try
@@ -70,7 +87,9 @@ public sealed partial class SettingsPage : Page
             if (query.Length == 0)
             {
                 SettingsNav.ItemsSource = _settingsSections
-                    .OfType<Controls.SectionCard>().Select(c => c.Header).ToList();
+                    .OfType<Controls.SectionCard>()
+                    .Select(c => new SettingsNavEntry(c.Header, GlyphFor(c.Header)))
+                    .ToList();
                 foreach (var c in _settingsSections) c.Visibility = Visibility.Visible;
                 return;
             }
@@ -85,7 +104,7 @@ public sealed partial class SettingsPage : Page
             foreach (var c in _settingsSections)
                 c.Visibility = matched.Contains(c) ? Visibility.Visible : Visibility.Collapsed;
 
-            SettingsNav.ItemsSource = matched.Select(c => c.Header).ToList();
+            SettingsNav.ItemsSource = matched.Select(c => new SettingsNavEntry(c.Header, GlyphFor(c.Header))).ToList();
             if (matched.Count > 0) SettingsNav.SelectedIndex = 0;
         }
         catch (Exception ex)

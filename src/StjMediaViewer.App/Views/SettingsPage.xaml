@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:uic="using:StjMediaViewer.App.Controls"
     xmlns:vm="using:StjMediaViewer.App.ViewModels"
+    xmlns:local="using:StjMediaViewer.App.Views"
     Background="{ThemeResource AppTransparentBrush}">
 
     <Page.Resources>
@@ -47,7 +48,18 @@
                           SelectionMode="Single"
                           IsItemClickEnabled="True"
                           SelectionChanged="SettingsNav_SelectionChanged"
-                          Background="Transparent" />
+                          Background="Transparent">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:SettingsNavEntry">
+                            <StackPanel Orientation="Horizontal" Spacing="10" Padding="2,3">
+                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="16"
+                                          Foreground="{ThemeResource TextSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind Title}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
             </StackPanel>
         </Border>
 

@@ -7,6 +7,11 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.60.0 — 2026-12-09（本地构建，暂未上传）
+
+- 设置左侧导航加图标（按分区标题自动匹配），与 WinUI Gallery 的设置导航风格一致；
+- 搜索过滤时导航项同步保留图标。
+
 ## v1.59.0 — 2026-12-09
 
 - 显示/排序/功能下拉按钮改用自绘模板（AppToolbarDropDownStyle），内容贴左、箭头固定右侧，去掉默认模板的左侧留白；
