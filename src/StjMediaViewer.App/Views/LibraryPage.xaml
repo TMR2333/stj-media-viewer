@@ -424,9 +424,17 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <TextBlock Text="{x:Bind ViewModel.ResultText, Mode=OneWay}"
-                                   Style="{ThemeResource AppSubtitleTextStyle}"
-                                   VerticalAlignment="Center" />
+                        <Border x:Name="ToolbarTitleBorder"
+                                Background="{ThemeResource AppSurfaceAltBrush}"
+                                BorderBrush="{ThemeResource AppStrokeBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{ThemeResource AppRadiusMedium}"
+                                Padding="12,4,12,4"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind ViewModel.ResultText, Mode=OneWay}"
+                                       Style="{ThemeResource AppSubtitleTextStyle}"
+                                       VerticalAlignment="Center" />
+                        </Border>
                         <Border Background="{ThemeResource AccentSubtleBrush}"
                                 BorderBrush="{ThemeResource AccentBorderBrush}"
                                 BorderThickness="1"
@@ -536,11 +544,8 @@
                         <Border Width="1" Height="16" Background="{ThemeResource AppDividerBrush}" Margin="6,0" />
 
                         <DropDownButton x:Name="ViewMenuButton"
+                                Style="{ThemeResource AppToolbarDropDownStyle}"
                                 HorizontalContentAlignment="Left"
-                                Background="{ThemeResource AppSurfaceAltBrush}"
-                                BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1"
-                                CornerRadius="{ThemeResource AppRadiusMedium}"
-                                Padding="12,4,12,4" MinHeight="32"
                                 ToolTipService.ToolTip="文件视图（网格 / 画廊 / 时间线 / 地图）与显示密度">
                             <DropDownButton.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -586,11 +591,8 @@
                             <ComboBoxItem Content="质量分" Tag="quality" />
                         </ComboBox>
                         <DropDownButton x:Name="SortMenuButton"
+                                Style="{ThemeResource AppToolbarDropDownStyle}"
                                 HorizontalContentAlignment="Left"
-                                Background="{ThemeResource AppSurfaceAltBrush}"
-                                BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1"
-                                CornerRadius="{ThemeResource AppRadiusMedium}"
-                                Padding="12,4,12,4" MinHeight="32"
                                 ToolTipService.ToolTip="排序方式与升降序">
                             <DropDownButton.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -633,10 +635,7 @@
                                   Click="FilterToggle_Click"
                                   VerticalAlignment="Center" />
                     <DropDownButton x:Name="FunctionMenuButton"
-                            Background="{ThemeResource AppSurfaceAltBrush}"
-                            BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1"
-                            CornerRadius="{ThemeResource AppRadiusMedium}"
-                            Padding="12,4,12,4" MinHeight="32"
+                                Style="{ThemeResource AppToolbarDropDownStyle}"
                             ToolTipService.ToolTip="查重 / 合集 / 合并 / 删除废片 / 批量填写">
                         <DropDownButton.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">

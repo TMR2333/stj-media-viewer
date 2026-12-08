@@ -121,6 +121,17 @@ public sealed class FontService
         {
             AppServices.Design.ApplyFontFamilies(map, rebuild);
             ApplyImplicitStyles(body);
+            // rebuild 会重建皮肤词典，把字体 token 覆盖回默认值；延迟再写一次确保生效
+            if (rebuild)
+            {
+                var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                queue?.TryEnqueue(async () =>
+                {
+                    await System.Threading.Tasks.Task.Delay(200);
+                    try { AppServices.Design.ApplyFontFamilies(map, rebuild: false); }
+                    catch (Exception ex) { Log.Warn("重新应用字体 token 失败", ex); }
+                });
+            }
         }
         catch (Exception ex)
         {
