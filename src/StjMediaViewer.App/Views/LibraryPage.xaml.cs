@@ -141,6 +141,7 @@ public sealed partial class LibraryPage : Page
 
         AttachEvents();
         InitializeTabsIfNeeded();
+        ViewModel.PropertyChanged += OnViewModelPropertyChangedForTabs;
         _density = DensityFromSettings();
         AppEvents.DensityChanged += OnDensityChangedExternal;
         ApplyDensity(_density);
@@ -822,9 +823,17 @@ public sealed partial class LibraryPage : Page
         _activeTab = tab;
     }
 
+    private string CurrentTabTitle()
+    {
+        var summary = ViewModel.ActiveFilterSummary;
+        return string.IsNullOrWhiteSpace(summary) ? "所有素材" : summary;
+    }
+
     private void CaptureActiveTab()
     {
-        if (_activeTab is not null) _activeTab.State = ViewModel.CaptureViewState();
+        if (_activeTab is null) return;
+        _activeTab.State = ViewModel.CaptureViewState();
+        _activeTab.Title = CurrentTabTitle();
     }
 
     private void ActivateTab(MediaTabItem tab)
@@ -832,6 +841,12 @@ public sealed partial class LibraryPage : Page
         foreach (var t in Tabs) t.IsActive = ReferenceEquals(t, tab);
         _activeTab = tab;
         if (tab.State is not null) ViewModel.ApplyViewState(tab.State);
+    }
+
+    private void OnViewModelPropertyChangedForTabs(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(LibraryViewModel.ActiveFilterSummary) || _activeTab is null) return;
+        _activeTab.Title = CurrentTabTitle();
     }
 
     private void Tab_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
@@ -860,7 +875,7 @@ public sealed partial class LibraryPage : Page
     private void TabAdd_Click(object sender, RoutedEventArgs e)
     {
         CaptureActiveTab();
-        var tab = new MediaTabItem { Title = $"标签 {Tabs.Count + 1}" };
+        var tab = new MediaTabItem { Title = CurrentTabTitle() };
         tab.State = CloneState(ViewModel.CaptureViewState());
         Tabs.Add(tab);
         ActivateTab(tab);
@@ -874,6 +889,30 @@ public sealed partial class LibraryPage : Page
         CaptureActiveTab();
         ActivateTab(Tabs[(index + 1) % Tabs.Count]);
         args.Handled = true;
+    }
+
+    private Windows.Foundation.Point? _filterDragStart;
+    private FilterOptionViewModel? _filterDragOption;
+
+    private void FilterOption_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not FilterOptionViewModel option) return;
+        _filterDragOption = option;
+        try { _filterDragStart = e.GetCurrentPoint((UIElement)sender).Position; } catch { _filterDragStart = null; }
+    }
+
+    private async void FilterOption_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_filterDragOption is null || _filterDragStart is not { } start) return;
+        var point = e.GetCurrentPoint((UIElement)sender);
+        if (!point.Properties.IsLeftButtonPressed) { _filterDragOption = null; _filterDragStart = null; return; }
+        var dx = point.Position.X - start.X;
+        var dy = point.Position.Y - start.Y;
+        if (Math.Abs(dx) < 12 && Math.Abs(dy) < 12) return;
+
+        _filterDragOption = null;
+        _filterDragStart = null;
+        try { await ((UIElement)sender).StartDragAsync(point); } catch { }
     }
 
     private void FilterOption_DragStarting(UIElement sender, DragStartingEventArgs args)

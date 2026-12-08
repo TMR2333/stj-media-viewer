@@ -401,7 +401,6 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -469,6 +468,50 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <ItemsControl ItemsSource="{x:Bind Tabs}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:MediaTabItem">
+                                    <Border Background="{x:Bind Background, Mode=OneWay}"
+                                            CornerRadius="6,6,0,0"
+                                            Padding="10,4,6,4"
+                                            MinWidth="170"
+                                            Margin="0,0,0,-1"
+                                            AllowDrop="True" DragOver="Tab_DragOver" Drop="Tab_Drop"
+                                            Tag="{x:Bind}">
+                                        <Grid ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind Title, Mode=OneWay}"
+                                                       Style="{ThemeResource AppCaptionTextStyle}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="220"
+                                                       Tapped="Tab_Tapped" Tag="{x:Bind}" />
+                                            <Button Grid.Column="1"
+                                                    Style="{ThemeResource AppSubtleButtonStyle}"
+                                                    Padding="4,0,4,0" MinHeight="20" MinWidth="20"
+                                                    Click="TabClose_Click" Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="关闭标签页">
+                                                <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="8,2,8,2" MinHeight="26"
+                                Click="TabAdd_Click" ToolTipService.ToolTip="新建标签页（当前筛选）">
+                            <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        </Button>
+                        <Border Width="1" Height="16" Background="{ThemeResource AppDividerBrush}" Margin="6,0" />
+
                         <Button x:Name="ViewMenuButton"
                                 Style="{ThemeResource AppSubtleButtonStyle}" Padding="12,2,12,2" MinHeight="30"
                                 ToolTipService.ToolTip="文件视图（网格 / 画廊 / 时间线 / 地图）与显示密度">
@@ -689,55 +732,7 @@
         <!-- ==================================================================
              三栏：筛选栏 / 网格 / 检视面板
              ================================================================== -->
-        <!-- 标签页栏：类似资源管理器；筛选项可拖到标签上 -->
-        <Border Grid.Row="1"
-                Background="{ThemeResource AppSurfaceAltBrush}"
-                BorderBrush="{ThemeResource AppDividerBrush}"
-                BorderThickness="0,0,0,1"
-                Padding="10,6,10,0"
-                AllowDrop="True" DragOver="TabStrip_DragOver" Drop="TabStrip_Drop">
-            <ScrollViewer HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
-                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                    <ItemsControl ItemsSource="{x:Bind Tabs}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="2" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="local:MediaTabItem">
-                                <Border Background="{x:Bind Background, Mode=OneWay}"
-                                        CornerRadius="6,6,0,0"
-                                        Padding="10,4,6,4"
-                                        Margin="0,0,0,-1"
-                                        AllowDrop="True" DragOver="Tab_DragOver" Drop="Tab_Drop"
-                                        Tag="{x:Bind}">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <TextBlock Text="{x:Bind Title, Mode=OneWay}"
-                                                   Style="{ThemeResource AppCaptionTextStyle}"
-                                                   VerticalAlignment="Center"
-                                                   Tapped="Tab_Tapped" Tag="{x:Bind}" />
-                                        <Button Style="{ThemeResource AppSubtleButtonStyle}"
-                                                Padding="4,0,4,0" MinHeight="20" MinWidth="20"
-                                                Click="TabClose_Click" Tag="{x:Bind}"
-                                                ToolTipService.ToolTip="关闭标签页">
-                                            <FontIcon Glyph="&#xE711;" FontSize="10" />
-                                        </Button>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Button Style="{ThemeResource AppSubtleButtonStyle}" Padding="8,2,8,2" MinHeight="26"
-                            Click="TabAdd_Click" ToolTipService.ToolTip="新建标签页（当前筛选）">
-                        <FontIcon Glyph="&#xE710;" FontSize="12" />
-                    </Button>
-                </StackPanel>
-            </ScrollViewer>
-        </Border>
-
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="FilterColumn" Width="248" />
                 <ColumnDefinition Width="*" />
@@ -825,6 +820,8 @@
                                                             Click="FilterOption_Click"
                                                             CanDrag="True"
                                                             DragStarting="FilterOption_DragStarting"
+                                                            PointerPressed="FilterOption_PointerPressed"
+                                                            PointerMoved="FilterOption_PointerMoved"
                                                             Opacity="{x:Bind RowOpacity, Mode=OneWay}">
                                                         <Grid>
                                                             <!-- 选中色块满铺整行（与按钮 hover 底严格重合），内容再内缩 -->
