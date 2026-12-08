@@ -17,8 +17,19 @@ public static class VisualSearchModelService
 {
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
-    /// <summary>模型要求的最小文件大小，避免半截文件被当成"已下载"。</summary>
-    private const long MinFileSize = 1024 * 8;
+    /// <summary>每个文件的"算作完成"的最小字节数：小 JSON 只有几百字节，不能用统一门槛。</summary>
+    private static readonly Dictionary<string, long> MinFileSizes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["config.json"] = 64,
+        ["preprocessor_config.json"] = 64,
+        ["merges.txt"] = 1_000,
+        ["vocab.json"] = 1_000,
+        ["tokenizer.json"] = 1_000,
+        ["onnx/vision_model_quantized.onnx"] = 10 * 1024 * 1024,
+        ["onnx/text_model_quantized.onnx"] = 10 * 1024 * 1024,
+    };
+
+    private const long DefaultMinFileSize = 1024;
 
     public static string ModelDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -71,7 +82,8 @@ public static class VisualSearchModelService
         try
         {
             var path = Path.Combine(ModelDirectory, relative);
-            return File.Exists(path) && new FileInfo(path).Length >= MinFileSize;
+            var min = MinFileSizes.TryGetValue(relative, out var m) ? m : DefaultMinFileSize;
+            return File.Exists(path) && new FileInfo(path).Length >= min;
         }
         catch { return false; }
     }

@@ -7,6 +7,10 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.51.1 — 2026-12-08
+
+- 修复画面搜索模型已下载完成却显示「不完整 (5/7)」：改为按文件类型判断完成度（config.json/preprocessor_config.json 只有几百字节，之前被 8KB 门槛误判）。
+
 ## v1.51.0 — 2026-12-08
 
 - 标签页支持拖动重排、右侧手柄拖拽调整宽度（120–520px）；
