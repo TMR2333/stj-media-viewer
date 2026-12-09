@@ -285,55 +285,125 @@
     </Style>
 
     <!-- ===================== 控件样式 ===================== -->
-    <!-- 工具条按钮：统一高度 / 内边距，所有页面共用（参考 WinUI Gallery 的紧凑工具条） -->
-    <Style x:Key="AppToolbarButtonStyle" TargetType="Button" BasedOn="{StaticResource AppSubtleButtonStyle}">
+<!--
+        工具条「幽灵」按钮模板：静止态完全透明、没有边框也没有底色；只有鼠标悬停（AppHoverBrush）
+        或按下（AppPressedBrush）时才浮出一块半透明圆角矩形。参照 WinUI Gallery 的工具条——
+        同一行里除了标签页，其余控件都只靠图标/文字和悬停反馈表达可点击。
+    -->
+    <ControlTemplate x:Key="AppToolbarGhostButtonTemplate" TargetType="Button">
+        <Grid x:Name="Root" Background="Transparent">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <VisualState.Setters>
+                            <Setter Target="Fill.Background" Value="Transparent" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Target="Fill.Background" Value="{ThemeResource AppHoverBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Target="Fill.Background" Value="{ThemeResource AppPressedBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Target="Root.Opacity" Value="0.4" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Border x:Name="Fill" Background="Transparent" CornerRadius="{ThemeResource AppRadiusMedium}" />
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              Foreground="{TemplateBinding Foreground}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Grid>
+    </ControlTemplate>
+
+    <!-- 工具条按钮：统一高度 / 内边距，所有页面共用（透明无边框，悬停才有半透明底） -->
+    <Style x:Key="AppToolbarButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusMedium}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
         <Setter Property="Padding" Value="{ThemeResource AppToolbarPadding}" />
         <Setter Property="MinHeight" Value="{ThemeResource AppToolbarHeight}" />
         <Setter Property="MinWidth" Value="0" />
+        <Setter Property="FontFamily" Value="{ThemeResource AppFontFamily}" />
         <Setter Property="FontSize" Value="{ThemeResource AppFontCaptionSize}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template" Value="{StaticResource AppToolbarGhostButtonTemplate}" />
     </Style>
 
-    <!-- 工具条图标按钮：正方形 32×32 -->
-    <Style x:Key="AppToolbarIconButtonStyle" TargetType="Button" BasedOn="{StaticResource AppSubtleButtonStyle}">
+    <!-- 工具条图标按钮：正方形 32×32，同样幽灵样式 -->
+    <Style x:Key="AppToolbarIconButtonStyle" TargetType="Button" BasedOn="{StaticResource AppToolbarButtonStyle}">
         <Setter Property="Padding" Value="0" />
         <Setter Property="MinWidth" Value="{ThemeResource AppToolbarHeight}" />
         <Setter Property="MinHeight" Value="{ThemeResource AppToolbarHeight}" />
     </Style>
 
-    <!-- 工具条下拉按钮：自绘模板，内容贴左，箭头固定在右侧 -->
+    <!-- 工具条下拉按钮：自绘模板，内容贴左、箭头固定在右侧；静止透明，悬停/按下浮出半透明圆角底 -->
     <Style x:Key="AppToolbarDropDownStyle" TargetType="DropDownButton">
-        <Setter Property="Background" Value="{ThemeResource AppSurfaceAltBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource AppStrokeBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusMedium}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
         <Setter Property="MinHeight" Value="{ThemeResource AppToolbarHeight}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="DropDownButton">
-                    <Border Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid x:Name="Root" Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fill.Background" Value="Transparent" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fill.Background" Value="{ThemeResource AppHoverBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fill.Background" Value="{ThemeResource AppPressedBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Fill" Background="Transparent" CornerRadius="{ThemeResource AppRadiusMedium}" />
                         <Grid Padding="10,0,8,0" ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ContentPresenter Grid.Column="0" Content="{TemplateBinding Content}"
+                                              Foreground="{TemplateBinding Foreground}"
                                               VerticalAlignment="Center"
                                               HorizontalAlignment="Left" />
                             <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="10"
                                       Foreground="{ThemeResource TextSecondaryBrush}"
                                       VerticalAlignment="Center" />
                         </Grid>
-                    </Border>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-    </Style>
-
-    <!-- 主操作按钮：一个页面里只放一个（保存 / 开始 / 应用） -->
+    </Style>    <!-- 主操作按钮：一个页面里只放一个（保存 / 开始 / 应用） -->
     <Style x:Key="AppPrimaryButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{ThemeResource AccentBrush}" />
         <Setter Property="Foreground" Value="{ThemeResource TextOnAccentBrush}" />

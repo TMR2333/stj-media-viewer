@@ -225,9 +225,9 @@
         -->
         <Style x:Key="CompactToggleStyle" TargetType="ToggleButton">
             <Setter Property="Background" Value="{ThemeResource AppTransparentBrush}" />
-            <!-- 静止态给一圈很淡的圆角边框，选中态换成强调色（不是无边框纯文字） -->
-            <Setter Property="BorderBrush" Value="{ThemeResource AppCardStrokeBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
+            <!-- 静止态无边框（工具条统一幽灵样式，反馈只靠 state layer） -->
+            <Setter Property="BorderBrush" Value="{ThemeResource AppTransparentBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="{ThemeResource AppRadiusMedium}" />
             <Setter Property="MinHeight" Value="30" />
             <Setter Property="MinWidth" Value="0" />
@@ -278,8 +278,8 @@
                                         <VisualState x:Name="Checked">
                                             <VisualState.Setters>
                                                 <Setter Target="Root.Background" Value="{ThemeResource AppSelectedBrush}" />
-                                                <Setter Target="Root.BorderBrush" Value="{ThemeResource AppSelectedBorderBrush}" />
-                                                <Setter Target="Root.BorderThickness" Value="1" />
+                                                <Setter Target="Root.BorderBrush" Value="{ThemeResource AppTransparentBrush}" />
+                                                <Setter Target="Root.BorderThickness" Value="0" />
                                                 <Setter Target="Label.Foreground" Value="{ThemeResource AccentBrush}" />
                                             </VisualState.Setters>
                                         </VisualState>
@@ -310,10 +310,11 @@
             </Setter>
         </Style>
 
-        <!-- 工具条上的开关按钮（筛选）：和“显示/排序/功能”下拉按钮同底色同高度 -->
+        <!-- 工具条上的开关按钮（筛选）：和“显示/排序/功能”一样透明无边框，只靠悬停/选中反馈 -->
         <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource CompactToggleStyle}">
-            <Setter Property="Background" Value="{ThemeResource AppSurfaceAltBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource AppStrokeBrush}" />
+            <Setter Property="Background" Value="{ThemeResource AppTransparentBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource AppTransparentBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="MinHeight" Value="{ThemeResource AppToolbarHeight}" />
             <Setter Property="Padding" Value="10,0,10,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
