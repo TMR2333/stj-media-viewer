@@ -213,21 +213,47 @@ public sealed class DesignLanguageService : IDesignLanguageService
         }
 
         var dark = ResolveTheme() != ElementTheme.Light;
-        // 深色：窗口全透明，正文表面留 70~75% 让模糊透出来；浅色同理。
+        // 半透明档位的取值原则（WinUI Gallery / Mica 同款做法）：
+        //   面板底 → 几乎透明（只留 6~8% 冷灰，负责分区感）
+        //   侧栏/工具条 → 10~15%
+        //   卡片/对话框 → 20~30%（还要保证文字可读），靠 1px 描边交代"卡片是浮起的"
+        // 之前面板给到 70~75%、卡片 75%，层层叠加后接近纯色，模糊根本透不出来。
         var window = Microsoft.UI.Colors.Transparent;
-        var surface = dark ? Windows.UI.Color.FromArgb(0xB3, 0x20, 0x20, 0x24)
-                           : Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF);
-        var surfaceAlt = dark ? Windows.UI.Color.FromArgb(0xA6, 0x27, 0x27, 0x2C)
-                              : Windows.UI.Color.FromArgb(0xBB, 0xF7, 0xF7, 0xF7);
-        var raised = dark ? Windows.UI.Color.FromArgb(0xC0, 0x2D, 0x2D, 0x33)
-                          : Windows.UI.Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF);
+        var surface = dark ? Windows.UI.Color.FromArgb(0x12, 0x1C, 0x1C, 0x20)
+                           : Windows.UI.Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF);
+        var surfaceAlt = dark ? Windows.UI.Color.FromArgb(0x24, 0x24, 0x24, 0x2A)
+                              : Windows.UI.Color.FromArgb(0x59, 0xF7, 0xF7, 0xF7);
+        // 卡片不是"一块纯色"，而是一层有厚度的玻璃：上浅下深的极淡渐变 + 1px 白描边。
+        // 这样即使系统背板被远程桌面/组策略关掉，卡片看起来仍然是玻璃而不是油漆板。
+        var raised = new Microsoft.UI.Xaml.Media.LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(0, 1),
+        };
+        raised.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop
+        { Offset = 0, Color = dark ? Windows.UI.Color.FromArgb(0x4A, 0x2F, 0x30, 0x38)
+                                   : Windows.UI.Color.FromArgb(0xBB, 0xFF, 0xFF, 0xFF) });
+        raised.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop
+        { Offset = 1, Color = dark ? Windows.UI.Color.FromArgb(0x2A, 0x24, 0x24, 0x2A)
+                                   : Windows.UI.Color.FromArgb(0x8C, 0xF2, 0xF2, 0xF4) });
+        // 卡片/控件描边：半透明时改成"白 13% / 黑 20%"，否则默认的深描边在玻璃上会脏。
+        var cardStroke = dark ? Windows.UI.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)
+                              : Windows.UI.Color.FromArgb(0x33, 0x00, 0x00, 0x00);
+        // 玻璃高光/镜面：卡片模板里那两条 1px 高光与 sheen 层，按档位一起点亮。
+        var glassHighlight = dark ? Windows.UI.Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)
+                                  : Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF);
+        var glassSheen = dark ? Windows.UI.Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)
+                              : Windows.UI.Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF);
 
         var values = new (string Key, Microsoft.UI.Xaml.Media.Brush Brush)[]
         {
             ("AppWindowBackgroundBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(window)),
             ("AppSurfaceBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(surface)),
             ("AppSurfaceAltBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(surfaceAlt)),
-            ("AppSurfaceRaisedBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(raised)),
+            ("AppSurfaceRaisedBrush", raised),
+            ("AppCardStrokeBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(cardStroke)),
+            ("AppGlassHighlightBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(glassHighlight)),
+            ("AppGlassSheenBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(glassSheen)),
         };
 
         var written = 0;

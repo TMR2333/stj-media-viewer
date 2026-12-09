@@ -116,13 +116,13 @@ public sealed partial class ShellPage : Page
             var dark = RootGrid.ActualTheme == ElementTheme.Dark;
 
             // 注意：多层半透明叠加会抵消模糊效果（0xB4 × 0xD8 ≈ 95% 不透明，云母根本看不见）。
-            // 所以底层两层直接全透明，只让顶栏/导航/状态栏保留一点底色。
+            // 所以底层两层直接全透明；顶栏/导航/状态栏只留 60~70%，既能压住滚动内容又不挡住模糊。
             var barColor = dark
-                ? Windows.UI.Color.FromArgb(0xE6, 0x1B, 0x1F, 0x25)
-                : Windows.UI.Color.FromArgb(0xE6, 0xFB, 0xFB, 0xFB);
+                ? Windows.UI.Color.FromArgb(0xB8, 0x1B, 0x1F, 0x25)
+                : Windows.UI.Color.FromArgb(0xB8, 0xFB, 0xFB, 0xFB);
             var navColor = dark
-                ? Windows.UI.Color.FromArgb(0xD0, 0x17, 0x1A, 0x20)
-                : Windows.UI.Color.FromArgb(0xD0, 0xF3, 0xF3, 0xF3);
+                ? Windows.UI.Color.FromArgb(0x8C, 0x17, 0x1A, 0x20)
+                : Windows.UI.Color.FromArgb(0x8C, 0xF3, 0xF3, 0xF3);
             var transparent = Microsoft.UI.Colors.Transparent;
 
             RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(transparent);

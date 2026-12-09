@@ -41,18 +41,47 @@
                 Padding="8,14,8,14">
             <StackPanel Spacing="10">
                 <TextBlock Text="设置" Style="{ThemeResource AppTitleTextStyle}" Margin="10,0,0,2" />
-                <Grid Margin="6,0,6,4">
-                    <TextBox x:Name="SettingsSearch" PlaceholderText="搜索设置"
-                             MinHeight="34" CornerRadius="10"
-                             Padding="34,0,10,0"
-                             VerticalContentAlignment="Center"
-                             TextChanged="SettingsSearch_TextChanged" />
-                    <FontIcon Glyph="&#xE721;" FontSize="14"
-                              FontFamily="{ThemeResource AppIconFontFamily}"
-                              Foreground="{ThemeResource TextSecondaryBrush}"
-                              HorizontalAlignment="Left" VerticalAlignment="Center"
-                              Margin="12,0,0,0" IsHitTestVisible="False" />
-                </Grid>
+                <Border Margin="6,0,6,4" Height="36"
+                        CornerRadius="10"
+                        Background="{ThemeResource AppSurfaceAltBrush}"
+                        BorderBrush="{ThemeResource AppStrokeBrush}"
+                        BorderThickness="1">
+                    <Grid>
+                        <FontIcon Glyph="&#xE721;" FontSize="{ThemeResource AppFontBodySize}"
+                                  FontFamily="{ThemeResource AppIconFontFamily}"
+                                  Foreground="{ThemeResource TextTertiaryBrush}"
+                                  HorizontalAlignment="Left" VerticalAlignment="Center"
+                                  Margin="12,0,0,0" IsHitTestVisible="False" />
+                        <TextBox x:Name="SettingsSearch"
+                                 Height="36"
+                                 VerticalAlignment="Stretch"
+                                 VerticalContentAlignment="Center"
+                                 Margin="34,0,10,0"
+                                 Padding="0,8,0,8"
+                                 FontFamily="{ThemeResource AppFontFamily}"
+                                 FontSize="{ThemeResource AppFontBodySize}"
+                                 Foreground="{ThemeResource TextPrimaryBrush}"
+                                 SelectionHighlightColor="{ThemeResource AccentBrush}"
+                                 Background="{ThemeResource AppTransparentBrush}"
+                                 BorderThickness="0"
+                                 PlaceholderText="搜索设置"
+                                 TextChanged="SettingsSearch_TextChanged">
+                            <TextBox.Resources>
+                                <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                                <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                                <Thickness x:Key="TextControlThemePadding">0,8,0,8</Thickness>
+                                <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="Transparent" />
+                            </TextBox.Resources>
+                        </TextBox>
+                    </Grid>
+                </Border>
                 <ListView x:Name="SettingsNav"
                           SelectionMode="Single"
                           IsItemClickEnabled="True"
