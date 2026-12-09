@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -14,10 +14,12 @@
     <AssemblyName>STJMediaViewer-Setup</AssemblyName>
     <RootNamespace>StjMediaViewer.Installer</RootNamespace>
     <ApplicationIcon>installer.ico</ApplicationIcon>
-    <Version>1.80.0</Version>
+    <Version>1.81.0</Version>
     <Company>Stjarna Perspective</Company>
     <Product>STJ Media Viewer</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- 自绘控件不需要设计器序列化，WFO1000 在这里是噪音 -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

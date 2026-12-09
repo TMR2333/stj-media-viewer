@@ -1,4 +1,4 @@
-﻿using StjMediaViewer.Core.Catalog;
+using StjMediaViewer.Core.Catalog;
 using StjMediaViewer.Core.Exchange;
 using StjMediaViewer.Core.Settings;
 using StjMediaViewer.Core.Util;
@@ -96,7 +96,7 @@ internal static class Program
     }
 
     private const string AssetSortKeysCaptured = "capturedAt";
-    private const string Version = "1.80.0";
+    private const string Version = "1.81.0";
 
     private static string DefaultDataDir() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StjMediaViewer");
