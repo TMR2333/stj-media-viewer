@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
 using StjMediaViewer.App.Services;
@@ -620,7 +620,12 @@ public sealed partial class LibraryViewModel : ObservableObject
             _visualSearchRestored = true;
             // 索引可能是上个会话建的：静态计数每次启动都是 0，不刷新就会误判成“没建索引”
             try { VisualSearchService.RefreshCounts(); } catch { }
-            VisualSearchEnabled = AppServices.Settings.Current.VisualSearchEnabled;
+            // 默认开启：只有用户手动关过才保持关闭。模型/索引没准备好时会自动退回关键字搜索，
+            // 所以“默认开”不会把普通搜索弄坏，却能避免“索引建好了还是搜不了”。
+            var visualSettings = AppServices.Settings.Current;
+            _visualSearchEnabled = visualSettings.VisualSearchChosen
+                ? visualSettings.VisualSearchEnabled
+                : true;
         }
         _ = EnsureCollectionsLoadedAsync(CancellationToken.None);
         _ = EnsureMergeGroupsLoadedAsync(CancellationToken.None);
@@ -808,6 +813,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         try
         {
             AppServices.Settings.Current.VisualSearchEnabled = value;
+            AppServices.Settings.Current.VisualSearchChosen = true;
             _ = AppServices.Settings.SaveAsync();
         }
         catch (Exception ex) { Log.Warn("保存画面搜索开关失败", ex); }
@@ -847,12 +853,13 @@ public sealed partial class LibraryViewModel : ObservableObject
             {
                 _visualSearchHinted = true;
                 Log.Info($"画面搜索未就绪：模型={VisualSearchService.IsModelReady}，索引={VisualSearchService.IndexedCount}");
+                // 模型下好了却还没建索引：明确告诉用户差最后一步；模型都没下过就静默走关键字搜索
+                if (VisualSearchService.IsModelReady)
+                    AppEvents.SetStatus("画面搜索：还没建立索引，已按关键字搜索（设置 → 画面搜索模型 → 建立索引）");
             }
-            // 没下载模型或还没建索引时不要“吞掉”搜索：退回普通关键字搜索，并提示一次原因，
-            // 而不是让用户看到一片空白还以为搜索坏了。
+            // 不管哪种情况都退回普通关键字搜索，绝不让用户看到一片空白
             _visualIds = null;
             _visualQuery = null;
-            AppEvents.SetStatus("画面搜索尚未建立索引：已按关键字搜索（设置 → 画面搜索模型 → 建立索引）");
             return;
         }
 

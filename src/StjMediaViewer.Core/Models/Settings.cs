@@ -164,6 +164,12 @@ public sealed class AppSettings
 
     /// <summary>素材库「显示 → 画面搜索」开关，记住上次状态。</summary>
     public bool VisualSearchEnabled { get; set; }
+
+    /// <summary>
+    /// 用户是否手动改过「画面搜索」开关。没改过时按“默认开启”处理——
+    /// 否则索引都建好了却因为一个默认关着的开关搜不了，很容易被当成功能坏了。
+    /// </summary>
+    public bool VisualSearchChosen { get; set; }
     public string? LastViewId { get; set; }
 }
 

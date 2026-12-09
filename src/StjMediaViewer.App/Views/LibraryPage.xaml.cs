@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -197,13 +197,23 @@ public sealed partial class LibraryPage : Page
         {
             _ = DispatcherQueue.TryEnqueue(async () =>
             {
-                await Task.Delay(2500);
-                ViewModel.VisualSearchEnabled = true;
-                await Task.Delay(600);
-                ShellViewModel.Shared.SearchText = demoVisual;
-                await Task.Delay(6000);
-                var names = string.Join(", ", ViewModel.Items.Take(5).Select(i => i.Asset.FileName));
-                Log.Info($"演示：画面搜索「{demoVisual}」→ {ViewModel.Items.Count} 条；前几条：{names}");
+                try
+                {
+                    await Task.Delay(2500);
+                    Log.Info("演示：开始画面搜索验收");
+                    ViewModel.VisualSearchEnabled = true;
+                    await Task.Delay(600);
+                    Log.Info($"演示：开关={ViewModel.VisualSearchEnabled} 模型就绪={VisualSearchService.IsModelReady} 索引={VisualSearchService.IndexedCount}");
+                    ShellViewModel.Shared.SearchText = demoVisual;
+                    Log.Info("演示：已写入搜索词，等待结果");
+                    await Task.Delay(6000);
+                    var names = string.Join(", ", ViewModel.Items.Take(5).Select(i => i.Asset.FileName));
+                    Log.Info($"演示：画面搜索「{demoVisual}」→ {ViewModel.Items.Count} 条；前几条：{names}");
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("演示：画面搜索验收失败", ex);
+                }
             });
         }
 
