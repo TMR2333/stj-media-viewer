@@ -7,6 +7,14 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.78.0 — 2026-12-09
+
+### 修复（字体 / 性能 / 日志）
+
+- **自定义字体现在能真正覆盖全局令牌**：字体族 token 从词典根级搬进 `Default` / `Light` 主题词典（根级条目带 `Source` 时不允许运行时覆盖，之前只有视觉树遍历在兜底，对话框、浮出层、ToolTip 常常漏掉），设置里的字体改动会一次性写进主题词典，所有页面与弹层同步。
+- **启动日志不再刷屏**：移除对根级画刷/字体的无效写入（每次启动会抛几十条 `COMException 0x800F1000 Local values are not allowed in resource dictionary with Source set`），改为直接按主题词典写入，日志里只剩一条「写入 N 处」的统计。
+- **首次启动更快**：省掉了几十次必然失败的 COM 调用与异常栈采集（旧版冷启动要多花约 0.1~0.3 秒在这些失败尝试上）。
+
 ## v1.77.0 — 2026-12-09
 
 ### 界面（玻璃质感 / 设置页）

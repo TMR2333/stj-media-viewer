@@ -178,14 +178,36 @@ public sealed class DesignLanguageService : IDesignLanguageService
     public void ApplyFontFamilies(IReadOnlyDictionary<string, string> families, bool rebuild)
     {
         if (families.Count == 0) return;
+        // 根级写入在「Source 装载的词典」上必然抛 COMException 0x800F1000（本地值不允许），
+        // 这些字体 token 定义在词典根级、当前无法从运行时覆盖，真正生效靠 FontService 遍历视觉树
+        // + 隐式样式，所以这里静默跳过，只统计次数，避免日志刷屏。
+        var skipped = 0;
+        var written = 0;
         foreach (var dictionary in _activeDictionaries)
         {
-            foreach (var pair in families)
+            // 根级一律不可写（词典带 Source，必抛 0x800F1000），直接计为跳过，省掉无谓异常。
+            skipped += families.Count;
+
+            // 真正能生效的是主题子词典（主题级条目优先于根级，且不受 Source 词典本地值限制）。
+            try
             {
-                try { dictionary[pair.Key] = new Microsoft.UI.Xaml.Media.FontFamily(pair.Value); }
-                catch (Exception ex) { Log.Warn($"字体 token 写入失败：{pair.Key}", ex); }
+                foreach (var themeValue in dictionary.ThemeDictionaries.Values)
+                {
+                    if (themeValue is not Microsoft.UI.Xaml.ResourceDictionary themeDict) continue;
+                    foreach (var pair in families)
+                    {
+                        try
+                        {
+                            themeDict[pair.Key] = new Microsoft.UI.Xaml.Media.FontFamily(pair.Value);
+                            written++;
+                        }
+                        catch (Exception) { skipped++; }
+                    }
+                }
             }
+            catch (Exception ex) { Log.Warn("遍历主题词典失败（字体）", ex); }
         }
+        Log.Info($"字体 token 写入 {written} 处（主题词典），根级跳过 {skipped} 处");
         if (rebuild) RebuildVisualTree(CurrentId);
     }
 
@@ -261,11 +283,8 @@ public sealed class DesignLanguageService : IDesignLanguageService
         {
             // 关键：这些画刷定义在 ThemeDictionaries（Default/Light/Dark）里，
             // 只写到词典根级会被主题级条目盖住——所以主题子词典里也要写一遍。
-            foreach (var pair in values)
-            {
-                try { dictionary[pair.Key] = pair.Brush; written++; }
-                catch (Exception ex) { Log.Warn($"写入半透明画刷失败：{pair.Key}", ex); }
-            }
+            // 根级条目不可覆盖（词典带 Source，必抛 0x800F1000），直接跳过；
+            // 真正生效的是下面的主题子词典。
 
             try
             {

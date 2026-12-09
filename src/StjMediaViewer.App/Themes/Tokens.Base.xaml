@@ -79,6 +79,13 @@
             <SolidColorBrush x:Key="AppScrimBrush" Color="#B3000000" />
             <!-- 结构色：透明占位。不允许在页面里直接写 Colors.Transparent，统一走它 -->
             <SolidColorBrush x:Key="AppTransparentBrush" Color="#00000000" />
+            <!-- 字体族放进主题词典：根级 FontFamily 无法在运行时覆盖（Source 词典限制），
+                 主题级条目才能被「设置 → 字体」实时改写，对话框/浮出层也跟着变。 -->
+            <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text</FontFamily>
+            <FontFamily x:Key="AppDisplayFontFamily">Segoe UI Variable Display</FontFamily>
+            <FontFamily x:Key="AppFontTitleFamily">Segoe UI Variable Display</FontFamily>
+            <FontFamily x:Key="AppFontSubtitleFamily">Segoe UI Variable Text</FontFamily>
+            <FontFamily x:Key="AppFontCaptionFamily">Segoe UI Variable Text</FontFamily>
         </ResourceDictionary>
 
         <!-- ===================== 浅色 ===================== -->
@@ -146,6 +153,13 @@
             <SolidColorBrush x:Key="AppScrimBrush" Color="#8C000000" />
             <!-- 结构色：透明占位。不允许在页面里直接写 Colors.Transparent，统一走它 -->
             <SolidColorBrush x:Key="AppTransparentBrush" Color="#00000000" />
+            <!-- 字体族放进主题词典：根级 FontFamily 无法在运行时覆盖（Source 词典限制），
+                 主题级条目才能被「设置 → 字体」实时改写，对话框/浮出层也跟着变。 -->
+            <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text</FontFamily>
+            <FontFamily x:Key="AppDisplayFontFamily">Segoe UI Variable Display</FontFamily>
+            <FontFamily x:Key="AppFontTitleFamily">Segoe UI Variable Display</FontFamily>
+            <FontFamily x:Key="AppFontSubtitleFamily">Segoe UI Variable Text</FontFamily>
+            <FontFamily x:Key="AppFontCaptionFamily">Segoe UI Variable Text</FontFamily>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

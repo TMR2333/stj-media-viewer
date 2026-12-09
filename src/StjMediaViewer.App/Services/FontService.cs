@@ -117,8 +117,6 @@ public sealed class FontService
             ["AppFontSubtitleFamily"] = subtitle,
             ["AppFontFamily"] = body,
             ["AppFontCaptionFamily"] = caption,
-            ["ControlContentThemeFontFamily"] = body,
-            ["ContentControlThemeFontFamily"] = body,
         };
         try
         {
