@@ -13,6 +13,8 @@ public sealed class AssetQuery
     public List<string> Cities { get; set; } = new();
 
     /// <summary>来源文件夹（相对媒体库根目录的第一级目录名）。</summary>
+    /// <summary>画面搜索等场景的直接 id 白名单（空 = 不限制）。</summary>
+    public List<string> Ids { get; set; } = new();
     public List<string> Folders { get; set; } = new();
     public List<string> Themes { get; set; } = new();
     public List<string> Tones { get; set; } = new();

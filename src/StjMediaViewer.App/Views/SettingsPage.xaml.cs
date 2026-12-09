@@ -28,6 +28,8 @@ public sealed partial class SettingsPage : Page
         Loaded += (_, _) => RunExchangeDemoIfRequested();
         Loaded += OnLoaded;
         Loaded += (_, _) => DispatcherQueue.TryEnqueue(BuildSettingsNav);
+        Loaded += (_, _) => ViewModel.RefreshVisualSearchIndexText();
+        Loaded += (_, _) => RunVisualSearchDemoIfRequested();
     }
 
     public SettingsViewModel ViewModel => SettingsViewModel.Shared;
@@ -259,6 +261,11 @@ public sealed partial class SettingsPage : Page
     private void VisualSearchOpenFolder_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.OpenVisualSearchModelFolder();
+    }
+
+    private async void VisualSearchIndex_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.BuildVisualSearchIndexAsync();
     }
 
     private async void AmapPlace_Click(object sender, RoutedEventArgs e)
@@ -546,6 +553,45 @@ public sealed partial class SettingsPage : Page
     private async void ReloadFfmpeg_Click(object sender, RoutedEventArgs e) => await ViewModel.ReloadFfmpegAsync();
 
     /// <summary>截图/验收用：STJ_DEMO_SETTINGS_CACHE=1 滚到缓存区；STJ_DEMO_SETTINGS_DEVICES=1 滚到设备名称区。</summary>
+    /// <summary>
+    /// 验收用（无 GUI 自动化时验证 CLIP 链路）：
+    /// STJ_DEMO_VISUAL_INDEX=1 建立索引，STJ_DEMO_VISUAL_QUERY=红色 跑一次检索并写日志。
+    /// </summary>
+    private async void RunVisualSearchDemoIfRequested()
+    {
+        if (Environment.GetEnvironmentVariable("STJ_DEMO_VISUAL_INDEX") != "1") return;
+        try
+        {
+            await Task.Delay(400);
+            var limitText = Environment.GetEnvironmentVariable("STJ_DEMO_VISUAL_LIMIT");
+            var limit = int.TryParse(limitText, out var parsed) ? parsed : 0;
+            if (limit > 0)
+            {
+                var report = new Progress<string>(message => Log.Info("演示：" + message));
+                await StjMediaViewer.App.Services.VisualSearchService.IndexMissingAsync(report, limit);
+            }
+            else
+            {
+                await ViewModel.BuildVisualSearchIndexAsync();
+            }
+            Log.Info("演示：索引结果 " + ViewModel.VisualSearchIndexText);
+
+            var query = Environment.GetEnvironmentVariable("STJ_DEMO_VISUAL_QUERY");
+            if (string.IsNullOrWhiteSpace(query)) query = "红色";
+            var ids = await StjMediaViewer.App.Services.VisualSearchService.SearchAsync(query, 5);
+            Log.Info($"演示：画面搜索“{query}”命中 {ids.Count} 条");
+            foreach (var id in ids)
+            {
+                var asset = await AppServices.Store.GetAsync(id);
+                Log.Info($"    命中 {id} {asset?.FileName}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("演示：画面搜索失败", ex);
+        }
+    }
+
     private void ApplyDemoScroll()
     {
         var cache = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_CACHE") == "1";

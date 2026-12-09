@@ -186,6 +186,9 @@ public partial class App : Application
             // 早于它（画刷还没就位 → 页面底色不透明，云母被整块盖住）。这里强制重设一次。
             await AppServices.WindowChrome.RestoreBackdropAsync();
             AppServices.Font.ApplySaved();
+
+            // 退出时释放 ONNX 会话（模型有 150MB，不释放会让进程退出拖时间）
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => VisualSearchService.Shutdown();
             OpenViewerFromCommandLineIfRequested();
 
             // 云同步后台调度：目标就绪后开始轮询 + 监听本地变更（自动同步只有目标开了 AutoSync 才真正跑）

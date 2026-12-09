@@ -1673,9 +1673,60 @@ public sealed partial class SettingsViewModel : ObservableObject
     public async Task DeleteVisualSearchModelAsync()
     {
         await Services.VisualSearchModelService.DeleteAsync();
+        Services.VisualSearchService.ClearIndex();
         VisualSearchStatusText = Services.VisualSearchModelService.StatusText();
+        VisualSearchIndexText = "索引已清空";
         VisualSearchProgress = 0;
         AppEvents.SetStatus("已删除画面搜索模型");
+    }
+
+    [ObservableProperty] private string _visualSearchIndexText = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisualSearchIndexIdle))]
+    private bool _visualSearchIndexBusy;
+
+    public bool VisualSearchIndexIdle => !VisualSearchIndexBusy;
+
+    /// <summary>为还没索引过的素材生成 CLIP 图像向量（增量，可中断后继续）。</summary>
+    public async Task BuildVisualSearchIndexAsync()
+    {
+        if (VisualSearchIndexBusy) return;
+        if (!Services.VisualSearchModelService.IsReady)
+        {
+            VisualSearchIndexText = "先下载模型，再建立索引。";
+            return;
+        }
+
+        VisualSearchIndexBusy = true;
+        try
+        {
+            Services.VisualSearchService.RefreshCounts();
+            VisualSearchIndexText = $"已有索引 {Services.VisualSearchService.IndexedCount} 张，开始扫描素材…";
+            var progress = new Progress<string>(message => VisualSearchIndexText = message);
+            await Services.VisualSearchService.IndexMissingAsync(progress);
+            Services.VisualSearchService.RefreshCounts();
+            VisualSearchIndexText =
+                $"索引 {Services.VisualSearchService.IndexedCount} / {Services.VisualSearchService.TotalCount} 张，可以回素材库用文字搜画面了。";
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("建立画面搜索索引失败", ex);
+            VisualSearchIndexText = "建立索引失败：" + ex.Message;
+        }
+        finally
+        {
+            VisualSearchIndexBusy = false;
+        }
+    }
+
+    public void RefreshVisualSearchIndexText()
+    {
+        if (VisualSearchIndexText.Length > 0) return;
+        Services.VisualSearchService.RefreshCounts();
+        var indexed = Services.VisualSearchService.IndexedCount;
+        VisualSearchIndexText = indexed == 0
+            ? "还没有建立索引：建立后素材库的搜索框就能用文字搜画面。"
+            : $"已有索引 {indexed} 张。";
     }
 
     public void OpenVisualSearchModelFolder() => Services.VisualSearchModelService.OpenFolder();

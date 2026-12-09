@@ -1015,7 +1015,19 @@
                                 Click="VisualSearchOpenFolder_Click">
                             <TextBlock Text="打开模型目录" />
                         </Button>
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}"
+                                Click="VisualSearchIndex_Click"
+                                IsEnabled="{x:Bind ViewModel.VisualSearchIndexIdle, Mode=OneWay}"
+                                ToolTipService.ToolTip="为素材库里还没索引过的图片生成画面向量">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE895;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="建立索引" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.VisualSearchIndexText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap" />
                     <TextBlock Style="{ThemeResource AppMicroTextStyle}" Foreground="{ThemeResource TextTertiaryBrush}"
                                TextWrapping="Wrap"
                                Text="模型文件约 160MB（量化版 CLIP ViT-B/32），下载到 LocalAppData，不占安装目录。下载失败可换镜像或手动把文件放进模型目录。" />

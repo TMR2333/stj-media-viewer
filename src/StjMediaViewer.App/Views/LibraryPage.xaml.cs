@@ -190,6 +190,17 @@ public sealed partial class LibraryPage : Page
         // 首次布局后按当前窗口尺寸决定三栏开合（之前用固定 true，会在窄窗口把检视面板顶出来）
         ApplyResponsiveLayout(WindowWidth);
 
+        // 截图用：STJ_DEMO_OPEN_VIEW_MENU=1 自动展开「显示」菜单，检查菜单项样式与新增开关
+        if (Environment.GetEnvironmentVariable("STJ_DEMO_OPEN_VIEW_MENU") == "1")
+        {
+            _ = DispatcherQueue.TryEnqueue(async () =>
+            {
+                await Task.Delay(1500);
+                try { ViewMenuButton.Flyout?.ShowAt(ViewMenuButton); }
+                catch (Exception ex) { Log.Warn("演示：展开显示菜单失败", ex); }
+            });
+        }
+
         if (!_initializedOnce)
         {
             _initializedOnce = true;
@@ -1308,6 +1319,13 @@ public sealed partial class LibraryPage : Page
         var split = SplitRawMenuItem.IsChecked;
         ViewModel.ShowGroupCopies = split;
         ViewModel.RequestRefresh(immediate: true);
+    }
+
+    private void VisualSearchMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = VisualSearchMenuItem.IsChecked;
+        ViewModel.VisualSearchEnabled = enabled;
+        VisualSearchMenuItem.IsChecked = ViewModel.VisualSearchEnabled;
     }
 
     private void ApplyDensity(string tag)

@@ -659,6 +659,9 @@ public sealed partial class LibraryViewModel : ObservableObject
             LoadingVisibility = Visibility.Visible;
             UpdateEmptyState();
 
+            await ResolveVisualSearchAsync(ct);
+            if (ct.IsCancellationRequested || version != _refreshVersion) return;
+
             var pageQuery = BuildQuery(0, PageSize);
             var facetQuery = BuildFacetQuery();
 
@@ -765,11 +768,101 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty]
     private bool _showGroupCopies;
 
+    // ==================================================================================
+    //  画面搜索（本地 CLIP）
+    // ==================================================================================
+    /// <summary>开启后，搜索框里的文字不再按文件名/关键词匹配，而是走 CLIP 文本→图像检索。</summary>
+    [ObservableProperty]
+    private bool _visualSearchEnabled;
+
+    [ObservableProperty]
+    private bool _visualSearchBusy;
+
+    /// <summary>当前搜索命中的素材 id 白名单；null 表示没开画面搜索或没有关键字。</summary>
+    private List<string>? _visualIds;
+    private string? _visualQuery;
+
+    partial void OnVisualSearchEnabledChanged(bool value)
+    {
+        _visualIds = null;
+        _visualQuery = null;
+        if (value)
+        {
+            if (!VisualSearchService.IsModelReady)
+                AppEvents.SetStatus("画面搜索：还没有下载 CLIP 模型（设置 → 画面搜索模型）");
+            else if (VisualSearchService.IndexedCount == 0)
+                AppEvents.SetStatus("画面搜索：还没有建立索引（设置 → 画面搜索模型 → 建立索引）");
+        }
+        RequestRefresh(immediate: true);
+    }
+
+    /// <summary>把当前关键字解析成 id 白名单（带缓存，关键字不变就不重复推理）。</summary>
+    private async Task ResolveVisualSearchAsync(CancellationToken ct)
+    {
+        var text = SearchText?.Trim() ?? "";
+        if (!VisualSearchEnabled || text.Length == 0)
+        {
+            _visualIds = null;
+            _visualQuery = null;
+            VisualSearchBusy = false;
+            return;
+        }
+
+        if (_visualQuery == text && _visualIds is not null) return;
+
+        if (!VisualSearchService.IsModelReady || VisualSearchService.IndexedCount == 0)
+        {
+            _visualIds = new List<string>();
+            _visualQuery = text;
+            return;
+        }
+
+        VisualSearchBusy = true;
+        try
+        {
+            AppEvents.SetStatus($"画面搜索：正在查找「{text}」…");
+            var ids = await VisualSearchService.SearchAsync(text, 2000, ct);
+            _visualIds = ids.ToList();
+            _visualQuery = text;
+            AppEvents.SetStatus(_visualIds.Count == 0
+                ? $"画面搜索：没有匹配「{text}」的画面"
+                : $"画面搜索「{text}」命中 {_visualIds.Count} 张");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("画面搜索失败", ex);
+            _visualIds = new List<string>();
+            _visualQuery = text;
+            AppEvents.SetStatus("画面搜索失败：" + ex.Message);
+        }
+        finally
+        {
+            VisualSearchBusy = false;
+        }
+    }
+
+    private void ApplyTextAndVisualSearch(AssetQuery q)
+    {
+        if (_visualIds is not null)
+        {
+            // 命中白名单模式下不再叠加 LIKE 匹配，否则会混进文件名碰巧对上的素材
+            q.Text = null;
+            if (_visualIds.Count == 0) q.Ids.Add("__no_visual_hit__");
+            else q.Ids.AddRange(_visualIds);
+            return;
+        }
+
+        q.Text = string.IsNullOrWhiteSpace(SearchText) ? null : SearchText.Trim();
+    }
+
     public AssetQuery BuildQuery(int offset, int limit)
     {
         var q = new AssetQuery
         {
-            Text = string.IsNullOrWhiteSpace(SearchText) ? null : SearchText.Trim(),
             Offset = offset,
             Limit = limit,
             SortBy = SortKey,
@@ -778,6 +871,8 @@ public sealed partial class LibraryViewModel : ObservableObject
             // 这样图库不会被 RAW 副本撑成两倍；要看全部文件勾「显示 RAW 副本」。
             CollapseGroups = !ShowGroupCopies,
        };
+
+        ApplyTextAndVisualSearch(q);
 
         if (Scope != LibraryScope.All)
         {
@@ -849,10 +944,8 @@ public sealed partial class LibraryViewModel : ObservableObject
     /// <summary>分面计数用：只保留文本，不叠加维度筛选，保证各维度计数稳定可比。</summary>
     private AssetQuery BuildFacetQuery()
     {
-        var query = new AssetQuery
-        {
-            Text = string.IsNullOrWhiteSpace(SearchText) ? null : SearchText.Trim(),
-        };
+        var query = new AssetQuery();
+        ApplyTextAndVisualSearch(query);
         // 分库模式：分面计数也只统计当前库里的类型，避免照片库显示"视频 646"
         if (Scope != LibraryScope.All) LibraryScopeRules.Apply(query, Scope);
         return query;

@@ -1501,6 +1501,8 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
         var w = new Where();
         if (!string.IsNullOrWhiteSpace(q.LibraryId)) w.And("library_id = @w_lib", "@w_lib", q.LibraryId);
 
+        if (q.Ids.Count > 0) AddIn(w, "id", q.Ids.Cast<object?>().ToList());
+
         if (!string.IsNullOrWhiteSpace(q.Text))
         {
             var like = "%" + AssetMapper.EscapeLike(q.Text.Trim()) + "%";

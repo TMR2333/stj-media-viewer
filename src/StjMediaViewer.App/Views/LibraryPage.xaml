@@ -666,7 +666,7 @@
                                             BorderBrush="{ThemeResource AppStrokeBrush}"
                                             BorderThickness="1"
                                             CornerRadius="{ThemeResource AppRadiusMedium}"
-                                            Padding="10,4,4,4"
+                                            Padding="12,4,6,4"
                                             MinHeight="32"
                                             MinWidth="90"
                                             MaxWidth="280"
@@ -682,13 +682,17 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="6" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{x:Bind Title, Mode=OneWay}"
-                                                       Style="{ThemeResource AppCaptionTextStyle}"
-                                                       VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       TextWrapping="NoWrap"
-                                                       ToolTipService.ToolTip="{x:Bind FullTitle, Mode=OneWay}"
-                                                       Tapped="Tab_Tapped" Tag="{x:Bind}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="8"
+                                                        VerticalAlignment="Center"
+                                                        Tapped="Tab_Tapped" Tag="{x:Bind}"
+                                                        ToolTipService.ToolTip="{x:Bind FullTitle, Mode=OneWay}">
+                                                <FontIcon Glyph="&#xE8B7;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock Text="{x:Bind Title, Mode=OneWay}"
+                                                           Style="{ThemeResource AppBodyTextStyle}"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap" />
+                                            </StackPanel>
                                             <Button Grid.Column="1"
                                                     Background="Transparent" BorderThickness="0"
                                                     Padding="2" MinHeight="16" MinWidth="16"
@@ -748,6 +752,12 @@
                                                           Text="拆分 JPG/RAW 显示"
                                                           Click="SplitRawMenuItem_Click">
                                         <ToggleMenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></ToggleMenuFlyoutItem.Icon>
+                                    </ToggleMenuFlyoutItem>
+                                    <ToggleMenuFlyoutItem Style="{StaticResource LibraryToggleMenuItemStyle}" x:Name="VisualSearchMenuItem"
+                                                          Text="画面搜索"
+                                                          ToolTipService.ToolTip="搜索框里的文字改为按画面语义匹配（需要 CLIP 模型和索引）"
+                                                          Click="VisualSearchMenuItem_Click">
+                                        <ToggleMenuFlyoutItem.Icon><FontIcon Glyph="&#xE721;" /></ToggleMenuFlyoutItem.Icon>
                                     </ToggleMenuFlyoutItem>
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
