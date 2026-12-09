@@ -615,7 +615,7 @@ ffmpeg 是可选的：把 `ffmpeg.exe` 放到 `tools/ffmpeg/bin/`（或 PATH）�
 | 产物 | 大小 | 说明 |
 | --- | --- | --- |
 | `STJMediaViewer-Setup.exe` | ≈143 MB | **安装包**，带图形界面：可**自定义安装目录**、可选创建桌面快捷方式；装到用户目录，不需要管理员权限 |
-| `STJMediaViewer-1.74.0-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
+| `STJMediaViewer-1.75.0-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
 
 > 旧的 `*-portable-win-x64.zip` 已废弃：压缩包里的 exe 直接双击容易踩「没解压就在压缩包里运行 / SmartScreen 拦截」，
 > 现在改成**单文件便携 exe**，双击即用。
@@ -646,8 +646,8 @@ STJMediaViewer-Setup.exe                      交互式安装（选目录）
 STJMediaViewer-Setup.exe /S                   静默安装到默认目录
 STJMediaViewer-Setup.exe /S /D=D:\Apps\STJ  静默安装到指定目录
 STJMediaViewer-Setup.exe /uninstall           卸载（/S 静默；/D= 指定安装目录）
-STJMediaViewer-1.74.0-portable.exe            便携版：解压 + 启动
-STJMediaViewer-1.74.0-portable.exe /D=D:\STJ 便携版解压到指定目录
+STJMediaViewer-1.75.0-portable.exe            便携版：解压 + 启动
+STJMediaViewer-1.75.0-portable.exe /D=D:\STJ 便携版解压到指定目录
 ```
 
 **卸载**：Windows 设置 → 应用 → 已安装的应用（或 `Setup.exe /uninstall`）。
@@ -678,7 +678,7 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 
 ## 3.5 下载（四端统一发行版）
 
-四端安装包现在收录在**同一个发行版**里：[`v1.74.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.74.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.74.0>。
+四端安装包现在收录在**同一个发行版**里：[`v1.75.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.75.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.75.0>。
 
 | 平台 | 文件 | 版本 | 安装说明 |
 | --- | --- | --- | --- |

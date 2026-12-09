@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
@@ -36,6 +37,22 @@ public sealed class WindowChromeService : IWindowChromeService
         catch (Exception ex)
         {
             Log.Warn("窗口镀层初始化失败（降级为系统默认）", ex);
+        }
+
+        // 窗口首次激活后视觉树才齐全：再刷一次镀层，确保云母/亚克力真的落到内容上。
+        try
+        {
+            void OnFirstActivated(object sender, WindowActivatedEventArgs args)
+            {
+                window.Activated -= OnFirstActivated;
+                try { ApplyChrome(); }
+                catch (Exception ex) { Log.Warn("激活后刷新镀层失败", ex); }
+            }
+            window.Activated += OnFirstActivated;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("订阅窗口激活事件失败", ex);
         }
 
         // 明暗模式在"跟随系统"时会随系统主题变化：重新给标题栏上色。
@@ -190,10 +207,10 @@ public sealed class WindowChromeService : IWindowChromeService
         }
 
         // 主题切换也要重算底色（云母/亚克力下的半透明底色跟明暗相关）。
-        if (_window.Content is Views.ShellPage translucentShell)
-        {
-            translucentShell.SetBackdropTranslucency(backdrop is not null);
-        }
+        // 窗口的 Content 是 MainWindow 的 RootHost 网格，ShellPage 在 RootFrame 里，
+        // 之前直接判 `Content is ShellPage` 永远不成立，于是透明化从未执行（背板看起来没生效）。
+        ApplyWindowRootTranslucency(backdrop is not null);
+        FindShell()?.SetBackdropTranslucency(backdrop is not null);
 
         if (string.Equals(_appliedBackdropKey, key, StringComparison.Ordinal))
         {
@@ -216,6 +233,70 @@ public sealed class WindowChromeService : IWindowChromeService
             _appliedBackdropKey = "none";
             AppliedBackdrop = "none";
         }
+    }
+
+    private Microsoft.UI.Xaml.Media.Brush? _opaqueWindowRootBrush;
+
+    /// <summary>窗口最外层的 RootHost 网格必须放开底色，否则云母/亚克力被整块盖住。</summary>
+    private void ApplyWindowRootTranslucency(bool translucent)
+    {
+        if (_window?.Content is not Panel root) return;
+        if (translucent)
+        {
+            _opaqueWindowRootBrush ??= root.Background;
+            root.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            return;
+        }
+
+        // 恢复不透明底色：优先按资源键重新取（明暗切换后颜色才是对的），
+        // 取不到再退回缓存的画刷实例。
+        Brush? opaque = null;
+        try
+        {
+            if (Application.Current?.Resources?.TryGetValue("AppWindowBackgroundBrush", out var res) == true
+                && res is Brush fromResource)
+            {
+                opaque = fromResource;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("读取窗口底色资源失败", ex);
+        }
+        opaque ??= _opaqueWindowRootBrush;
+        if (opaque is not null) root.Background = opaque;
+    }
+
+    /// <summary>在窗口视觉树里找 ShellPage（Content 本身不是它）。</summary>
+    private Views.ShellPage? FindShell()
+    {
+        if (_window?.Content is not DependencyObject root) return null;
+        // 1) 视觉树上找；2) 还没实例化时退回 Frame.Content。
+        if (FindChild<Views.ShellPage>(root) is { } found) return found;
+        if (root is Panel panel)
+        {
+            foreach (var child in panel.Children)
+            {
+                if (child is Frame { Content: Views.ShellPage page }) return page;
+            }
+        }
+        return null;
+    }
+
+    private static T? FindChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        int count;
+        try { count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent); }
+        catch { return null; }
+        for (var i = 0; i < count; i++)
+        {
+            DependencyObject child;
+            try { child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i); }
+            catch { continue; }
+            if (child is T hit) return hit;
+            if (FindChild<T>(child) is { } deep) return deep;
+        }
+        return null;
     }
 
     private static SystemBackdrop? CreateMica()

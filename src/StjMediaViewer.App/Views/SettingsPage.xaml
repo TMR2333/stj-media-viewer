@@ -41,10 +41,18 @@
                 Padding="8,14,8,14">
             <StackPanel Spacing="10">
                 <TextBlock Text="设置" Style="{ThemeResource AppTitleTextStyle}" Margin="10,0,0,2" />
-                <TextBox x:Name="SettingsSearch" PlaceholderText="搜索设置"
-                         Margin="6,0,6,4" MinHeight="32" CornerRadius="10"
-                         Padding="10,0,10,0"
-                         TextChanged="SettingsSearch_TextChanged" />
+                <Grid Margin="6,0,6,4">
+                    <TextBox x:Name="SettingsSearch" PlaceholderText="搜索设置"
+                             MinHeight="34" CornerRadius="10"
+                             Padding="34,0,10,0"
+                             VerticalContentAlignment="Center"
+                             TextChanged="SettingsSearch_TextChanged" />
+                    <FontIcon Glyph="&#xE721;" FontSize="14"
+                              FontFamily="{ThemeResource AppIconFontFamily}"
+                              Foreground="{ThemeResource TextSecondaryBrush}"
+                              HorizontalAlignment="Left" VerticalAlignment="Center"
+                              Margin="12,0,0,0" IsHitTestVisible="False" />
+                </Grid>
                 <ListView x:Name="SettingsNav"
                           SelectionMode="Single"
                           IsItemClickEnabled="True"

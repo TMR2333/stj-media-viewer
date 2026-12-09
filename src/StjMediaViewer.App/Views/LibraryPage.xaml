@@ -843,9 +843,9 @@
                     <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             Click="SelectAll_Click"
                             ToolTipService.ToolTip="全选当前清单（Cmd/Ctrl+A）">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8B3;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="全选" Style="{ThemeResource AppCaptionTextStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8B3;" FontSize="16" />
+                            <TextBlock Text="全选" Style="{ThemeResource AppBodyTextStyle}" />
                         </StackPanel>
                     </Button>
                     <Border x:Name="ToolbarGroupSep2" Width="1" Height="18"
@@ -853,17 +853,17 @@
                     <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             Click="DeleteRejects_Click"
                             ToolTipService.ToolTip="把标记为「废片」的素材移入系统回收站并从索引库移除">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE74D;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="删除废片" Style="{ThemeResource AppCaptionTextStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE74D;" FontSize="16" />
+                            <TextBlock Text="删除废片" Style="{ThemeResource AppBodyTextStyle}" />
                         </StackPanel>
                     </Button>
                     <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             Click="BatchEdit_Click"
                             ToolTipService.ToolTip="给选中的素材批量填日期 / 城市 / 分类等信息">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE70F;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="批量填写" Style="{ThemeResource AppCaptionTextStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE70F;" FontSize="16" />
+                            <TextBlock Text="批量填写" Style="{ThemeResource AppBodyTextStyle}" />
                         </StackPanel>
                     </Button>
                     <ToggleButton x:Name="InspectorToggle"
@@ -872,7 +872,7 @@
                                   Click="InspectorToggle_Click"
                                   VerticalAlignment="Center"
                                   ToolTipService.ToolTip="关闭检视面板">
-                        <FontIcon x:Name="InspectorGlyph" Glyph="&#xE8A0;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                        <FontIcon x:Name="InspectorGlyph" Glyph="&#xE8A0;" FontSize="16" />
                     </ToggleButton>
                     </StackPanel>
                 </Grid>
