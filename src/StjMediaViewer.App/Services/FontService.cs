@@ -32,6 +32,7 @@ public sealed class FontService
     };
 
     private List<string>? _installed;
+    private ResourceDictionary? _tokenDictionary;
 
     /// <summary>当前正文字体家族（ShellPage 用它给整棵视觉树设置继承字体）。</summary>
     public string CurrentBodyFamily { get; private set; } = DefaultBody;
@@ -110,6 +111,7 @@ public sealed class FontService
     {
         var (display, title, subtitle, body, caption) = Resolve(settings);
         CurrentBodyFamily = body;
+        Log.Info($"字体解析 → display={display} / title={title} / body={body} / caption={caption}");
         var map = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["AppDisplayFontFamily"] = display,
@@ -120,7 +122,7 @@ public sealed class FontService
         };
         try
         {
-            AppServices.Design.ApplyFontFamilies(map, rebuild);
+            PublishFontTokens(map);
             ApplyImplicitStyles(body);
             // rebuild 会重建皮肤词典，把字体 token 覆盖回默认值；延迟再写一次确保生效
             if (rebuild)
@@ -129,7 +131,7 @@ public sealed class FontService
                 queue?.TryEnqueue(async () =>
                 {
                     await System.Threading.Tasks.Task.Delay(200);
-                    try { AppServices.Design.ApplyFontFamilies(map, rebuild: false); }
+                    try { PublishFontTokens(map); }
                     catch (Exception ex) { Log.Warn("重新应用字体 token 失败", ex); }
                 });
             }
@@ -152,6 +154,22 @@ public sealed class FontService
         {
             var window = ShellPage.Current;
             if (window?.Content is DependencyObject content) ApplyToTree(content);
+            // 启动阶段主题/皮肤还会刷新一次，把已改好的字体又打回默认值，
+            // 所以分几次延迟复扫，等界面彻底稳定后收口。
+            var dq = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            foreach (var delay in new[] { 400, 1200, 2600 })
+            {
+                dq?.TryEnqueue(async () =>
+                {
+                    await System.Threading.Tasks.Task.Delay(delay);
+                    try
+                    {
+                        if (ShellPage.Current?.Content is DependencyObject c2) ApplyToTree(c2);
+                        ApplyToOpenPopups();
+                    }
+                    catch (Exception ex) { Log.Warn("字体延迟复扫失败", ex); }
+                });
+            }
             ApplyToOpenPopups();
         }
         catch { }
@@ -263,6 +281,8 @@ public sealed class FontService
     public void ApplyToTree(DependencyObject? root)
     {
         if (root is null) return;
+        var visited = 0;
+        var overridden = 0;
         try
         {
             Walk(root);
@@ -275,24 +295,83 @@ public sealed class FontService
         void Walk(DependencyObject node)
         {
             if (node is FontIcon or SymbolIcon or MediaPlayerElement or WebView2 or Image) return;
+            visited++;
 
             if (node is TextBlock text)
             {
                 if (ShouldOverrideFamily(text.FontFamily))
+                {
                     text.FontFamily = new FontFamily(CurrentBodyFamily);
+                    overridden++;
+                }
                 if (text.FontWeight.Weight != 400)
                     text.FontWeight = new FontWeight { Weight = ResolveWeight(text.FontWeight.Weight) };
             }
             else if (node is Control control)
             {
                 if (ShouldOverrideFamily(control.FontFamily))
+                {
                     control.FontFamily = new FontFamily(CurrentBodyFamily);
+                    overridden++;
+                }
                 if (control is ContentControl cc && cc.FontWeight.Weight != 400)
                     cc.FontWeight = new FontWeight { Weight = ResolveWeight(cc.FontWeight.Weight) };
             }
 
             var count = VisualTreeHelper.GetChildrenCount(node);
             for (var i = 0; i < count; i++) Walk(VisualTreeHelper.GetChild(node, i));
+        }
+        if (overridden > 0) Log.Info($"字体遍历：访问 {visited} 个节点，改写 {overridden} 处字体");
+    }
+
+    /// <summary>
+    /// 把字体 token 发布到运行时词典。
+    /// 皮肤词典是 Source 装载的，根级写入必抛 0x800F1000，所以只能"末尾追加"一个自建词典：
+    /// 合并词典按倒序查找，最后添加的词典优先级最高，且它带三套主题子词典，
+    /// 能压过 Tokens.Base 主题词典里的默认值，页面里所有 {ThemeResource AppFontFamily} 才会解析到自定义字体。
+    /// </summary>
+    private void PublishFontTokens(IReadOnlyDictionary<string, string> map)
+    {
+        var app = Application.Current;
+        if (app is null) return;
+        try
+        {
+            var merged = app.Resources.MergedDictionaries;
+            if (_tokenDictionary is null)
+            {
+                _tokenDictionary = new ResourceDictionary();
+                foreach (var name in new[] { "Default", "Light", "Dark" })
+                    _tokenDictionary.ThemeDictionaries[name] = new ResourceDictionary();
+            }
+            if (!merged.Contains(_tokenDictionary))
+                merged.Add(_tokenDictionary);   // 切皮肤重建词典后补回末尾，保持最高优先级
+
+            var values = new Dictionary<string, FontFamily>(StringComparer.Ordinal);
+            foreach (var pair in map) values[pair.Key] = new FontFamily(pair.Value);
+            // 控件内容字体：TextBox / ComboBox / NavigationViewItem 等内容区读这两个 token
+            values["ControlContentThemeFontFamily"] = new FontFamily(CurrentBodyFamily);
+            values["ContentControlThemeFontFamily"] = new FontFamily(CurrentBodyFamily);
+
+            var written = 0;
+            foreach (var themeValue in _tokenDictionary.ThemeDictionaries.Values)
+            {
+                if (themeValue is not ResourceDictionary themeDict) continue;
+                foreach (var pair in values)
+                {
+                    try { themeDict[pair.Key] = pair.Value; written++; }
+                    catch (Exception) { }
+                }
+            }
+            // 兜底：直接条目（少数模板用普通查找而不是 ThemeResource）
+            foreach (var pair in values)
+            {
+                try { app.Resources[pair.Key] = pair.Value; } catch (Exception) { }
+            }
+            Log.Info($"字体 token 发布 {written} 处（末尾词典 + 三套主题）");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("发布字体 token 失败", ex);
         }
     }
 

@@ -685,7 +685,7 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 
 ## 3.5 下载（四端统一发行版）
 
-四端安装包现在收录在**同一个发行版**里：[`v1.84.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.84.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.84.0>。
+四端安装包现在收录在**同一个发行版**里：[`v1.85.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.85.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.84.0>。
 
 | 平台 | 文件 | 版本 | 安装说明 |
 | --- | --- | --- | --- |
@@ -820,7 +820,7 @@ dotnet build tools/SelfCheck/StjMediaViewer.SelfCheck.csproj
 
 ### 3.5 版本号与发行流程
 
-当前版本 **v1.84.0**，历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本 **v1.85.0**，历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 - 规则：每次对外更新都 **+1 版本号**（`1.28.0` → `1.28.1` → `1.29.0` → …），同步改应用/安装器/便携版；
 - 每次发版：`git tag v<版本>` + 推送到 GitCode + 创建发行版（Release）；

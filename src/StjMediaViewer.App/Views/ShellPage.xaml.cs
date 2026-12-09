@@ -161,6 +161,7 @@ public sealed partial class ShellPage : Page
 
         ApplyLibraryNavMode();
 
+
         // 恢复上次的导航项（换皮肤重建后不跳回默认页；启动时用设置里持久化的 LastViewId）。
         var initialView = AppServices.Settings.Current.LastViewId;
         // 旧版本可能存的是 "library"，而当前是分库模式：落到照片库上
@@ -170,6 +171,10 @@ public sealed partial class ShellPage : Page
         ViewModel.SelectedNavId = initialView!;
         NavigateTo(initialView!);
         SyncNavSelection(initialView!);
+
+        // 截图/验收用：STJ_DEMO_VIEW=settings|about|... 启动后直接跳到指定视图
+        var demoView = Environment.GetEnvironmentVariable("STJ_DEMO_VIEW");
+        if (!string.IsNullOrWhiteSpace(demoView)) NavigateTo(demoView!);
 
         // 首次启动：进新用户引导（可跳过；设置页可重新播放）
         if (!AppServices.Settings.Current.OnboardingCompleted)
