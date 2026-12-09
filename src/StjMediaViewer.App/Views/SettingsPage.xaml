@@ -364,6 +364,17 @@
                             <ComboBoxItem Content="深色" Tag="dark" />
                         </ComboBox>
                     </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Text="窗口背板" Style="{StaticResource FieldLabelStyle}" MinWidth="104" />
+                        <ComboBox x:Name="BackdropBox" MinWidth="180" SelectionChanged="Backdrop_SelectionChanged">
+                            <ComboBoxItem Content="云母 · Mica" Tag="mica" />
+                            <ComboBoxItem Content="亚克力 · Acrylic" Tag="acrylic" />
+                            <ComboBoxItem Content="纯色 · 关闭" Tag="none" />
+                        </ComboBox>
+                        <TextBlock Text="云母 / 亚克力需要 Win11；系统不支持时自动降级为纯色"
+                                   Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </StackPanel>
             </uic:SectionCard>
 

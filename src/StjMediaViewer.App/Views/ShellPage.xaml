@@ -38,7 +38,7 @@
         </Grid.RowDefinitions>
 
         <!-- 窗口底色：Mica 背板不可用时由这层纯色兜底 -->
-        <Border Grid.RowSpan="4" Background="{ThemeResource AppWindowBackgroundBrush}" IsHitTestVisible="False" />
+        <Border x:Name="BaseBackdropBorder" Grid.RowSpan="4" Background="{ThemeResource AppWindowBackgroundBrush}" IsHitTestVisible="False" />
 
         <!-- ================= 顶栏 ================= -->
         <Grid Grid.Row="0"

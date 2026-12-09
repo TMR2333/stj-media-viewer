@@ -35,6 +35,9 @@ public sealed partial class ShellPage : Page
                 AppServices.Font.ApplyToTree(args.Content as DependencyObject);
             };
         }
+        // 字体设置变化时立刻套到整窗（含弹出层），不用重启或重新导航。
+        try { AppServices.Font.Changed += OnFontChanged; }
+        catch (Exception ex) { Log.Warn("订阅字体变更失败", ex); }
         Current = this;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -46,12 +49,76 @@ public sealed partial class ShellPage : Page
         RootGrid.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(RootGrid_KeyDown), true);
     }
 
+    private void OnFontChanged()
+    {
+        try
+        {
+            DispatcherQueue?.TryEnqueue(() =>
+            {
+                var body = new Microsoft.UI.Xaml.Media.FontFamily(AppServices.Font.CurrentBodyFamily);
+                FontFamily = body;
+                if (ContentFrame is not null)
+                {
+                    ContentFrame.FontFamily = body;
+                    if (ContentFrame.Content is Control page) page.FontFamily = body;
+                }
+                AppServices.Font.ApplyToTree(RootGrid);
+                AppServices.Font.ApplyToOpenPopups();
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("刷新窗口字体失败", ex);
+        }
+    }
+
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
         RootGrid.Clip = new Microsoft.UI.Xaml.Media.RectangleGeometry
         {
             Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height),
         };
+    }
+
+    // ==================================================================================
+    //  窗口背板透明化：云母/亚克力要在内容之下才能透出来
+    // ==================================================================================
+    private Microsoft.UI.Xaml.Media.Brush? _opaqueRootBrush;
+    private Microsoft.UI.Xaml.Media.Brush? _opaqueBaseBrush;
+
+    /// <summary>
+    /// 由 WindowChromeService 在设置背板后调用。
+    /// translucent=true 时把窗口底色换成半透明（云母/亚克力透出来），false 时换回纯色（旧系统兜底）。
+    /// </summary>
+    public void SetBackdropTranslucency(bool translucent)
+    {
+        try
+        {
+            _opaqueRootBrush ??= RootGrid.Background;
+            _opaqueBaseBrush ??= BaseBackdropBorder.Background;
+
+            if (!translucent)
+            {
+                RootGrid.Background = _opaqueRootBrush;
+                BaseBackdropBorder.Background = _opaqueBaseBrush;
+                return;
+            }
+
+            var dark = RootGrid.ActualTheme == ElementTheme.Dark;
+            var baseColor = dark
+                ? Windows.UI.Color.FromArgb(0xD8, 0x14, 0x17, 0x1C)
+                : Windows.UI.Color.FromArgb(0xD8, 0xF6, 0xF6, 0xF6);
+            var rootColor = dark
+                ? Windows.UI.Color.FromArgb(0xB4, 0x14, 0x17, 0x1C)
+                : Windows.UI.Color.FromArgb(0xB4, 0xF6, 0xF6, 0xF6);
+
+            RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(rootColor);
+            BaseBackdropBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(baseColor);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("应用窗口背板透明度失败", ex);
+        }
     }
 
     /// <summary>供其它页面调用（打开全屏预览、切换导航）。</summary>

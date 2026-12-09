@@ -165,6 +165,12 @@ public sealed partial class SettingsPage : Page
                 "dark" => 2,
                 _ => 0,
             };
+            BackdropBox.SelectedIndex = (AppServices.Settings.Current.BackdropMode ?? "mica").ToLowerInvariant() switch
+            {
+                "acrylic" => 1,
+                "none" => 2,
+                _ => 0,
+            };
             DragModeBox.SelectedIndex = ViewModel.DragFileMode switch
             {
                 "raw" => 1,
@@ -295,6 +301,23 @@ public sealed partial class SettingsPage : Page
         if (_suppressUiEvents) return;
         if (ThemeModeBox.SelectedItem is not ComboBoxItem { Tag: string mode }) return;
         await ViewModel.ApplyThemeModeAsync(mode);
+    }
+
+    /// <summary>窗口背板：云母 / 亚克力 / 纯色，立即生效并持久化。</summary>
+    private async void Backdrop_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        if (BackdropBox.SelectedItem is not ComboBoxItem { Tag: string mode }) return;
+        try
+        {
+            AppServices.Settings.Current.BackdropMode = mode;
+            await AppServices.Settings.SaveAsync();
+            await AppServices.WindowChrome.RefreshBackdropAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("切换窗口背板失败", ex);
+        }
     }
 
 

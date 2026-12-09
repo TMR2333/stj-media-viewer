@@ -36,6 +36,9 @@ public sealed class FontService
     /// <summary>当前正文字体家族（ShellPage 用它给整棵视觉树设置继承字体）。</summary>
     public string CurrentBodyFamily { get; private set; } = DefaultBody;
 
+    /// <summary>字体设置变化后触发：ShellPage 用它把新字体套到整窗（含弹出层）。</summary>
+    public event Action? Changed;
+
     /// <summary>系统里可用的字体家族（去重、排序；Win10 上 Segoe UI Variable 可能不存在）。</summary>
     public IReadOnlyList<string> InstalledFonts
     {
@@ -141,10 +144,38 @@ public sealed class FontService
         // 立即刷一遍当前窗口，之后导航出来的页面由 ShellPage 继续套用
         try
         {
+            Changed?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("广播字体变更失败", ex);
+        }
+        try
+        {
             var window = ShellPage.Current;
             if (window?.Content is DependencyObject content) ApplyToTree(content);
+            ApplyToOpenPopups();
         }
         catch { }
+    }
+
+    /// <summary>把字体套到当前打开的弹出层（菜单 / 下拉 / 对话框 / 提示），弹出层不在 ShellPage 视觉树里。</summary>
+    public void ApplyToOpenPopups()
+    {
+        try
+        {
+            var root = ShellPage.Current?.Content as FrameworkElement;
+            var xamlRoot = root?.XamlRoot;
+            if (xamlRoot is null) return;
+            foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
+            {
+                if (popup.Child is DependencyObject child) ApplyToTree(child);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("给弹出层应用字体失败", ex);
+        }
     }
 
     // ---------------- 全局生效：视觉树遍历 + 隐式样式 + 字重自适应 ----------------

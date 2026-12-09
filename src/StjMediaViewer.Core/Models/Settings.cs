@@ -78,6 +78,8 @@ public sealed class AppSettings
     public int SchemaVersion { get; set; } = 1;
     public string DesignLanguage { get; set; } = DesignLanguageIds.Fluent;
     public string ThemeMode { get; set; } = "system";  // system | light | dark
+    /// <summary>窗口背板：mica（云母，Win11 默认）| acrylic（亚克力毛玻璃）| none（纯色）。</summary>
+    public string BackdropMode { get; set; } = "mica";
     public string Locale { get; set; } = "zh-CN";
     public List<LibraryRoot> Libraries { get; set; } = new();
 

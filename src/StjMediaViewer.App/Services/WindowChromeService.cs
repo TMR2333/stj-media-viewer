@@ -159,13 +159,37 @@ public sealed class WindowChromeService : IWindowChromeService
     {
         if (_window is null) return;
 
-        // 单一设计语言（Fluent）：优先 Mica，Win10 / 远程桌面等不支持时退 Acrylic，再退纯色。
-        var key = "fluent";
-        SystemBackdrop? backdrop = CreateMica();
-        if (backdrop is null)
+        // 用户在「设置 → 外观」里选的背板：云母（默认）/ 亚克力 / 纯色。
+        // 不支持时逐级降级：Mica → Acrylic → 纯色，不抛异常。
+        var mode = AppServices.Settings.Current.BackdropMode;
+        if (string.IsNullOrWhiteSpace(mode)) mode = "mica";
+        var key = mode;
+        SystemBackdrop? backdrop = null;
+        if (string.Equals(mode, "acrylic", StringComparison.OrdinalIgnoreCase))
         {
             backdrop = CreateAcrylic();
-            key = "fluent-acrylic";
+            if (backdrop is null) key = "none";
+        }
+        else if (string.Equals(mode, "none", StringComparison.OrdinalIgnoreCase))
+        {
+            backdrop = null;
+            key = "none";
+        }
+        else
+        {
+            key = "mica";
+            backdrop = CreateMica();
+            if (backdrop is null)
+            {
+                backdrop = CreateAcrylic();
+                key = backdrop is null ? "none" : "acrylic";
+            }
+        }
+
+        // 主题切换也要重算底色（云母/亚克力下的半透明底色跟明暗相关）。
+        if (_window.Content is Views.ShellPage translucentShell)
+        {
+            translucentShell.SetBackdropTranslucency(backdrop is not null);
         }
 
         if (string.Equals(_appliedBackdropKey, key, StringComparison.Ordinal))
@@ -177,7 +201,7 @@ public sealed class WindowChromeService : IWindowChromeService
         {
             _window.SystemBackdrop = backdrop;
             _appliedBackdropKey = key;
-            Log.Info($"系统背板 → {backdrop?.GetType().Name ?? "null（纯色）"}（fluent）");
+            Log.Info($"系统背板 → {backdrop?.GetType().Name ?? "null（纯色）"}（{mode}）");
         }
         catch (Exception ex)
         {

@@ -7,6 +7,13 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.73.0 — 2026-12-09
+
+- 显示 / 排序 / 功能 三个下拉菜单重做为无留白模板：图标列与勾选列按需显示（`NullToCollapsedConverter`），无图标条目不再空出图标宽度；显示密度二级菜单同步收敛内边距。
+- 菜单与页面字体接入自定义字体：新增全局 `Page` / `MenuFlyoutItem` / `ToggleMenuFlyoutItem` / `MenuFlyoutSubItem` / `MenuBarItem` 字体样式，弹出层（不在页面视觉树内）也能应用用户在设置里选择的字体。
+- 窗口背板可选：设置「外观」新增云母 Mica / 亚克力 Acrylic / 纯色 关闭 三档，实时生效并记住选择；半透明背板下侧边栏改为半透明着色。
+- 标签页空白区可放置：把筛选标签拖到标签栏右侧空白处即新建标签页（原来只有已有标签和加号按钮可作为落点）。
+
 ## v1.72.0 — 2026-12-09
 
 - 主按钮内容配色修正：按钮内文字/图标改为 `TextOnAccentBrush`（暗色深字、浅色白字），不再被 `AppCaptionTextStyle` 的次级前景色覆盖；设置「全部保存」、批量填写「写入勾选的素材」、AI 队列「开始」三处统一。
