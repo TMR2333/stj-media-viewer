@@ -615,16 +615,23 @@ ffmpeg 是可选的：把 `ffmpeg.exe` 放到 `tools/ffmpeg/bin/`（或 PATH）�
 | 产物 | 大小 | 说明 |
 | --- | --- | --- |
 | `STJMediaViewer-Setup.exe` | ≈143 MB | **安装包**，带图形界面：可**自定义安装目录**、可选创建桌面快捷方式；装到用户目录，不需要管理员权限 |
-| `STJMediaViewer-1.83.0-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
+| `STJMediaViewer-1.84.0-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
 
 > 旧的 `*-portable-win-x64.zip` 已废弃：压缩包里的 exe 直接双击容易踩「没解压就在压缩包里运行 / SmartScreen 拦截」，
 > 现在改成**单文件便携 exe**，双击即用。
 
-**安装界面**（双击 `Setup.exe`）：
+**安装界面**（双击 `Setup.exe`）：整个安装流程**只有这一个窗口**，分三步走 —— **选择位置 → 安装中 → 完成**；目录覆盖确认、管理员权限确认、装完是否启动全部内置在窗口里，正常安装不再弹任何系统对话框：
 
 - 「安装位置」默认 `%LOCALAPPDATA%\Programs\StjMediaViewer`，可手改或点「浏览…」选任意目录；选自定义目录（如 `D:\Apps`）时安装包会**先建自己的子目录** `D:\Apps\STJ Media Viewer`，界面会实时显示最终路径；
 - 「创建桌面快捷方式」可选（默认不勾），开始菜单快捷方式总会创建；
-- 目录非空时二次确认；安装前自动结束正在运行的旧实例。
+- 目录非空时窗口内出现黄色提示、按钮变成「**覆盖并安装**」，点第二次才真正开始；选到受保护目录时按钮变成「**以管理员身份安装**」，确认后只剩 Windows 自己的 UAC 授权框；
+- 安装中显示进度条 + 百分比（释放程序文件 / 创建快捷方式 / 注册卸载信息），期间禁止关闭窗口；
+- 完成后进入「安装完成」页：可直接勾选「立即启动 STJ Media Viewer」（默认勾选），或点「打开文件夹」查看安装位置；
+- 安装前自动结束正在运行的旧实例。
+
+**安装完成页**（在同一窗口内直接决定要不要立刻打开）：
+
+![安装完成](shots/setup-done.png)
 
 **权限策略（默认不需要管理员）**：
 
@@ -646,8 +653,8 @@ STJMediaViewer-Setup.exe                      交互式安装（选目录）
 STJMediaViewer-Setup.exe /S                   静默安装到默认目录
 STJMediaViewer-Setup.exe /S /D=D:\Apps\STJ  静默安装到指定目录
 STJMediaViewer-Setup.exe /uninstall           卸载（/S 静默；/D= 指定安装目录）
-STJMediaViewer-1.83.0-portable.exe            便携版：解压 + 启动
-STJMediaViewer-1.83.0-portable.exe /D=D:\STJ 便携版解压到指定目录
+STJMediaViewer-1.84.0-portable.exe            便携版：解压 + 启动
+STJMediaViewer-1.84.0-portable.exe /D=D:\STJ 便携版解压到指定目录
 ```
 
 **卸载**：Windows 设置 → 应用 → 已安装的应用（或 `Setup.exe /uninstall`）。
@@ -678,12 +685,12 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 
 ## 3.5 下载（四端统一发行版）
 
-四端安装包现在收录在**同一个发行版**里：[`v1.83.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.83.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.83.0>。
+四端安装包现在收录在**同一个发行版**里：[`v1.84.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.84.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.84.0>。
 
 | 平台 | 文件 | 版本 | 安装说明 |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | `STJMediaViewer-1.83.0-Setup.exe` / `-portable.exe` | 1.83.0 | 安装包，或免安装 portable（二者同一份二进制） |
-| macOS 14+（Universal） | `STJMediaViewer-1.83.0-macos-arm64-x86_64.dmg` | 1.83.0 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
+| Windows 10/11 x64 | `STJMediaViewer-1.84.0-Setup.exe` / `-portable.exe` | 1.84.0 | 安装包，或免安装 portable（二者同一份二进制） |
+| macOS 14+（Universal） | `STJMediaViewer-1.84.0-macos-arm64-x86_64.dmg` | 1.84.0 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
 | iPadOS / iOS 17+ | `STJMobile-0.3.1-unsigned.ipa` | 0.3.1 | 未签名 IPA，用 Sideloadly / AltStore / Xcode 自签安装 |
 | Android 8.0+ | `STJMediaViewer-Android-0.6.2.apk` | 0.6.2 | 允许安装未知来源后安装 |
 
@@ -813,7 +820,7 @@ dotnet build tools/SelfCheck/StjMediaViewer.SelfCheck.csproj
 
 ### 3.5 版本号与发行流程
 
-当前版本 **v1.83.0**，历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本 **v1.84.0**，历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 - 规则：每次对外更新都 **+1 版本号**（`1.28.0` → `1.28.1` → `1.29.0` → …），同步改应用/安装器/便携版；
 - 每次发版：`git tag v<版本>` + 推送到 GitCode + 创建发行版（Release）；

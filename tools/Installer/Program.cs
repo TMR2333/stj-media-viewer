@@ -30,7 +30,7 @@ internal static class Program
 {
     private const string AppName = "STJ Media Viewer";
     private const string AppId = "StjMediaViewer";
-    private const string Version = "1.83.0";
+    private const string Version = "1.84.0";
     private const string Publisher = "Stjarna Perspective";
     private const string ExeName = "StjMediaViewer.exe";
     private const string UninstallSubKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + AppId;
@@ -84,9 +84,10 @@ internal static class Program
                 return Uninstall(silent, explicitDir);
 
             if (silent)
-                return Install(silent, explicitDir ?? DefaultInstallDir, desktopShortcut: false);
+                return Install(silent: true, explicitDir ?? DefaultInstallDir, desktopShortcut: false);
 
-            // 交互式：WinForms 小窗口，可选择安装目录。
+            // 交互式：覆盖确认、权限确认、完成后是否启动，全部在同一个安装器窗口里完成，
+            // 正常安装流程不再弹额外的系统 MessageBox。
             // 受限环境（组策略/沙箱）里 EnableVisualStyles 可能因临时目录不可写而抛异常 —— 降级继续，
             // 界面只是没有视觉样式，功能不受影响。
             try
@@ -99,15 +100,18 @@ internal static class Program
                 try { Application.SetCompatibleTextRenderingDefault(false); } catch { }
             }
 
-            using var form = new InstallerForm(explicitDir ?? DefaultInstallDir, _machineWide);
-            if (form.ShowDialog() != DialogResult.OK) return 0;
-
-            var dir = form.SelectedDirectory;
-            if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any() &&
-                !Question($"目录已存在且不为空：\n{dir}\n\n继续会覆盖同名文件，确定吗？"))
-                return 0;
-
-            return Install(silent: false, dir, form.CreateDesktopShortcut);
+            using var form = new InstallerForm(explicitDir ?? DefaultInstallDir, _machineWide,
+                desktopShortcut: HasArg(args, "/desktop"))
+            {
+                // 提权后的安装器直接继续安装（安装确认已经在同一个窗口里给过了）
+                AutoStart = HasArg(args, "/autostart"),
+                InstallAsyncHandler = (dir, desktop, progress) =>
+                    Task.Run(() => InstallCore(dir, desktop, progress)),
+                ElevateHandler = ElevateInteractive,
+                StartHandler = StartApp,
+            };
+            form.ShowDialog();
+            return 0;
         }
         catch (Exception ex)
         {
@@ -121,34 +125,106 @@ internal static class Program
     //  安装
     // =====================================================================
 
+    /// <summary>静默安装（/S）：失败的提权或错误用系统提示兜底（没有安装窗口可显示）。</summary>
     private static int Install(bool silent, string targetDir, bool desktopShortcut)
+    {
+        var outcome = InstallCore(targetDir, desktopShortcut, progress: null);
+        if (outcome.Ok) return 0;
+
+        if (outcome.NeedElevation)
+            return ElevateAndRelaunch($"/S /elevated /D=\"{targetDir}\"" + (desktopShortcut ? " /desktop" : ""));
+
+        if (!silent) Error(outcome.Message);
+        return 1;
+    }
+
+    /// <summary>
+    /// 安装核心：设置目录、释放文件、快捷方式、卸载项、文件关联。
+    /// 供安装器窗口（后台线程 + 进度）和 /S 静默安装共用，自己不做任何界面弹窗。
+    /// </summary>
+    internal static InstallOutcome InstallCore(string targetDir, bool desktopShortcut,
+        IProgress<(string Phase, double Fraction)>? progress)
     {
         // 自定义目录统一补上自己的子目录（`D:\Apps` → `D:\Apps\STJ Media Viewer`），
         // 不把一堆程序文件散落在用户选的目录里。默认目录（已经是自己的目录）保持不变。
         targetDir = InstallerForm.NormalizeInstallDirectory(targetDir);
-        Log($"install -> {targetDir} (silent={silent}, desktop={desktopShortcut}, admin={_machineWide})");
+        Log($"install core -> {targetDir} (desktop={desktopShortcut}, admin={_machineWide}, ui={progress is not null})");
 
-        // 目标目录不可写（Program Files / 受策略保护的位置）时先请求提权，
-        // 不能干等着写文件失败再报错。
-        var elevated = EnsureWritableOrElevate(targetDir, silent, out var exitCode);
-        if (!elevated) return exitCode;
+        // 目标目录不可写（Program Files / 受策略保护的位置）时不硬写：窗口里换成「以管理员身份安装」，
+        // 静默安装则直接提权重启。判断放在复制文件之前，避免装到一半失败。
+        if (!IsDirectoryWritable(targetDir))
+        {
+            Log($"not writable: {targetDir}");
+            return new InstallOutcome
+            {
+                Ok = false,
+                NeedElevation = !_machineWide,
+                TargetDir = targetDir,
+                Message = _machineWide
+                    ? $"没有写入权限：{targetDir}（即使以管理员身份也写不进去，请换一个目录）"
+                    : $"这个目录需要管理员权限才能写入：{targetDir}",
+            };
+        }
 
-        StopRunningApp();
-        Directory.CreateDirectory(targetDir);
-        ExtractPayload(targetDir, silent);
-        Log("payload extracted");
+        try
+        {
+            progress?.Report(("准备安装…", 0.04));
+            StopRunningApp();
+            progress?.Report(("创建安装目录…", 0.07));
+            Directory.CreateDirectory(targetDir);
 
-        TryStep("start menu shortcut", () => CreateShortcut(StartMenuLink, TargetExeIn(targetDir)));
-        if (desktopShortcut)
-            TryStep("desktop shortcut", () =>
-                CreateShortcut(Path.Combine(DesktopDirectory, $"{AppName}.lnk"), TargetExeIn(targetDir)));
-        TryStep("uninstall registry entry", () => RegisterUninstallEntry(targetDir));
-        TryStep("file associations", () => RegisterImageAssociations(targetDir));
+            progress?.Report(("释放程序文件…", 0.10));
+            ExtractPayload(targetDir, silent: true,
+                fraction => progress?.Report(("释放程序文件…", 0.10 + fraction * 0.76)));
+            Log("payload extracted");
 
-        if (!silent && Question($"安装完成：{targetDir}\n\n现在启动 {AppName} 吗？"))
-            StartApp(targetDir);
+            progress?.Report(("创建快捷方式…", 0.90));
+            TryStep("start menu shortcut", () => CreateShortcut(StartMenuLink, TargetExeIn(targetDir)));
+            if (desktopShortcut)
+                TryStep("desktop shortcut", () =>
+                    CreateShortcut(Path.Combine(DesktopDirectory, $"{AppName}.lnk"), TargetExeIn(targetDir)));
 
-        return 0;
+            progress?.Report(("注册卸载信息…", 0.95));
+            TryStep("uninstall registry entry", () => RegisterUninstallEntry(targetDir));
+            TryStep("file associations", () => RegisterImageAssociations(targetDir));
+
+            progress?.Report(("安装完成", 1.0));
+            Log("install core done");
+            return new InstallOutcome { Ok = true, TargetDir = targetDir };
+        }
+        catch (Exception ex)
+        {
+            Log($"install core failed: {ex}");
+            return new InstallOutcome { Ok = false, TargetDir = targetDir, Message = ex.Message };
+        }
+    }
+
+    /// <summary>安装器窗口里点「以管理员身份安装」：带 /elevated /autostart 重新启动自己，先过系统 UAC。</summary>
+    private static bool ElevateInteractive(string targetDir, bool desktopShortcut)
+    {
+        var args = $"/elevated /autostart /D=\"{targetDir}\"" + (desktopShortcut ? " /desktop" : "");
+        try
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath ?? "")
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                Arguments = args,
+                WorkingDirectory = AppContext.BaseDirectory,
+            });
+            Log("elevated interactive instance started: " + args);
+            return true;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            Log("elevation cancelled by user");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Log($"elevation failed: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>检查目标目录是否可写；不可写则按需请求 UAC 提权后重启安装器。</summary>
@@ -276,7 +352,7 @@ internal static class Program
     //  载荷
     // =====================================================================
 
-    private static void ExtractPayload(string targetDir, bool silent)
+    private static void ExtractPayload(string targetDir, bool silent, Action<double>? progress = null)
     {
         var assembly = Assembly.GetExecutingAssembly();
         var resource = assembly.GetManifestResourceNames()
@@ -307,6 +383,8 @@ internal static class Program
 
             done++;
             if (!silent && done % 60 == 0) Log($"释放文件… {done * 100 / total}%");
+            if (progress is not null && (done % 8 == 0 || done == total))
+                progress((double)done / total);
         }
     }
 

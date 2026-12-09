@@ -26,6 +26,14 @@ internal sealed class FluentTheme
     public Color InfoStroke { get; }
     public Color InfoText { get; }
     public Color Success { get; }
+    public Color SuccessBackground { get; }
+    public Color SuccessText { get; }
+    public Color Warning { get; }
+    public Color WarningBackground { get; }
+    public Color WarningText { get; }
+    public Color Error { get; }
+    public Color ErrorBackground { get; }
+    public Color ErrorText { get; }
     public Color Hover { get; }
     public Color Pressed { get; }
 
@@ -50,6 +58,14 @@ internal sealed class FluentTheme
             InfoStroke = Color.FromArgb(48, 72, 94);
             InfoText = Color.FromArgb(199, 224, 245);
             Success = Color.FromArgb(108, 203, 95);
+            SuccessBackground = Color.FromArgb(35, 51, 38);
+            SuccessText = Color.FromArgb(199, 245, 204);
+            Warning = Color.FromArgb(252, 209, 108);
+            WarningBackground = Color.FromArgb(66, 55, 32);
+            WarningText = Color.FromArgb(255, 231, 183);
+            Error = Color.FromArgb(255, 153, 164);
+            ErrorBackground = Color.FromArgb(66, 38, 44);
+            ErrorText = Color.FromArgb(255, 201, 207);
             Hover = Color.FromArgb(55, 55, 58);
             Pressed = Color.FromArgb(38, 38, 40);
         }
@@ -71,6 +87,14 @@ internal sealed class FluentTheme
             InfoStroke = Color.FromArgb(199, 224, 255);
             InfoText = Color.FromArgb(22, 66, 120);
             Success = Color.FromArgb(16, 124, 16);
+            SuccessBackground = Color.FromArgb(240, 250, 240);
+            SuccessText = Color.FromArgb(14, 92, 14);
+            Warning = Color.FromArgb(157, 93, 0);
+            WarningBackground = Color.FromArgb(255, 248, 230);
+            WarningText = Color.FromArgb(122, 63, 0);
+            Error = Color.FromArgb(196, 43, 28);
+            ErrorBackground = Color.FromArgb(255, 240, 238);
+            ErrorText = Color.FromArgb(152, 25, 15);
             Hover = Color.FromArgb(245, 245, 245);
             Pressed = Color.FromArgb(235, 235, 235);
         }
