@@ -7,7 +7,7 @@
 
 param(
     [switch]$SkipAppPublish,
-    [string]$Version = "1.79.0"
+    [string]$Version = "1.79.1"
 )
 
 $ErrorActionPreference = "Stop"

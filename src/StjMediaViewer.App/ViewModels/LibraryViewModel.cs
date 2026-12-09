@@ -812,8 +812,11 @@ public sealed partial class LibraryViewModel : ObservableObject
 
         if (!VisualSearchService.IsModelReady || VisualSearchService.IndexedCount == 0)
         {
-            _visualIds = new List<string>();
-            _visualQuery = text;
+            // 没下载模型或还没建索引时不要“吞掉”搜索：退回普通关键字搜索，并提示一次原因，
+            // 而不是让用户看到一片空白还以为搜索坏了。
+            _visualIds = null;
+            _visualQuery = null;
+            AppEvents.SetStatus("画面搜索尚未建立索引：已按关键字搜索（设置 → 画面搜索模型 → 建立索引）");
             return;
         }
 
