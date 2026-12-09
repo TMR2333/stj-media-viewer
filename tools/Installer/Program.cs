@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
@@ -30,7 +30,7 @@ internal static class Program
 {
     private const string AppName = "STJ Media Viewer";
     private const string AppId = "StjMediaViewer";
-    private const string Version = "1.79.1";
+    private const string Version = "1.80.0";
     private const string Publisher = "Stjarna Perspective";
     private const string ExeName = "StjMediaViewer.exe";
     private const string UninstallSubKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + AppId;

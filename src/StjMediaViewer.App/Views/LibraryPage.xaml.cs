@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -187,8 +187,25 @@ public sealed partial class LibraryPage : Page
         AppEvents.DensityChanged += OnDensityChangedExternal;
         ApplyDensity(_density);
         SplitRawMenuItem.IsChecked = ViewModel.ShowGroupCopies;
+        VisualSearchMenuItem.IsChecked = ViewModel.VisualSearchEnabled;
         // 首次布局后按当前窗口尺寸决定三栏开合（之前用固定 true，会在窄窗口把检视面板顶出来）
         ApplyResponsiveLayout(WindowWidth);
+
+        // 验收用：STJ_DEMO_VISUAL_SEARCH=<词> 打开画面搜索并检索，把命中条数写日志
+        var demoVisual = Environment.GetEnvironmentVariable("STJ_DEMO_VISUAL_SEARCH");
+        if (!string.IsNullOrEmpty(demoVisual))
+        {
+            _ = DispatcherQueue.TryEnqueue(async () =>
+            {
+                await Task.Delay(2500);
+                ViewModel.VisualSearchEnabled = true;
+                await Task.Delay(600);
+                ShellViewModel.Shared.SearchText = demoVisual;
+                await Task.Delay(6000);
+                var names = string.Join(", ", ViewModel.Items.Take(5).Select(i => i.Asset.FileName));
+                Log.Info($"演示：画面搜索「{demoVisual}」→ {ViewModel.Items.Count} 条；前几条：{names}");
+            });
+        }
 
         // 截图用：STJ_DEMO_OPEN_VIEW_MENU=1 自动展开「显示」菜单，检查菜单项样式与新增开关
         if (Environment.GetEnvironmentVariable("STJ_DEMO_OPEN_VIEW_MENU") == "1")
@@ -1326,6 +1343,8 @@ public sealed partial class LibraryPage : Page
         var enabled = VisualSearchMenuItem.IsChecked;
         ViewModel.VisualSearchEnabled = enabled;
         VisualSearchMenuItem.IsChecked = ViewModel.VisualSearchEnabled;
+        if (enabled && Services.VisualSearchService.IsReady)
+            AppEvents.SetStatus($"画面搜索已开启（已索引 {Services.VisualSearchService.IndexedCount} 张）：在搜索框输入画面描述后回车");
     }
 
     private void ApplyDensity(string tag)

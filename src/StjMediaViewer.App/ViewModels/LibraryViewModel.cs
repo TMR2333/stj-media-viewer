@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
 using StjMediaViewer.App.Services;
@@ -611,8 +611,17 @@ public sealed partial class LibraryViewModel : ObservableObject
         return Items.Count;
     }
 
+    private bool _visualSearchRestored;
+
     public void Initialize()
     {
+        if (!_visualSearchRestored)
+        {
+            _visualSearchRestored = true;
+            // 索引可能是上个会话建的：静态计数每次启动都是 0，不刷新就会误判成“没建索引”
+            try { VisualSearchService.RefreshCounts(); } catch { }
+            VisualSearchEnabled = AppServices.Settings.Current.VisualSearchEnabled;
+        }
         _ = EnsureCollectionsLoadedAsync(CancellationToken.None);
         _ = EnsureMergeGroupsLoadedAsync(CancellationToken.None);
         RequestRefresh(immediate: true);
@@ -675,6 +684,13 @@ public sealed partial class LibraryViewModel : ObservableObject
             if (ct.IsCancellationRequested || version != _refreshVersion) return;
 
             var items = await itemsTask;
+            if (_visualRank is { Count: > 0 })
+            {
+                // SQL 里是按 IN 列表取行，顺序不保证；这里按相似度重排，否则看起来像随便排的
+                items = items
+                    .OrderBy(a => _visualRank.TryGetValue(a.Id, out var rank) ? rank : int.MaxValue)
+                    .ToList();
+            }
             var filtered = await countTask;
             var facets = await facetsTask;
 
@@ -780,14 +796,24 @@ public sealed partial class LibraryViewModel : ObservableObject
 
     /// <summary>当前搜索命中的素材 id 白名单；null 表示没开画面搜索或没有关键字。</summary>
     private List<string>? _visualIds;
+    private Dictionary<string, int>? _visualRank;
     private string? _visualQuery;
+    private bool _visualSearchHinted;
 
     partial void OnVisualSearchEnabledChanged(bool value)
     {
         _visualIds = null;
         _visualQuery = null;
+        _visualSearchHinted = false;
+        try
+        {
+            AppServices.Settings.Current.VisualSearchEnabled = value;
+            _ = AppServices.Settings.SaveAsync();
+        }
+        catch (Exception ex) { Log.Warn("保存画面搜索开关失败", ex); }
         if (value)
         {
+            try { VisualSearchService.RefreshCounts(); } catch { }
             if (!VisualSearchService.IsModelReady)
                 AppEvents.SetStatus("画面搜索：还没有下载 CLIP 模型（设置 → 画面搜索模型）");
             else if (VisualSearchService.IndexedCount == 0)
@@ -803,6 +829,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         if (!VisualSearchEnabled || text.Length == 0)
         {
             _visualIds = null;
+            _visualRank = null;
             _visualQuery = null;
             VisualSearchBusy = false;
             return;
@@ -810,8 +837,17 @@ public sealed partial class LibraryViewModel : ObservableObject
 
         if (_visualQuery == text && _visualIds is not null) return;
 
+        // 计数是静态的，重启后为 0；真正检索前先按数据库实际行数刷新，避免误判“没建索引”
+        if (VisualSearchService.IsModelReady && VisualSearchService.IndexedCount == 0)
+            try { VisualSearchService.RefreshCounts(); } catch { }
+
         if (!VisualSearchService.IsModelReady || VisualSearchService.IndexedCount == 0)
         {
+            if (!_visualSearchHinted)
+            {
+                _visualSearchHinted = true;
+                Log.Info($"画面搜索未就绪：模型={VisualSearchService.IsModelReady}，索引={VisualSearchService.IndexedCount}");
+            }
             // 没下载模型或还没建索引时不要“吞掉”搜索：退回普通关键字搜索，并提示一次原因，
             // 而不是让用户看到一片空白还以为搜索坏了。
             _visualIds = null;
@@ -820,16 +856,20 @@ public sealed partial class LibraryViewModel : ObservableObject
             return;
         }
 
+        _visualSearchHinted = false;
         VisualSearchBusy = true;
         try
         {
             AppEvents.SetStatus($"画面搜索：正在查找「{text}」…");
-            var ids = await VisualSearchService.SearchAsync(text, 2000, ct);
+            // 只取最相似的 200 张（= 一页），网格里按相似度排序展示；再多也没有浏览意义
+            var ids = await VisualSearchService.SearchAsync(text, 200, ct);
             _visualIds = ids.ToList();
+            _visualRank = new Dictionary<string, int>(_visualIds.Count);
+            for (var i = 0; i < _visualIds.Count; i++) _visualRank[_visualIds[i]] = i;
             _visualQuery = text;
             AppEvents.SetStatus(_visualIds.Count == 0
                 ? $"画面搜索：没有匹配「{text}」的画面"
-                : $"画面搜索「{text}」命中 {_visualIds.Count} 张");
+                : $"画面搜索「{text}」命中 {_visualIds.Count} 张（按相似度排序）");
         }
         catch (OperationCanceledException)
         {

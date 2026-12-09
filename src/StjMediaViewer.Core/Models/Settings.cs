@@ -161,6 +161,9 @@ public sealed class AppSettings
     public string? ThemeBeforeOnboarding { get; set; }
 
     public bool ShowGlassShowcase { get; set; }
+
+    /// <summary>素材库「显示 → 画面搜索」开关，记住上次状态。</summary>
+    public bool VisualSearchEnabled { get; set; }
     public string? LastViewId { get; set; }
 }
 

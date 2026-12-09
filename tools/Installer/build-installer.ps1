@@ -1,4 +1,4 @@
-# 打包脚本（ASCII only，PowerShell 5.1 可读）
+﻿# 打包脚本（ASCII only，PowerShell 5.1 可读）
 # 产出（都在 dist/ 下）：
 #   STJMediaViewer-Setup.exe                  安装包：带界面，可选安装目录 / 桌面快捷方式
 #   STJMediaViewer-<ver>-portable.exe          便携版：双击即解压到用户目录并启动（无快捷方式/注册表）
@@ -7,7 +7,7 @@
 
 param(
     [switch]$SkipAppPublish,
-    [string]$Version = "1.79.1"
+    [string]$Version = "1.80.0"
 )
 
 $ErrorActionPreference = "Stop"
