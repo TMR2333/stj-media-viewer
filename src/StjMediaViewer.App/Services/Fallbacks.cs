@@ -139,6 +139,7 @@ internal sealed class FallbackWindowChromeService : IWindowChromeService
     public Task RefreshBackdropAsync() => Task.CompletedTask;
 
     public Task RestoreBackdropAsync() => Task.CompletedTask;
+    public string AppliedBackdrop => "none";
     public void SetTitleBarElement(UIElement? element) { }
 }
 

@@ -42,7 +42,8 @@
             <StackPanel Spacing="10">
                 <TextBlock Text="设置" Style="{ThemeResource AppTitleTextStyle}" Margin="10,0,0,2" />
                 <TextBox x:Name="SettingsSearch" PlaceholderText="搜索设置"
-                         Margin="6,0,6,4" MinHeight="32"
+                         Margin="6,0,6,4" MinHeight="32" CornerRadius="10"
+                         Padding="10,0,10,0"
                          TextChanged="SettingsSearch_TextChanged" />
                 <ListView x:Name="SettingsNav"
                           SelectionMode="Single"
@@ -372,7 +373,8 @@
                             <ComboBoxItem Content="亚克力 · Acrylic" Tag="acrylic" />
                             <ComboBoxItem Content="纯色 · 关闭" Tag="none" />
                         </ComboBox>
-                        <TextBlock Text="云母 / 亚克力需要 Win11；系统不支持时自动降级为纯色"
+                        <TextBlock x:Name="BackdropNote"
+                                   Text="云母 / 亚克力需要 Win11；系统不支持时自动降级为纯色"
                                    Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center" />
                     </StackPanel>
                 </StackPanel>

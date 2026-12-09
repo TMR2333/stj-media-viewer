@@ -155,6 +155,9 @@ public sealed class WindowChromeService : IWindowChromeService
         }
     }
 
+    /// <summary>实际生效的背板（mica / acrylic / none）；设置页据此提示是否被降级。</summary>
+    public string AppliedBackdrop { get; private set; } = "none";
+
     private void ApplyBackdrop()
     {
         if (_window is null) return;
@@ -194,6 +197,7 @@ public sealed class WindowChromeService : IWindowChromeService
 
         if (string.Equals(_appliedBackdropKey, key, StringComparison.Ordinal))
         {
+            AppliedBackdrop = key;
             return;
         }
 
@@ -201,6 +205,7 @@ public sealed class WindowChromeService : IWindowChromeService
         {
             _window.SystemBackdrop = backdrop;
             _appliedBackdropKey = key;
+            AppliedBackdrop = key;
             Log.Info($"系统背板 → {backdrop?.GetType().Name ?? "null（纯色）"}（{mode}）");
         }
         catch (Exception ex)
@@ -209,6 +214,7 @@ public sealed class WindowChromeService : IWindowChromeService
             Log.Warn("设置系统背板失败，降级为纯色窗口", ex);
             try { _window.SystemBackdrop = null; } catch { /* 已尽力 */ }
             _appliedBackdropKey = "none";
+            AppliedBackdrop = "none";
         }
     }
 

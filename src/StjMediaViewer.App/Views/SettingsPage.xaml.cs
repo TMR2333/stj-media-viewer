@@ -102,7 +102,11 @@ public sealed partial class SettingsPage : Page
                     .OfType<Controls.SectionCard>()
                     .Select(c => new SettingsNavEntry(c.Header, CardGlyphOf(c)))
                     .ToList();
-                foreach (var c in _settingsSections) c.Visibility = Visibility.Visible;
+                foreach (var c in _settingsSections)
+                {
+                    c.Visibility = Visibility.Visible;
+                    c.Opacity = 1;
+                }
                 return;
             }
 
@@ -114,10 +118,11 @@ public sealed partial class SettingsPage : Page
                 .ToList();
 
             SettingsNav.ItemsSource = matched.Select(c => new SettingsNavEntry(c.Header, CardGlyphOf(c))).ToList();
+            // 搜索时保留全部卡片在滚动流里（未命中的淡出），有结果就平滑滚到第一个命中项。
+            var matchedSet = new System.Collections.Generic.HashSet<object>(matched.Cast<object>());
             foreach (var c in _settingsSections)
-                c.Visibility = matched.Count > 0 && ReferenceEquals(c, matched[0]) ? Visibility.Visible : Visibility.Collapsed;
-            if (matched.Count > 0) SettingsNav.SelectedIndex = 0;
-            PageScroll.ChangeView(null, 0, null, disableAnimation: true);
+                c.Opacity = matched.Count == 0 || matchedSet.Contains(c) ? 1 : 0.28;
+            if (matched.Count > 0) ScrollToCard(matched[0]);
         }
         catch (Exception ex)
         {
@@ -133,16 +138,34 @@ public sealed partial class SettingsPage : Page
         if (index >= visible.Count) return;
         var card = visible[index];
 
-        // Gallery 式面板切换：只显示选中的分区，其余隐藏；顶部对齐
+        // 连续滚动：所有分区常驻同一滚动流，选中左侧导航时平滑滚动定位到对应卡片。
         try
         {
             foreach (var section in _settingsSections)
-                section.Visibility = ReferenceEquals(section, card) ? Visibility.Visible : Visibility.Collapsed;
-            PageScroll.ChangeView(null, 0, null, disableAnimation: true);
+                section.Visibility = Visibility.Visible;
+            ScrollToCard(card);
         }
         catch (Exception ex)
         {
             Log.Warn("切换设置分区失败", ex);
+        }
+    }
+
+    /// <summary>把指定设置卡片平滑滚动到视口顶部（WinUI 自带的 BringIntoView 动画）。</summary>
+    private void ScrollToCard(Microsoft.UI.Xaml.Controls.Control card)
+    {
+        try
+        {
+            card.StartBringIntoView(new Microsoft.UI.Xaml.BringIntoViewOptions
+            {
+                AnimationDesired = true,
+                VerticalAlignmentRatio = 0.0,
+                HorizontalAlignmentRatio = 0.0,
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("滚动到设置分区失败", ex);
         }
     }
 
@@ -171,6 +194,7 @@ public sealed partial class SettingsPage : Page
                 "none" => 2,
                 _ => 0,
             };
+            UpdateBackdropNote();
             DragModeBox.SelectedIndex = ViewModel.DragFileMode switch
             {
                 "raw" => 1,
@@ -313,10 +337,33 @@ public sealed partial class SettingsPage : Page
             AppServices.Settings.Current.BackdropMode = mode;
             await AppServices.Settings.SaveAsync();
             await AppServices.WindowChrome.RefreshBackdropAsync();
+            UpdateBackdropNote();
         }
         catch (Exception ex)
         {
             Log.Warn("切换窗口背板失败", ex);
+        }
+    }
+
+    /// <summary>如实显示背板是否被系统降级，避免用户以为"设置没生效"。</summary>
+    private void UpdateBackdropNote()
+    {
+        try
+        {
+            var requested = (AppServices.Settings.Current.BackdropMode ?? "mica").ToLowerInvariant();
+            var applied = AppServices.WindowChrome.AppliedBackdrop;
+            BackdropNote.Text = requested switch
+            {
+                "none" => "纯色模式：不使用系统模糊背板",
+                _ when applied == "none" => "当前系统不支持该效果，已回退纯色（云母 / 亚克力需要 Windows 11 22000+）",
+                _ when applied == "acrylic" && requested == "mica" => "云母不可用，已回退为亚克力",
+                "acrylic" => "已应用亚克力模糊背板",
+                _ => "已应用云母（Mica）背板",
+            };
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("更新背板提示失败", ex);
         }
     }
 

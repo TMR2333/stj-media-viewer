@@ -40,6 +40,9 @@ public interface IWindowChromeService
 
     /// <summary>强制重设背板（引导页临时关掉 Mica 后用）。</summary>
     Task RestoreBackdropAsync();
+
+    /// <summary>实际生效的背板：mica / acrylic / none（用于在设置页如实提示降级）。</summary>
+    string AppliedBackdrop { get; }
     void SetTitleBarElement(UIElement? element);
 }
 

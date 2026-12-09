@@ -85,6 +85,9 @@ public sealed partial class ShellPage : Page
     // ==================================================================================
     private Microsoft.UI.Xaml.Media.Brush? _opaqueRootBrush;
     private Microsoft.UI.Xaml.Media.Brush? _opaqueBaseBrush;
+    private Microsoft.UI.Xaml.Media.Brush? _opaqueTopBarBrush;
+    private Microsoft.UI.Xaml.Media.Brush? _opaqueStatusBarBrush;
+    private Microsoft.UI.Xaml.Media.Brush? _opaqueNavBrush;
 
     /// <summary>
     /// 由 WindowChromeService 在设置背板后调用。
@@ -96,11 +99,17 @@ public sealed partial class ShellPage : Page
         {
             _opaqueRootBrush ??= RootGrid.Background;
             _opaqueBaseBrush ??= BaseBackdropBorder.Background;
+            _opaqueTopBarBrush ??= TopBarHost.Background;
+            _opaqueStatusBarBrush ??= StatusBarHost.Background;
+            _opaqueNavBrush ??= NavView.Background;
 
             if (!translucent)
             {
                 RootGrid.Background = _opaqueRootBrush;
                 BaseBackdropBorder.Background = _opaqueBaseBrush;
+                TopBarHost.Background = _opaqueTopBarBrush;
+                StatusBarHost.Background = _opaqueStatusBarBrush;
+                NavView.Background = _opaqueNavBrush;
                 return;
             }
 
@@ -112,8 +121,20 @@ public sealed partial class ShellPage : Page
                 ? Windows.UI.Color.FromArgb(0xB4, 0x14, 0x17, 0x1C)
                 : Windows.UI.Color.FromArgb(0xB4, 0xF6, 0xF6, 0xF6);
 
+            // 顶栏 / 导航 / 状态栏也降到半透明，否则云母只从窗口边缘的一条缝里透出来，
+            // 用户会以为"背板设置没生效"。
+            var barColor = dark
+                ? Windows.UI.Color.FromArgb(0xE0, 0x1B, 0x1F, 0x25)
+                : Windows.UI.Color.FromArgb(0xE0, 0xFB, 0xFB, 0xFB);
+            var navColor = dark
+                ? Windows.UI.Color.FromArgb(0xCC, 0x17, 0x1A, 0x20)
+                : Windows.UI.Color.FromArgb(0xCC, 0xF3, 0xF3, 0xF3);
+
             RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(rootColor);
             BaseBackdropBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(baseColor);
+            TopBarHost.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(barColor);
+            StatusBarHost.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(barColor);
+            NavView.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(navColor);
         }
         catch (Exception ex)
         {

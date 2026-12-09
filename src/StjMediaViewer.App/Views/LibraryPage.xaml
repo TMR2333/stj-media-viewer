@@ -742,9 +742,9 @@
                                     </ToggleMenuFlyoutItem>
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE8B6;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                                <TextBlock Text="显示" Style="{ThemeResource AppCaptionTextStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8B6;" FontSize="16" />
+                                <TextBlock Text="显示" Style="{ThemeResource AppBodyTextStyle}" />
                             </StackPanel>
                         </DropDownButton>
 
@@ -782,9 +782,9 @@
                                     <ToggleMenuFlyoutItem Style="{StaticResource LibraryToggleMenuItemStyle}" x:Name="SortDescMenuItem" Text="降序" Tag="desc" Click="SortDirection_Click" />
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE8CB;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                                <TextBlock Text="排序" Style="{ThemeResource AppCaptionTextStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8CB;" FontSize="16" />
+                                <TextBlock Text="排序" Style="{ThemeResource AppBodyTextStyle}" />
                             </StackPanel>
                         </DropDownButton>
                         <Button x:Name="SortOrderButton" Visibility="Collapsed" Click="SortOrder_Click">
@@ -799,7 +799,16 @@
                                   Content="筛选"
                                   IsChecked="True"
                                   Click="FilterToggle_Click"
-                                  VerticalAlignment="Center" />
+                                  VerticalAlignment="Center">
+                        <ToggleButton.ContentTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE71C;" FontSize="16" />
+                                    <TextBlock Text="{Binding}" Style="{ThemeResource AppBodyTextStyle}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ToggleButton.ContentTemplate>
+                    </ToggleButton>
                     <Border x:Name="ToolbarGroupSep1" Width="1" Height="18"
                             Background="{ThemeResource AppDividerBrush}" Margin="2,0" />
                     <DropDownButton x:Name="FunctionMenuButton"
@@ -826,9 +835,9 @@
                                 </MenuFlyoutItem>
                             </MenuFlyout>
                         </DropDownButton.Flyout>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE713;" FontSize="{ThemeResource AppFontCaptionSize}" />
-                            <TextBlock Text="功能" Style="{ThemeResource AppCaptionTextStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE713;" FontSize="16" />
+                            <TextBlock Text="功能" Style="{ThemeResource AppBodyTextStyle}" />
                         </StackPanel>
                     </DropDownButton>
                     <Button Style="{ThemeResource AppToolbarButtonStyle}"
