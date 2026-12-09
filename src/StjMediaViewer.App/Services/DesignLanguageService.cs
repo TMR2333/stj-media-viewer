@@ -189,6 +189,81 @@ public sealed class DesignLanguageService : IDesignLanguageService
         if (rebuild) RebuildVisualTree(CurrentId);
     }
 
+    // ==================================================================================
+    //  背板透明化：把整站"表面"画刷换成半透明，云母/亚克力才能从内容下面透出来
+    // ==================================================================================
+    private bool _surfacesTranslucent;
+
+    /// <summary>
+    /// translucent=true：窗口底色全透明、各级表面（surface/surfaceAlt/raised）改成半透明；
+    /// translucent=false：重新加载皮肤词典恢复不透明表面。rebuild=true 会重建视觉树让画刷真正生效。
+    /// </summary>
+    public void ApplyBackdropSurfaces(bool translucent, bool rebuild)
+    {
+        if (_surfacesTranslucent == translucent && !rebuild) return;
+        _surfacesTranslucent = translucent;
+
+        if (!translucent)
+        {
+            // 直接重载皮肤词典 = 恢复文件里原本的不透明画刷
+            SwapDictionaries(CurrentId);
+            if (rebuild) RebuildVisualTree(CurrentId);
+            Log.Info("背板表面 → 不透明（已重载皮肤词典）");
+            return;
+        }
+
+        var dark = ResolveTheme() != ElementTheme.Light;
+        // 深色：窗口全透明，正文表面留 70~75% 让模糊透出来；浅色同理。
+        var window = Microsoft.UI.Colors.Transparent;
+        var surface = dark ? Windows.UI.Color.FromArgb(0xB3, 0x20, 0x20, 0x24)
+                           : Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF);
+        var surfaceAlt = dark ? Windows.UI.Color.FromArgb(0xA6, 0x27, 0x27, 0x2C)
+                              : Windows.UI.Color.FromArgb(0xBB, 0xF7, 0xF7, 0xF7);
+        var raised = dark ? Windows.UI.Color.FromArgb(0xC0, 0x2D, 0x2D, 0x33)
+                          : Windows.UI.Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF);
+
+        var values = new (string Key, Microsoft.UI.Xaml.Media.Brush Brush)[]
+        {
+            ("AppWindowBackgroundBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(window)),
+            ("AppSurfaceBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(surface)),
+            ("AppSurfaceAltBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(surfaceAlt)),
+            ("AppSurfaceRaisedBrush", new Microsoft.UI.Xaml.Media.SolidColorBrush(raised)),
+        };
+
+        var written = 0;
+        foreach (var dictionary in _activeDictionaries)
+        {
+            // 关键：这些画刷定义在 ThemeDictionaries（Default/Light/Dark）里，
+            // 只写到词典根级会被主题级条目盖住——所以主题子词典里也要写一遍。
+            foreach (var pair in values)
+            {
+                try { dictionary[pair.Key] = pair.Brush; written++; }
+                catch (Exception ex) { Log.Warn($"写入半透明画刷失败：{pair.Key}", ex); }
+            }
+
+            try
+            {
+                foreach (var themeValue in dictionary.ThemeDictionaries.Values)
+                {
+                    if (themeValue is not ResourceDictionary themeDict) continue;
+                    foreach (var pair in values)
+                    {
+                        try { themeDict[pair.Key] = pair.Brush; written++; }
+                        catch (Exception ex) { Log.Warn($"写入主题半透明画刷失败：{pair.Key}", ex); }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("遍历主题词典失败", ex);
+            }
+        }
+        Log.Info($"半透明表面画刷写入 {written} 处（词典 {_activeDictionaries.Count} 个）");
+
+        if (rebuild) RebuildVisualTree(CurrentId);
+        Log.Info($"背板表面 → 半透明（dark={dark}, rebuild={rebuild}）");
+    }
+
     /// <summary>移除上一次皮肤的词典，再追加当前皮肤的词典（顺序：token → controls）。</summary>
     private void SwapDictionaries(string id)
     {

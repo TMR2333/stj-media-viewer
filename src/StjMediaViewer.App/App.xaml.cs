@@ -181,6 +181,10 @@ public partial class App : Application
             if (MainWindow is global::StjMediaViewer.App.MainWindow mw) mw.PositionWindow();
             AppServices.WindowChrome.Configure(MainWindow);
             await AppServices.Design.ApplySavedAsync();
+
+            // 主题词典是在 ApplySavedAsync 之后才装载的，而 Configure 里的第一次背板应用
+            // 早于它（画刷还没就位 → 页面底色不透明，云母被整块盖住）。这里强制重设一次。
+            await AppServices.WindowChrome.RestoreBackdropAsync();
             AppServices.Font.ApplySaved();
             OpenViewerFromCommandLineIfRequested();
 

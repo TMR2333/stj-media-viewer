@@ -114,24 +114,19 @@ public sealed partial class ShellPage : Page
             }
 
             var dark = RootGrid.ActualTheme == ElementTheme.Dark;
-            var baseColor = dark
-                ? Windows.UI.Color.FromArgb(0xD8, 0x14, 0x17, 0x1C)
-                : Windows.UI.Color.FromArgb(0xD8, 0xF6, 0xF6, 0xF6);
-            var rootColor = dark
-                ? Windows.UI.Color.FromArgb(0xB4, 0x14, 0x17, 0x1C)
-                : Windows.UI.Color.FromArgb(0xB4, 0xF6, 0xF6, 0xF6);
 
-            // 顶栏 / 导航 / 状态栏也降到半透明，否则云母只从窗口边缘的一条缝里透出来，
-            // 用户会以为"背板设置没生效"。
+            // 注意：多层半透明叠加会抵消模糊效果（0xB4 × 0xD8 ≈ 95% 不透明，云母根本看不见）。
+            // 所以底层两层直接全透明，只让顶栏/导航/状态栏保留一点底色。
             var barColor = dark
-                ? Windows.UI.Color.FromArgb(0xE0, 0x1B, 0x1F, 0x25)
-                : Windows.UI.Color.FromArgb(0xE0, 0xFB, 0xFB, 0xFB);
+                ? Windows.UI.Color.FromArgb(0xE6, 0x1B, 0x1F, 0x25)
+                : Windows.UI.Color.FromArgb(0xE6, 0xFB, 0xFB, 0xFB);
             var navColor = dark
-                ? Windows.UI.Color.FromArgb(0xCC, 0x17, 0x1A, 0x20)
-                : Windows.UI.Color.FromArgb(0xCC, 0xF3, 0xF3, 0xF3);
+                ? Windows.UI.Color.FromArgb(0xD0, 0x17, 0x1A, 0x20)
+                : Windows.UI.Color.FromArgb(0xD0, 0xF3, 0xF3, 0xF3);
+            var transparent = Microsoft.UI.Colors.Transparent;
 
-            RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(rootColor);
-            BaseBackdropBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(baseColor);
+            RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(transparent);
+            BaseBackdropBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(transparent);
             TopBarHost.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(barColor);
             StatusBarHost.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(barColor);
             NavView.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(navColor);

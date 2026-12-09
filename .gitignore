@@ -12,3 +12,7 @@ dist/
 tools/Installer/payload.zip
 tools/Installer/bin/
 tools/Installer/obj/
+
+# 本地截图与截图用的隔离数据目录（不进仓库）
+shots/
+.shot-data/

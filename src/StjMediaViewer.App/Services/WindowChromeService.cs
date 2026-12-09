@@ -212,6 +212,24 @@ public sealed class WindowChromeService : IWindowChromeService
         ApplyWindowRootTranslucency(backdrop is not null);
         FindShell()?.SetBackdropTranslucency(backdrop is not null);
 
+        // 表面画刷也要半透明，否则页面/content 的不透明底色把模糊效果整块盖住。
+        var translucentMode = backdrop is not null;
+        // 启动时 Configure 早于主题词典加载（此时 _activeDictionaries 为空，画刷写不进去），
+        // 所以强制重设背板（_appliedBackdropKey 为 null）时必须再跑一次。
+        if (_surfacesTranslucent != translucentMode || _appliedBackdropKey is null)
+        {
+            _surfacesTranslucent = translucentMode;
+            try
+            {
+                if (AppServices.Design is DesignLanguageService design)
+                    design.ApplyBackdropSurfaces(translucentMode, rebuild: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("应用半透明表面失败", ex);
+            }
+        }
+
         if (string.Equals(_appliedBackdropKey, key, StringComparison.Ordinal))
         {
             AppliedBackdrop = key;
@@ -236,6 +254,7 @@ public sealed class WindowChromeService : IWindowChromeService
     }
 
     private Microsoft.UI.Xaml.Media.Brush? _opaqueWindowRootBrush;
+    private bool _surfacesTranslucent;
 
     /// <summary>窗口最外层的 RootHost 网格必须放开底色，否则云母/亚克力被整块盖住。</summary>
     private void ApplyWindowRootTranslucency(bool translucent)
