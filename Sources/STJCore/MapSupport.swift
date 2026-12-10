@@ -298,3 +298,41 @@ public struct ThrottleGate: Equatable, Sendable {
 
     public var lastFireTime: TimeInterval? { lastFiredAt }
 }
+// MARK: - 坐标文本输入校验
+
+/// 文本输入框里的经纬度解析结果：空、非法、合法三态。
+public enum CoordinateInput: Equatable {
+    case empty
+    case invalid
+    case valid(Double)
+
+    /// 解析用户输入。空字符串/空白 = 不改；超出范围或非数字 = 非法。
+    public static func parse(_ text: String, range: ClosedRange<Double>) -> CoordinateInput {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .empty }
+        // 允许全角负号与中文句号，避免中文输入法误输。
+        let normalized = trimmed
+            .replacingOccurrences(of: "－", with: "-")
+            .replacingOccurrences(of: "。", with: ".")
+            .replacingOccurrences(of: "，", with: ".")
+        guard let value = Double(normalized), value.isFinite else { return .invalid }
+        return range.contains(value) ? .valid(value) : .invalid
+    }
+
+    /// 纬度输入（-90...90）。
+    public static func parseLatitude(_ text: String) -> CoordinateInput {
+        parse(text, range: -90.0...90.0)
+    }
+
+    /// 经度输入（-180...180）。
+    public static func parseLongitude(_ text: String) -> CoordinateInput {
+        parse(text, range: -180.0...180.0)
+    }
+
+    public var value: Double? {
+        if case let .valid(value) = self { return value }
+        return nil
+    }
+
+    public var isInvalid: Bool { self == .invalid }
+}

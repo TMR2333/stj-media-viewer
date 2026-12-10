@@ -69,6 +69,7 @@ public struct OrganizeRules: Sendable {
             "day": day,
             "city": asset.city ?? "",
             "country": asset.country ?? "",
+            "place": asset.placeText,
             "device": asset.deviceKey ?? asset.cameraModel ?? "",
             "rating": asset.rating > 0 ? String(repeating: "★", count: min(asset.rating, 5)) : "",
             "theme": asset.themes.first ?? asset.tone ?? "",

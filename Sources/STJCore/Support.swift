@@ -218,6 +218,10 @@ public final class SettingsStore: ObservableObject {
     @Published public var watermarkIncludesCameraModel: Bool {
         didSet { defaults.set(watermarkIncludesCameraModel, forKey: Keys.watermarkIncludesCamera) }
     }
+    /// 位置反查补全：有坐标的素材自动用系统逆地理补国家/省/市（失败静默）。
+    @Published public var reverseGeocodeEnabled: Bool {
+        didSet { defaults.set(reverseGeocodeEnabled, forKey: Keys.reverseGeocodeEnabled) }
+    }
     /// 是否完成首次引导。
     @Published public var hasCompletedOnboarding: Bool {
         didSet { defaults.set(hasCompletedOnboarding, forKey: Keys.onboardingDone) }
@@ -245,6 +249,7 @@ public final class SettingsStore: ObservableObject {
         static let watermarkPosition = "watermarkPosition"
         static let watermarkOpacity = "watermarkOpacity"
         static let watermarkIncludesCamera = "watermarkIncludesCamera"
+        static let reverseGeocodeEnabled = "reverseGeocodeEnabled"
         static let onboardingDone = "hasCompletedOnboarding"
         static let apiKeyAccount = "ai.apiKey"
         static let webdavPasswordAccount = "webdav.password"
@@ -284,6 +289,7 @@ public final class SettingsStore: ObservableObject {
         self.watermarkPosition = defaults.string(forKey: Keys.watermarkPosition) ?? WatermarkStyle.Position.bottomRight.rawValue
         self.watermarkOpacity = defaults.object(forKey: Keys.watermarkOpacity) as? Double ?? 0.75
         self.watermarkIncludesCameraModel = defaults.object(forKey: Keys.watermarkIncludesCamera) as? Bool ?? false
+        self.reverseGeocodeEnabled = defaults.object(forKey: Keys.reverseGeocodeEnabled) as? Bool ?? true
         self.hasCompletedOnboarding = defaults.bool(forKey: Keys.onboardingDone)
         #if DEBUG
         // 调试构建不主动读取钥匙串：自动化运行时无人点击系统授权弹窗。

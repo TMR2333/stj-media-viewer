@@ -165,6 +165,13 @@ struct SettingsView: View {
                 Text("合并显示时同一张照片的 RAW 与 JPG 只占一格，角标显示 RAW+JPG；分库显示时侧栏出现「图片素材 / 视频素材」两个入口，合并组与合集不受影响。")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
+                Toggle("位置反查补全（国家 / 省份 / 城市）", isOn: $settings.reverseGeocodeEnabled)
+                    .onChange(of: settings.reverseGeocodeEnabled) { _, enabled in
+                        if enabled { model.enrichLocations() }
+                    }
+                Text("有 GPS 坐标但缺地点的素材，用系统逆地理（CLGeocoder）自动补全「国家_省份_城市」。按 100 米网格缓存并节流请求，失败静默；关闭后不再发起反查。")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
                 Text("支持 Windows 版生成的 catalog.db（assets / asset_custom / collections / merge_groups / libraries 表）。修改会直接写回数据库，缩略图缓存沿用素材库下的 Cache/thumbs。")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)

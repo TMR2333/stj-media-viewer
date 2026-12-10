@@ -672,7 +672,35 @@ public final class Catalog: @unchecked Sendable {
             binds.append(value)
         }
 
+        func addText(_ column: String, _ value: PatchValue<String>) throws {
+            switch value {
+            case .unchanged: break
+            case .clear: try add(column, nil)
+            case .set(let text): try add(column, text.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+
         if let rating = patch.rating { try add("rating", rating) }
+        try addText("camera_make", patch.cameraMake)
+        try addText("device_key", patch.deviceKey)
+        try addText("title", patch.title)
+        switch patch.capturedAt {
+        case .unchanged: break
+        case .clear:
+            try add("captured_at", nil)
+            try add("captured_ms", nil)
+            try add("captured_day", nil)
+        case .set(let date):
+            let iso = ISO8601DateFormatter()
+            try add("captured_at", iso.string(from: date))
+            try add("captured_ms", Int64(date.timeIntervalSince1970 * 1000))
+            let dayFormatter = DateFormatter()
+            dayFormatter.calendar = Calendar(identifier: .gregorian)
+            dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+            dayFormatter.timeZone = TimeZone(secondsFromGMT: 0)
+            dayFormatter.dateFormat = "yyyy-MM-dd"
+            try add("captured_day", dayFormatter.string(from: date))
+        }
         if let post = patch.postProcess { try add("post_process", post) }
         switch patch.city {
         case .unchanged: break
@@ -729,20 +757,30 @@ public final class Catalog: @unchecked Sendable {
         case .clear: try add("ai_mood", nil)
         case .set(let value): try add("ai_mood", value.isEmpty ? nil : value)
         }
-        switch patch.keywords {
-        case .unchanged: break
-        case .clear:
-            try add("keywords_json", "[]")
-            try add("keywords_flat", "")
-        case .set(let values):
-            let cleaned = values.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            if let data = try? JSONSerialization.data(withJSONObject: cleaned, options: []),
-               let json = String(data: data, encoding: .utf8) {
-                try add("keywords_json", json)
-            } else {
+        func cleanedKeywords(_ values: [String]) -> [String] {
+            var seen = Set<String>()
+            return values
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && seen.insert($0).inserted }
+        }
+
+        let addKeywords = cleanedKeywords(patch.keywordsAdd)
+        if addKeywords.isEmpty {
+            switch patch.keywords {
+            case .unchanged: break
+            case .clear:
                 try add("keywords_json", "[]")
+                try add("keywords_flat", "")
+            case .set(let values):
+                let cleaned = cleanedKeywords(values)
+                if let data = try? JSONSerialization.data(withJSONObject: cleaned, options: []),
+                   let json = String(data: data, encoding: .utf8) {
+                    try add("keywords_json", json)
+                } else {
+                    try add("keywords_json", "[]")
+                }
+                try add("keywords_flat", cleaned.joined(separator: ","))
             }
-            try add("keywords_flat", cleaned.joined(separator: ","))
         }
         if let quality = patch.qualityScore { try add("quality_score", quality) }
         switch patch.themes {
@@ -764,13 +802,95 @@ public final class Catalog: @unchecked Sendable {
             try add("theme", cleaned.first)
         }
 
-        guard !setPieces.isEmpty else { return }
+        let customFields: [String: String] = {
+            if case .set(let fields) = patch.customFields { return fields }
+            return [:]
+        }()
+        let clearsCustomFields: Bool = {
+            if case .clear = patch.customFields { return true }
+            return false
+        }()
+        let hasKeywordAdd = !addKeywords.isEmpty
+        let needsRows = hasKeywordAdd || !customFields.isEmpty || clearsCustomFields
+        guard !setPieces.isEmpty || needsRows else { return }
+
         let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ", ")
-        let sql = "UPDATE assets SET \(setPieces.joined(separator: ", ")) WHERE id IN (\(placeholders));"
         try db.transaction {
-            let statement = try db.prepare(sql)
-            try statement.bindAll(binds + ids)
-            _ = try statement.step()
+            if !setPieces.isEmpty {
+                let sql = "UPDATE assets SET \(setPieces.joined(separator: ", ")) WHERE id IN (\(placeholders));"
+                let statement = try db.prepare(sql)
+                try statement.bindAll(binds + ids)
+                _ = try statement.step()
+            }
+            if needsRows {
+                try mergeKeywords(addKeywords, ids: ids, in: db)
+                try writeCustomFields(fields: customFields, clear: clearsCustomFields, ids: ids, in: db)
+            }
+        }
+    }
+
+    /// 关键词追加：读取每条素材已有关键词，去重合并后写回（保持原顺序，新词排在末尾）。
+    private func mergeKeywords(_ addKeywords: [String], ids: [String], in db: Database) throws {
+        guard !addKeywords.isEmpty else { return }
+        let hasKeywords = try writable("keywords_json", in: db)
+        guard hasKeywords else { return }
+        let select = try db.prepare("SELECT keywords_json FROM assets WHERE id = ?;")
+        let update = try db.prepare("UPDATE assets SET keywords_json = ?, keywords_flat = ? WHERE id = ?;")
+        for id in ids {
+            select.reset()
+            try select.bind(index: 1, id)
+            var current: [String] = []
+            if try select.step() {
+                if let json = select.string(0), let values = Catalog.decodeStringArray(json) {
+                    current = values
+                }
+            }
+            var seen = Set(current)
+            for keyword in addKeywords where seen.insert(keyword).inserted {
+                current.append(keyword)
+            }
+            let json = (try? JSONSerialization.data(withJSONObject: current, options: []))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+            update.reset()
+            try update.bind(index: 1, json)
+            try update.bind(index: 2, current.joined(separator: ","))
+            try update.bind(index: 3, id)
+            _ = try update.step()
+        }
+    }
+
+    /// 自定义维度：逐条按 (asset_id, dimension) upsert；空值删除该维度；clear 删除全部维度。
+    private func writeCustomFields(fields: [String: String], clear: Bool, ids: [String], in db: Database) throws {
+        guard clear || !fields.isEmpty else { return }
+        guard try db.tableExists("asset_custom") else { return }
+        let deleteDimension = try db.prepare("DELETE FROM asset_custom WHERE asset_id = ? AND dimension = ?;")
+        let deleteAll = try db.prepare("DELETE FROM asset_custom WHERE asset_id = ?;")
+        let upsert = try db.prepare("INSERT INTO asset_custom (asset_id, dimension, value) VALUES (?, ?, ?) " +
+                                    "ON CONFLICT(asset_id, dimension) DO UPDATE SET value = excluded.value;")
+        let sorted = fields.map { ($0.key.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   $0.value.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            .filter { !$0.0.isEmpty }
+            .sorted { $0.0 < $1.0 }
+        for id in ids {
+            if clear {
+                deleteAll.reset()
+                try deleteAll.bind(index: 1, id)
+                _ = try deleteAll.step()
+            }
+            for (dimension, value) in sorted {
+                if value.isEmpty {
+                    deleteDimension.reset()
+                    try deleteDimension.bind(index: 1, id)
+                    try deleteDimension.bind(index: 2, dimension)
+                    _ = try deleteDimension.step()
+                } else {
+                    upsert.reset()
+                    try upsert.bind(index: 1, id)
+                    try upsert.bind(index: 2, dimension)
+                    try upsert.bind(index: 3, value)
+                    _ = try upsert.step()
+                }
+            }
         }
     }
 

@@ -202,6 +202,9 @@ final class LibraryModel: ObservableObject {
 
     var settings: SettingsStore { SettingsStore.shared }
 
+    /// 逆地理补全器：100 米网格缓存 + 节流（失败静默）。
+    private let reverseGeocoder = ReverseGeocoder()
+
     // MARK: 派生属性
 
     var density: LibraryDensity {
@@ -485,6 +488,8 @@ final class LibraryModel: ObservableObject {
             if !quiet {
                 showStatus("已索引 \(directory.lastPathComponent)：\(totalCount) 张")
             }
+            // 有坐标但缺地点的素材：后台逆地理补全（系统设置可关）。
+            enrichLocations()
         } catch {
             AppLog.error("打开目录失败：\(directory.path) — \(error.localizedDescription)")
             presentedError = error.localizedDescription
@@ -647,6 +652,70 @@ final class LibraryModel: ObservableObject {
     private func countQuickLookFallbacks(in assets: [Asset]) -> Int {
         let hits = ThumbnailStore.shared.cachedHitCount(for: assets)
         return max(assets.count - hits, 0)
+    }
+
+    // MARK: - 位置反查补全
+
+    /// 为缺国家/省/市且有坐标的素材补地点（调用方不等待；失败静默）。
+    func enrichLocations(_ candidates: [Asset]? = nil, overwrite: Bool = false) {
+        guard settings.reverseGeocodeEnabled else { return }
+        let targets = (candidates ?? assets).filter { asset in
+            guard let latitude = asset.latitude, let longitude = asset.longitude,
+                  MapCoordinate.isValid(latitude: latitude, longitude: longitude) else { return false }
+            func blank(_ value: String?) -> Bool {
+                (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+            return blank(asset.country) || blank(asset.province) || blank(asset.city)
+        }
+        guard !targets.isEmpty else { return }
+        Task { [weak self] in
+            await self?.performEnrichment(targets, overwrite: overwrite)
+        }
+    }
+
+    /// 按 100 米网格查地点，同补丁的素材合并一次写库，最后统一刷新。
+    private func performEnrichment(_ targets: [Asset], overwrite: Bool) async {
+        guard let catalog else { return }
+        struct Group { var patch: AssetPatch; var ids: [String] }
+        var groups: [String: Group] = [:]
+        for asset in targets {
+            guard let latitude = asset.latitude, let longitude = asset.longitude,
+                  let info = await reverseGeocoder.place(latitude: latitude, longitude: longitude) else { continue }
+            let patch = PlaceEnricher.patch(for: info,
+                                            currentCountry: asset.country,
+                                            currentProvince: asset.province,
+                                            currentCity: asset.city,
+                                            overwrite: overwrite)
+            guard !patch.isEmpty else { continue }
+            let key = Self.placeKey(patch)
+            if groups[key] == nil { groups[key] = Group(patch: patch, ids: []) }
+            groups[key]?.ids.append(asset.id)
+        }
+        guard !groups.isEmpty else { return }
+        var updated = 0
+        for group in groups.values {
+            do {
+                let expanded = try catalog.expandedIDs(for: group.ids)
+                try catalog.update(patch: group.patch, ids: expanded)
+                updated += group.ids.count
+            } catch {
+                AppLog.error("位置反查写库失败：\(error.localizedDescription)")
+            }
+        }
+        guard updated > 0 else { return }
+        AppLog.breadcrumb("位置反查补全：\(updated) 项")
+        await reloadNow(reason: "位置反查补全")
+    }
+
+    private static func placeKey(_ patch: AssetPatch) -> String {
+        func part(_ value: PatchValue<String>) -> String {
+            switch value {
+            case .unchanged: return ""
+            case .clear: return "\u{0001}"
+            case let .set(text): return text
+            }
+        }
+        return [part(patch.country), part(patch.province), part(patch.city)].joined(separator: "\u{0002}")
     }
 
     // MARK: 侧栏
@@ -816,6 +885,10 @@ final class LibraryModel: ObservableObject {
                 AppLog.breadcrumb("修改 \(ids.count) 项（含合并组成员共 \(expanded.count) 条记录）")
                 showStatus("已更新 \(ids.count) 项")
                 await reloadNow(reason: "编辑素材")
+                if !patch.latitude.isUnchanged || !patch.longitude.isUnchanged {
+                    let moved = assets.filter { expanded.contains($0.id) }
+                    enrichLocations(moved, overwrite: true)
+                }
             } catch {
                 AppLog.error("修改失败：\(error.localizedDescription)")
                 presentedError = error.localizedDescription
@@ -1511,7 +1584,7 @@ final class LibraryModel: ObservableObject {
         field.frame = NSRect(x: 0, y: 0, width: 320, height: 24)
         let alert = NSAlert()
         alert.messageText = "重命名模板（\(mode.title)）"
-        alert.informativeText = "可用占位符：{original} {name} {ext} {date} {year} {month} {day} {city} {country} {device} {rating} {theme}；用 / 分目录。重名自动加序号。"
+        alert.informativeText = "可用占位符：{original} {name} {ext} {date} {year} {month} {day} {place} {city} {country} {device} {rating} {theme}；用 / 分目录。重名自动加序号。"
         alert.accessoryView = field
         alert.addButton(withTitle: "开始")
         alert.addButton(withTitle: "取消")

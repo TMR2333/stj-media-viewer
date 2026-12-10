@@ -663,7 +663,7 @@ private struct MapAssetRow: View {
                 Text(asset.fileName)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
-                Text(asset.locationText)
+                Text(asset.placeText.isEmpty ? "—" : asset.placeText)
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
