@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>放款成功</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #12131a; overflow: hidden;
+    font-family: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+  #bg { position: fixed; inset: 0; }
+  .wrap { position: relative; height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; text-align: center; }
+  .badge { width: 92px; height: 92px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; background: radial-gradient(circle at 35% 30%, #3ddc97, #158a5c);
+    box-shadow: 0 0 48px rgba(61, 220, 151, .35); animation: pop .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .badge svg { width: 46px; height: 46px; }
+  h1 { margin: 6px 0 0; font-size: 26px; font-weight: 600; color: #f2f4f8; letter-spacing: .5px; }
+  .amount { font-size: 46px; font-weight: 700; color: #3ddc97; font-variant-numeric: tabular-nums;
+    animation: rise .7s .15s cubic-bezier(.2, 1, .4, 1) both; }
+  .sub { color: #9aa3b2; font-size: 14px; line-height: 1.7; }
+  .pill { margin-top: 4px; padding: 5px 12px; border-radius: 999px; font-size: 12px; color: #8fd6b4;
+    background: rgba(61, 220, 151, .12); border: 1px solid rgba(61, 220, 151, .28); }
+  button { margin-top: 16px; padding: 10px 34px; font-size: 15px; border-radius: 8px; cursor: pointer;
+    color: #0d1a14; background: #3ddc97; border: none; font-weight: 600;
+    transition: transform .12s ease, filter .12s ease; }
+  button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+  @keyframes rise { from { transform: translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="wrap">
+  <div class="badge">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#0d1a14" stroke-width="2.6"
+         stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+  </div>
+  <h1>贷款审核通过，放款成功</h1>
+  <div class="amount">¥{{AMOUNT}}</div>
+  <div class="sub">资金已进入您的账户，预计 2 小时内到账<br />请按合同约定时间还款</div>
+  <div class="pill">放款通道 · STJ 极速贷</div>
+  <button id="next">下一步</button>
+</div>
+<script>
+  (function () {
+    var c = document.getElementById('bg'), x = c.getContext('2d');
+    var W, H, parts = [];
+    function resize() { W = c.width = innerWidth; H = c.height = innerHeight; }
+    addEventListener('resize', resize); resize();
+    var colors = ['#3ddc97', '#5aa9ff', '#ffd166', '#ff7b9c', '#a78bfa'];
+    for (var i = 0; i < 160; i++) {
+      parts.push({ x: Math.random() * W, y: Math.random() * -H, w: 4 + Math.random() * 6,
+        h: 8 + Math.random() * 10, v: 1.4 + Math.random() * 2.6, a: Math.random() * 6.28,
+        va: (Math.random() - .5) * .12, color: colors[i % colors.length] });
+    }
+    function tick() {
+      x.clearRect(0, 0, W, H);
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        p.y += p.v; p.a += p.va; p.x += Math.sin(p.a) * .8;
+        if (p.y > H + 20) { p.y = -20; p.x = Math.random() * W; }
+        x.save(); x.translate(p.x, p.y); x.rotate(p.a);
+        x.fillStyle = p.color; x.globalAlpha = .85;
+        x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore();
+      }
+      requestAnimationFrame(tick);
+    }
+    tick();
+    document.getElementById('next').addEventListener('click', function () {
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage(JSON.stringify({ type: 'next' }));
+      }
+    });
+  })();
+</script>
+</body>
+</html>

@@ -176,6 +176,17 @@ public sealed partial class ShellPage : Page
         var demoView = Environment.GetEnvironmentVariable("STJ_DEMO_VIEW");
         if (!string.IsNullOrWhiteSpace(demoView)) NavigateTo(demoView!);
 
+        // 验收用：STJ_EGG=1 启动后自动打开「贷款彩蛋」窗口（截图用，不参与正式流程）
+        if (Environment.GetEnvironmentVariable("STJ_EGG") == "1")
+        {
+            _ = DispatcherQueue.TryEnqueue(async () =>
+            {
+                await Task.Delay(1200);
+                try { new LoanEggWindow(Environment.GetEnvironmentVariable("STJ_EGG_STEP")).Activate(); }
+                catch (Exception ex) { Log.Warn("彩蛋窗口打开失败", ex); }
+            });
+        }
+
         // 首次启动：进新用户引导（可跳过；设置页可重新播放）
         if (!AppServices.Settings.Current.OnboardingCompleted)
             ShowOnboarding();

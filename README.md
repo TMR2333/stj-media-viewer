@@ -685,7 +685,7 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 
 ## 3.5 下载（四端统一发行版）
 
-四端安装包现在收录在**同一个发行版**里：[`v1.85.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.85.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.84.0>。
+四端安装包现在收录在**同一个发行版**里：[`v1.86.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.86.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.86.0>。
 
 | 平台 | 文件 | 版本 | 安装说明 |
 | --- | --- | --- | --- |

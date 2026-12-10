@@ -5,10 +5,10 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>StjMediaViewer.App</RootNamespace>
     <AssemblyName>StjMediaViewer</AssemblyName>
-    <Version>1.85.0</Version>
-    <AssemblyVersion>1.85.0.0</AssemblyVersion>
-    <FileVersion>1.85.0.0</FileVersion>
-    <InformationalVersion>1.85.0</InformationalVersion>
+    <Version>1.86.0</Version>
+    <AssemblyVersion>1.86.0.0</AssemblyVersion>
+    <FileVersion>1.86.0.0</FileVersion>
+    <InformationalVersion>1.86.0</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -19,6 +19,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableMsixTooling>true</EnableMsixTooling>
     <ApplicationIcon>Assets\AppIcon\app.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

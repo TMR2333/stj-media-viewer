@@ -56,11 +56,14 @@
 
                     <!-- 版本 / 环境 -->
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                        <Border Background="{ThemeResource AppSurfaceRaisedBrush}"
+                        <Border x:Name="VersionChip"
+                                Background="{ThemeResource AppSurfaceRaisedBrush}"
                                 BorderBrush="{ThemeResource AppCardStrokeBrush}"
                                 BorderThickness="{ThemeResource AppCardStrokeThickness}"
                                 CornerRadius="{ThemeResource AppRadiusSmall}"
-                                Padding="10,3">
+                                Padding="10,3"
+                                IsTapEnabled="True"
+                                Tapped="VersionChip_Tapped">
                             <TextBlock x:Name="VersionText" Style="{ThemeResource AppMicroTextStyle}"
                                        Foreground="{ThemeResource TextSecondaryBrush}" />
                         </Border>

@@ -18,6 +18,20 @@ public sealed partial class AboutPage : Page
         Loaded += OnLoaded;
     }
 
+    /// <summary>隐藏彩蛋：版本号连点进入假贷款流程（纯本地演示，不产生任何真实借贷）。</summary>
+    private void VersionChip_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        try
+        {
+            var window = new LoanEggWindow();
+            window.Activate();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("打开彩蛋窗口失败", ex);
+        }
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         PageLayout.Fit(PageScroll, PageContent);
