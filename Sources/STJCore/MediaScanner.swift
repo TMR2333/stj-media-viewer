@@ -344,6 +344,15 @@ public enum MediaScanner {
             longitude = ref.uppercased() == "W" ? -value : value
         }
 
+        // 无内嵌 GPS 时回读 XMP 边车（STJ 写入 / 外部工具写的 `exif:GPSLatitude`）。
+        // 只补缺失的一半：内嵌 EXIF 优先，避免两端坐标精度不一致时互相覆盖。
+        if latitude == nil || longitude == nil {
+            if let sidecar = XMPReader.metadata(forFileAt: url) {
+                if latitude == nil { latitude = sidecar.latitude }
+                if longitude == nil { longitude = sidecar.longitude }
+            }
+        }
+
         let iso = Self.intValue(exif[kCGImagePropertyExifISOSpeedRatings])
         return ScannedAsset(
             libraryID: libraryID,
