@@ -71,6 +71,16 @@ public final class Database {
         }
     }
 
+    /// 带参数的单步执行（适合 CREATE/DELETE 等无结果语句）。
+    public func execute(_ sql: String, binds: [Any?]) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let statement = try prepare(sql)
+        try statement.bindAll(binds)
+        _ = try statement.step()
+        statement.reset()
+    }
+
     public func prepare(_ sql: String) throws -> Statement {
         lock.lock()
         defer { lock.unlock() }
@@ -230,5 +240,14 @@ public final class Statement {
     public func string(_ index: Int32) -> String? {
         guard !isNull(index), let cString = sqlite3_column_text(handle, index) else { return nil }
         return String(cString: cString)
+    }
+
+    /// 二进制列（clip_embeddings.vector 等）。
+    public func data(_ index: Int32) -> Data? {
+        guard !isNull(index) else { return nil }
+        let count = Int(sqlite3_column_bytes(handle, index))
+        guard count > 0 else { return Data() }
+        guard let pointer = sqlite3_column_blob(handle, index) else { return nil }
+        return Data(bytes: pointer, count: count)
     }
 }

@@ -33,7 +33,7 @@ struct LibraryContentView: View {
             headerBar
             Divider()
             content
-            if !model.showsSoundLibrary {
+            if !model.showsSoundLibrary && !model.showsVisualSearch {
                 Divider()
                 statusBar
             }
@@ -135,6 +135,15 @@ struct LibraryContentView: View {
             .help("音效库视图（⌥⌘S）")
             .buttonStyle(.borderless)
             .foregroundStyle(model.showsSoundLibrary ? Color.accentColor : Color.primary)
+
+            Button {
+                model.toggleVisualSearch()
+            } label: {
+                Label("画面搜索", systemImage: "sparkle.magnifyingglass")
+            }
+            .help("以图搜图（⇧⌘F）")
+            .buttonStyle(.borderless)
+            .foregroundStyle(model.showsVisualSearch ? Color.accentColor : Color.primary)
 
             Button {
                 settings.showsInspector.toggle()
@@ -296,6 +305,9 @@ struct LibraryContentView: View {
             EmptyLibraryView {
                 Task { await model.openFromPanel() }
             }
+        } else if model.showsVisualSearch {
+            VisualSearchView(search: model.visualSearch)
+                .environmentObject(model)
         } else if model.assets.isEmpty {
             ContentUnavailableView {
                 Label(model.filter.isEmpty ? "素材库是空的" : "没有符合条件的素材",

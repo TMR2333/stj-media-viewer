@@ -88,6 +88,10 @@ struct AppCommands: Commands {
                 .keyboardShortcut("m", modifiers: [.command, .option])
             Toggle("音效库视图", isOn: $model.showsSoundLibrary)
                 .keyboardShortcut("s", modifiers: [.command, .option])
+            Button(model.showsVisualSearch ? "关闭画面搜索" : "画面搜索（以图搜图）") {
+                model.toggleVisualSearch()
+            }
+            .keyboardShortcut("f", modifiers: [.command, .shift])
             Divider()
         }
 
