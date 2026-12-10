@@ -101,6 +101,10 @@ struct SidebarView: View {
                         enabled: !model.selection.isEmpty) {
                     model.exportWatermarkedSelection()
                 }
+                toolRow("清理废片…", symbol: "trash.slash", shortcut: "⌥⌘⌫",
+                        enabled: model.facets.rejected > 0) {
+                    model.deleteRejects()
+                }
                 toolRow("查找重复项…", symbol: "square.on.square", shortcut: "⌥⌘D",
                         enabled: model.dataDirectory != nil && !model.isDuplicateScanning) {
                     model.findDuplicates()

@@ -861,6 +861,50 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// P1：清理全部废片——`is_pick = 0` 的素材整批移到废纸篓（可还原），并从 catalog.db 删除记录。
+    func deleteRejects() {
+        guard let catalog else { return }
+        var filter = AssetFilter()
+        filter.pick = 0
+        let rejected: [Asset]
+        do {
+            // includeGroupMembers：合并组成员也一起回收，避免留下孤儿文件与记录。
+            rejected = try catalog.loadAssets(filter: filter, sort: sort, limit: 50_000, includeGroupMembers: true)
+        } catch {
+            AppLog.error("读取废片失败：\(error.localizedDescription)")
+            presentedError = error.localizedDescription
+            return
+        }
+        guard !rejected.isEmpty else {
+            showStatus("没有需要清理的废片")
+            return
+        }
+        let ids = rejected.map(\.id)
+        let totalBytes = rejected.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        let sizeText = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
+        let alert = NSAlert()
+        alert.messageText = "把 \(rejected.count) 个废片移到废纸篓？"
+        alert.informativeText = "共 \(sizeText)。原文件会进入废纸篓（可还原），并从 catalog.db 中移除记录。此操作可以撤销：从废纸篓拖回后重新扫描导入即可。"
+        alert.addButton(withTitle: "移到废纸篓")
+        alert.addButton(withTitle: "取消")
+        alert.alertStyle = .warning
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task {
+            do {
+                let expanded = try catalog.expandedIDs(for: ids)
+                try await Self.recycleFiles(rejected.map(\.fileURL))
+                try catalog.delete(ids: expanded)
+                AppLog.breadcrumb("清理废片：\(rejected.count) 项（含合并组成员 \(expanded.count) 条记录）")
+                showStatus("已清理废片 \(rejected.count) 项")
+                selection.subtract(Set(ids))
+                await reloadNow(reason: "清理废片")
+            } catch {
+                AppLog.error("清理废片失败：\(error.localizedDescription)")
+                presentedError = error.localizedDescription
+            }
+        }
+    }
+
     private static func recycleFiles(_ urls: [URL]) async throws {
         guard !urls.isEmpty else { return }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in

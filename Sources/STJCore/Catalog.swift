@@ -431,6 +431,9 @@ public final class Catalog: @unchecked Sendable {
             return "ORDER BY size_bytes \(direction), file_name ASC"
         case .rating:
             return "ORDER BY rating \(direction), captured_ms IS NULL, captured_ms \(direction)"
+        case .qualityScore:
+            // AI 质量分：空值始终排在最后（与 Windows 一致），其余按升降序。
+            return "ORDER BY quality_score IS NULL, quality_score \(direction), file_name ASC"
         case .indexed:
             return "ORDER BY indexed_ms IS NULL, indexed_ms \(direction), file_name ASC"
         }

@@ -430,6 +430,7 @@ public enum SortKey: String, CaseIterable, Identifiable, Sendable {
     case modified
     case size
     case rating
+    case qualityScore
     case indexed
 
     public var id: String { rawValue }
@@ -440,6 +441,7 @@ public enum SortKey: String, CaseIterable, Identifiable, Sendable {
         case .modified: return "文件修改时间"
         case .size: return "文件大小"
         case .rating: return "评分"
+        case .qualityScore: return "AI 质量分"
         case .indexed: return "入库时间"
         }
     }
