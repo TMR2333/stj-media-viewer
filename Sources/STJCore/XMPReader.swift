@@ -33,20 +33,14 @@ public struct XMPMetadata: Sendable {
 /// （DMS 文本，如 `31,14.07402N`，也接受十进制度数与度分秒符号写法）。
 /// 以上字段既支持属性形式（`xmp:Rating="4"`），也支持元素形式（`<xmp:Rating>4</xmp:Rating>`）。
 public enum XMPReader {
-    /// 找到素材对应的 XMP 侧车：优先数据库里的 `xmp_path`，其次同目录同基名的 `.xmp`/`.XMP`。
+    /// 找到素材对应的 XMP 侧车：优先数据库里的 `xmp_path`，其次同目录同基名
+    /// （`stem.xmp` / `stem.XMP`）与全名式（`fileName.xmp` / `fileName.XMP`）。
     public static func sidecarURL(for asset: Asset, fileManager: FileManager = .default) -> URL? {
         if let path = asset.xmpPath?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty,
            fileManager.fileExists(atPath: path) {
             return URL(fileURLWithPath: path)
         }
-        let base = URL(fileURLWithPath: asset.path).deletingPathExtension()
-        for ext in ["xmp", "XMP"] {
-            let candidate = base.appendingPathExtension(ext)
-            if fileManager.fileExists(atPath: candidate.path) {
-                return candidate
-            }
-        }
-        return nil
+        return XMPFiles.sidecarURL(forMedia: URL(fileURLWithPath: asset.path), fileManager: fileManager)
     }
 
     public static func metadata(forAssetAt path: String, fileManager: FileManager = .default) -> XMPMetadata? {
@@ -54,9 +48,7 @@ public enum XMPReader {
     }
 
     public static func metadata(forFileAt fileURL: URL, fileManager: FileManager = .default) -> XMPMetadata? {
-        let base = fileURL.deletingPathExtension()
-        for ext in ["xmp", "XMP"] {
-            let candidate = base.appendingPathExtension(ext)
+        for candidate in XMPFiles.sidecarCandidates(forMedia: fileURL) {
             if fileManager.fileExists(atPath: candidate.path),
                let data = try? Data(contentsOf: candidate) {
                 return parse(data)

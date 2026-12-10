@@ -165,14 +165,10 @@ public enum XMPWriter {
     }
 
     public static func sidecarURL(forMediaAt mediaURL: URL, fileManager: FileManager = .default) -> URL {
-        let base = mediaURL.deletingPathExtension()
-        for ext in ["xmp", "XMP"] {
-            let candidate = base.appendingPathExtension(ext)
-            if fileManager.fileExists(atPath: candidate.path) {
-                return candidate
-            }
+        if let existing = XMPFiles.sidecarURL(forMedia: mediaURL, fileManager: fileManager) {
+            return existing
         }
-        return base.appendingPathExtension("xmp")
+        return XMPFiles.defaultSidecarURL(forMedia: mediaURL)
     }
 
     /// 兼容旧调用：生成“整包重建”的 XMP 文本（不合并已有边车）。

@@ -1551,6 +1551,33 @@ final class LibraryModel: ObservableObject {
             }
         }
     }
+
+    /// 找回未转移的 XMP：选择目录后，把孤立 `.xmp` 按模糊匹配改名为对应素材的边车。
+    /// 与 Windows 版「XmpRepairService」对应；改名不触碰素材内容，目标已存在时保持原样。
+    func repairXMPInFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "选择要修复的目录"
+        panel.message = "在该目录（含子目录）里找回未跟随素材改名的 .xmp 边车"
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        Task {
+            let report = await Task.detached(priority: .userInitiated) {
+                XMPRepairService.repair(inDirectory: folder)
+            }.value
+            AppLog.breadcrumb("找回 XMP：\(report.machineSummary) → \(folder.path)")
+            for failure in report.failures { AppLog.error("找回 XMP：\(failure)") }
+            showStatus("XMP 找回：改名 \(report.renamed) 个 · 已配对 \(report.alreadyThere) 个 · 未匹配 \(report.unmatched) 个")
+            if let first = report.failures.first {
+                presentedError = "部分 XMP 改名失败：\(first)"
+            }
+            if report.renamed > 0 {
+                // 边车改名后，GPS 等字段要等下次扫描才会合并进素材；先刷新列表让用户看到结果。
+                await reloadNow(reason: "找回未转移的 XMP")
+            }
+        }
+    }
 }
 
 // MARK: - 快照

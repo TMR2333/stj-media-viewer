@@ -139,6 +139,7 @@ struct AppCommands: Commands {
             Button("导出配对（JPG+RAW）…") { model.exportPairs() }
                 .keyboardShortcut("p", modifiers: [.command, .option])
                 .disabled(model.selection.isEmpty)
+            Button("找回未转移的 XMP…") { model.repairXMPInFolder() }
             Divider()
             Button("查找重复项…") { model.findDuplicates() }
                 .keyboardShortcut("d", modifiers: [.command, .option])
