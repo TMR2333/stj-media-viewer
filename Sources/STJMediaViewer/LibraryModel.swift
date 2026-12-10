@@ -1551,6 +1551,111 @@ final class LibraryModel: ObservableObject {
             }
         }
     }
+
+    /// 找回未转移的 XMP：选择目录后，把孤立 `.xmp` 按模糊匹配改名为对应素材的边车。
+    /// 与 Windows 版「XmpRepairService」对应；改名不触碰素材内容，目标已存在时保持原样。
+    func repairXMPInFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "选择要修复的目录"
+        panel.message = "在该目录（含子目录）里找回未跟随素材改名的 .xmp 边车"
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        Task {
+            let report = await Task.detached(priority: .userInitiated) {
+                XMPRepairService.repair(inDirectory: folder)
+            }.value
+            AppLog.breadcrumb("找回 XMP：\(report.machineSummary) → \(folder.path)")
+            for failure in report.failures { AppLog.error("找回 XMP：\(failure)") }
+            showStatus("XMP 找回：改名 \(report.renamed) 个 · 已配对 \(report.alreadyThere) 个 · 未匹配 \(report.unmatched) 个")
+            if let first = report.failures.first {
+                presentedError = "部分 XMP 改名失败：\(first)"
+            }
+            if report.renamed > 0 {
+                // 边车改名后，GPS 等字段要等下次扫描才会合并进素材；先刷新列表让用户看到结果。
+                await reloadNow(reason: "找回未转移的 XMP")
+            }
+        }
+    }
+
+    /// 手动配对 RAW+JPG（对照 Windows `LibraryPage.PairRawJpgAsync`）：
+    /// 把选中 RAW（连同 `.xmp` 等边车）改成选中 JPG 的基名，回写 catalog 路径后重扫所在库。
+    /// 目标已存在时按 ` (1)` 加序号；找不到同目录 JPG/RAW 时只提示、不改文件。
+    func pairSelectedRawJPG() {
+        guard let catalog else {
+            showStatus("先打开一个素材库")
+            return
+        }
+        guard !isOrganizing else { return }
+        let targets = selectedAssets
+        guard !targets.isEmpty else {
+            showStatus("先在网格里选中 JPG 与 RAW")
+            return
+        }
+        guard !RawPairing.jpegAssets(in: targets).isEmpty else {
+            showStatus("手动配对需要一个 JPG/普通图片作为主文件")
+            return
+        }
+        let raws = targets.filter { RawPairing.isRaw($0) }
+        guard !raws.isEmpty else {
+            showStatus("请同时选中与 JPG 同目录的 RAW 文件")
+            return
+        }
+
+        isOrganizing = true
+        let root = dataDirectory
+        let databaseURL = catalog.databaseURL
+        let cacheRoot = (dataDirectory ?? WorkspacePaths.directory)
+            .appendingPathComponent("Cache/thumbs", isDirectory: true)
+        var libraryRoots: [URL] = []
+        for library in (try? catalog.libraries()) ?? [] where raws.contains(where: { $0.libraryID == library.id }) {
+            let url = URL(fileURLWithPath: library.rootPath)
+            if !libraryRoots.contains(url) { libraryRoots.append(url) }
+        }
+
+        Task {
+            let report = await Task.detached(priority: .userInitiated) {
+                RawPairing.pair(jpgs: RawPairing.jpegAssets(in: targets), raws: raws)
+            }.value
+            AppLog.breadcrumb("配对 RAW+JPG：\(report.machineSummary)")
+            for issue in report.issues { AppLog.error("配对 RAW+JPG：\(issue)") }
+
+            if !report.relocated.isEmpty {
+                do {
+                    try catalog.updateLocations(report.relocated, relativeTo: root)
+                } catch {
+                    AppLog.error("配对 RAW+JPG 后回写数据库失败：\(error.localizedDescription)")
+                    presentedError = error.localizedDescription
+                }
+            }
+            if let first = report.issues.first {
+                presentedError = "配对 RAW+JPG：\(first)"
+            }
+
+            // 与 Windows 一致：改名后重扫所在库，刷新文件名、RAW+JPG 角标与边车字段。
+            if report.renamed > 0 {
+                for libraryRoot in libraryRoots {
+                    do {
+                        _ = try await Task.detached(priority: .utility) {
+                            try Importer.importFolder(libraryRoot,
+                                                      databaseURL: databaseURL,
+                                                      cacheDirectory: cacheRoot,
+                                                      libraryName: libraryRoot.lastPathComponent)
+                        }.value
+                    } catch {
+                        AppLog.error("配对 RAW+JPG 后重扫失败：\(libraryRoot.path) — \(error.localizedDescription)")
+                    }
+                }
+            }
+
+            showStatus(report.descriptionText)
+            isOrganizing = false
+            if report.renamed > 0 {
+                await reloadNow(reason: "配对 RAW+JPG")
+            }
+        }
+    }
 }
 
 // MARK: - 快照

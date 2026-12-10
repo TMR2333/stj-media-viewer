@@ -64,6 +64,8 @@ func printUsage() {
                   导出「设置与图片数据」交换文件（与 Windows 版通用格式）
       --import-exchange <file.json> [--merge fill|overwrite]
                   导入交换文件并写库（默认只填空白字段）
+      --repair-xmp <目录>
+                  找回未转移的 XMP：目录内孤立 .xmp 按模糊匹配改名为对应素材的边车
       -h, --help  显示帮助
     """.replacingOccurrences(of: "\u{200B}", with: ""))
 }
@@ -72,6 +74,7 @@ var dataDirArgument: String?
 var importDirectoryArgument: String?
 var exportExchangeArgument: String?
 var importExchangeArgument: String?
+var repairXMPDirectoryArgument: String?
 var mergeArgument: String = "fillEmpty"
 var davEndpointArgument: String?
 var davUserArgument: String = ""
@@ -117,6 +120,13 @@ while argIndex < arguments.count {
             exit(2)
         }
         mergeArgument = arguments[argIndex + 1]
+        argIndex += 2
+    case "--repair-xmp":
+        guard argIndex + 1 < arguments.count else {
+            print("[FAIL] 参数错误 — --repair-xmp 需要一个目录路径")
+            exit(2)
+        }
+        repairXMPDirectoryArgument = arguments[argIndex + 1]
         argIndex += 2
     case "--dav-endpoint":
         guard argIndex + 1 < arguments.count else {
@@ -182,6 +192,31 @@ if let importDirectoryArgument {
         print("checks: 1, failures: 1")
         exit(1)
     }
+}
+
+// --repair-xmp：找回未转移的 XMP（目录内就地改名）
+if let repairXMPDirectoryArgument {
+    let expanded = (repairXMPDirectoryArgument as NSString).expandingTildeInPath
+    let folder = URL(fileURLWithPath: expanded, relativeTo: currentDirectory).standardizedFileURL
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory),
+          isDirectory.boolValue else {
+        print("[FAIL] XMP 找回 — 需要已存在的目录：\(folder.path)")
+        print("checks: 1, failures: 1")
+        exit(2)
+    }
+    let report = XMPRepairService.repair(inDirectory: folder)
+    let level = report.failures.isEmpty ? "OK" : "WARN"
+    print("[\(level)] XMP 找回 — \(report.machineSummary)")
+    for detail in report.details where detail.outcome != .unmatched {
+        let target = detail.target ?? "-"
+        print("       \(detail.outcome.rawValue)：\(detail.source) → \(target)")
+    }
+    if report.unmatched > 0 {
+        print("       未匹配 \(report.unmatched) 个孤立 .xmp（保留原样）")
+    }
+    print("checks: 1, failures: \(report.failures.isEmpty ? 0 : 1)")
+    exit(report.failures.isEmpty ? 0 : 1)
 }
 
 // --export-exchange / --import-exchange：设置与图片数据交换文件（跨平台 JSON）

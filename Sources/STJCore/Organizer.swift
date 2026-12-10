@@ -154,6 +154,12 @@ public struct OrganizeSummary: Sendable {
     public var failures: [OrganizeFailure] = []
     /// 实际落盘的位置，供调用方回写数据库。
     public var relocated: [String: URL] = [:]
+    /// 跟随媒体一起复制/改名的边车文件数（`.xmp`、`.XMP`、`.acr`、`.dop`、`.pp3`、`.xmp.bak`）。
+    public var xmpFollowed: Int = 0
+    /// 落盘后按最终文件名回写的 XMP 次数。
+    public var xmpWritten: Int = 0
+    /// 边车跟随/回写过程中的异常（不阻断媒体文件本身）。
+    public var xmpIssues: [String] = []
     public var duration: TimeInterval = 0
 
     public var total: Int { copied + moved + skipped + failures.count }
@@ -162,6 +168,8 @@ public struct OrganizeSummary: Sendable {
         var parts: [String] = ["\(mode.title) \(copied + moved) 个文件"]
         if skipped > 0 { parts.append("跳过 \(skipped)") }
         if !failures.isEmpty { parts.append("失败 \(failures.count)") }
+        if xmpFollowed > 0 { parts.append("XMP \(xmpFollowed) 个") }
+        if !xmpIssues.isEmpty { parts.append("XMP 异常 \(xmpIssues.count)") }
         parts.append(String(format: "用时 %.1f 秒", duration))
         return parts.joined(separator: " · ")
     }
@@ -231,6 +239,40 @@ public enum Organizer {
                     summary.moved += 1
                 }
                 summary.relocated[item.asset.id] = item.destination
+
+                // 边车跟随：`.xmp` 以及第三方 RAW 调整文件用同一套改名规则跟随媒体，
+                // 目标已有同名边车时跳过（交给「找回未转移的 XMP」去重）。
+                let extraSidecar = item.asset.xmpPath.map { URL(fileURLWithPath: $0) }
+                let followed: [URL]
+                do {
+                    followed = try XMPFiles.followSidecars(
+                        from: source,
+                        to: item.destination,
+                        copy: mode == .copy,
+                        fileName: item.asset.fileName.isEmpty ? nil : item.asset.fileName,
+                        extraSidecar: extraSidecar,
+                        fileManager: fileManager
+                    )
+                    summary.xmpFollowed += followed.count
+                } catch {
+                    summary.xmpIssues.append("\(item.asset.fileName)：\(error.localizedDescription)")
+                    followed = []
+                }
+
+                // 按最终文件名补写一次 XMP：只更新已存在的边车，避免给没有侧车的素材凭空造文件。
+                if !followed.isEmpty,
+                   let sidecar = XMPFiles.sidecarURL(forMedia: item.destination,
+                                                    fileName: item.destination.lastPathComponent,
+                                                    fileManager: fileManager) {
+                    do {
+                        try XMPWriter.write(XMPSidecarFields(asset: item.asset),
+                                            forMediaURL: item.destination,
+                                            fileManager: fileManager)
+                        summary.xmpWritten += 1
+                    } catch {
+                        summary.xmpIssues.append("\(item.asset.fileName)：回写 XMP 失败（\(sidecar.lastPathComponent)）")
+                    }
+                }
             } catch {
                 summary.failures.append(OrganizeFailure(
                     assetID: item.asset.id,

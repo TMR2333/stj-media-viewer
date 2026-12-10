@@ -13,11 +13,15 @@ public struct XMPMetadata: Sendable {
     public var caption: String?
     public var creator: String?
     public var keywords: [String] = []
+    /// GPS 坐标（十进制度数，南纬/西经为负），来自 `exif:GPSLatitude/GPSLongitude`。
+    public var latitude: Double?
+    public var longitude: Double?
 
     public var isEmpty: Bool {
         rating == nil && colorLabel == nil && city == nil && country == nil
             && province == nil && title == nil && caption == nil
             && creator == nil && keywords.isEmpty
+            && latitude == nil && longitude == nil
     }
 
     public init() {}
@@ -25,22 +29,18 @@ public struct XMPMetadata: Sendable {
 
 /// 解析 XMP 侧车文件。支持 Lightroom / Bridge / ExifTool 常见写法：
 /// `xmp:Rating`、`xmp:Label`、`photoshop:City/Country/State`、`dc:subject`、
-/// `dc:title`、`dc:description`、`dc:creator`。
+/// `dc:title`、`dc:description`、`dc:creator`、`exif:GPSLatitude/GPSLongitude`
+/// （DMS 文本，如 `31,14.07402N`，也接受十进制度数与度分秒符号写法）。
+/// 以上字段既支持属性形式（`xmp:Rating="4"`），也支持元素形式（`<xmp:Rating>4</xmp:Rating>`）。
 public enum XMPReader {
-    /// 找到素材对应的 XMP 侧车：优先数据库里的 `xmp_path`，其次同目录同基名的 `.xmp`/`.XMP`。
+    /// 找到素材对应的 XMP 侧车：优先数据库里的 `xmp_path`，其次同目录同基名
+    /// （`stem.xmp` / `stem.XMP`）与全名式（`fileName.xmp` / `fileName.XMP`）。
     public static func sidecarURL(for asset: Asset, fileManager: FileManager = .default) -> URL? {
         if let path = asset.xmpPath?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty,
            fileManager.fileExists(atPath: path) {
             return URL(fileURLWithPath: path)
         }
-        let base = URL(fileURLWithPath: asset.path).deletingPathExtension()
-        for ext in ["xmp", "XMP"] {
-            let candidate = base.appendingPathExtension(ext)
-            if fileManager.fileExists(atPath: candidate.path) {
-                return candidate
-            }
-        }
-        return nil
+        return XMPFiles.sidecarURL(forMedia: URL(fileURLWithPath: asset.path), fileManager: fileManager)
     }
 
     public static func metadata(forAssetAt path: String, fileManager: FileManager = .default) -> XMPMetadata? {
@@ -48,9 +48,7 @@ public enum XMPReader {
     }
 
     public static func metadata(forFileAt fileURL: URL, fileManager: FileManager = .default) -> XMPMetadata? {
-        let base = fileURL.deletingPathExtension()
-        for ext in ["xmp", "XMP"] {
-            let candidate = base.appendingPathExtension(ext)
+        for candidate in XMPFiles.sidecarCandidates(forMedia: fileURL) {
             if fileManager.fileExists(atPath: candidate.path),
                let data = try? Data(contentsOf: candidate) {
                 return parse(data)
@@ -114,6 +112,10 @@ public enum XMPReader {
                     metadata.country = trimmed
                 case "State":
                     metadata.province = trimmed
+                case "GPSLatitude":
+                    if let value = XMPCoordinate.parseDMS(trimmed) { metadata.latitude = value }
+                case "GPSLongitude":
+                    if let value = XMPCoordinate.parseDMS(trimmed) { metadata.longitude = value }
                 default:
                     break
                 }
@@ -128,8 +130,10 @@ public enum XMPReader {
             default: break
             }
 
-            // 也支持 <photoshop:City>上海</photoshop:City> 这种元素写法
-            if ["City", "Country", "State"].contains(local) {
+            // 也支持 <photoshop:City>上海</photoshop:City> / <xmp:Rating>4</xmp:Rating>
+            // / <exif:GPSLatitude>31,14.07402N</exif:GPSLatitude> 这种元素写法
+            if ["City", "Country", "State", "Rating", "Label",
+                "GPSLatitude", "GPSLongitude"].contains(local) {
                 elementTextTarget = local
             }
         }
@@ -150,6 +154,13 @@ public enum XMPReader {
                 case "City": metadata.city = text
                 case "Country": metadata.country = text
                 case "State": metadata.province = text
+                case "Rating":
+                    if let rating = Int(text) { metadata.rating = min(max(rating, 0), 5) }
+                case "Label": metadata.colorLabel = text
+                case "GPSLatitude":
+                    if let value = XMPCoordinate.parseDMS(text) { metadata.latitude = value }
+                case "GPSLongitude":
+                    if let value = XMPCoordinate.parseDMS(text) { metadata.longitude = value }
                 default: break
                 }
                 elementTextTarget = nil
