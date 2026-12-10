@@ -135,64 +135,228 @@ final class LibraryModel: ObservableObject {
         LUTDirectory.loadAll(in: dataDirectory)
     }
 
-    /// 对所选素材跑 AI 分类（OpenAI 兼容接口），把结果写回素材库。
+// MARK: AI 打标队列
+
+    /// AI 打标队列里的一项：一次触发 = 一批素材。
+    struct AIQueueItem: Identifiable {
+        enum Status: String {
+            case waiting = "等待"
+            case running = "进行中"
+            case failed = "失败"
+            case done = "完成"
+            case cancelled = "已取消"
+
+            var symbol: String {
+                switch self {
+                case .waiting: return "clock"
+                case .running: return "arrow.triangle.2.circlepath"
+                case .failed: return "exclamationmark.triangle.fill"
+                case .done: return "checkmark.circle.fill"
+                case .cancelled: return "xmark.circle"
+                }
+            }
+
+            var isFinished: Bool {
+                self == .done || self == .failed || self == .cancelled
+            }
+        }
+
+        let id = UUID()
+        var assets: [Asset]
+        var title: String
+        var status: Status = .waiting
+        var done = 0
+        var error: String?
+        var startedAt: Date?
+        var finishedAt: Date?
+
+        var total: Int { assets.count }
+    }
+
+    @Published var aiQueue: [AIQueueItem] = []
+    @Published var isAIQueuePaused = false
+    @Published var showsAIQueue = false
+    private var aiQueueRunner: Task<Void, Never>?
+
+    /// 把当前选择加入 AI 打标队列（保留旧入口名：菜单、工具栏、检视面板都走这里）。
     func aiTagSelection() {
-        guard let catalog, !selectedAssets.isEmpty, !isAITagging else { return }
+        guard !selectedAssets.isEmpty else { return }
+        enqueueAITag(assets: selectedAssets)
+    }
+
+    /// 把一批素材加入队列，并启动后台运行器。
+    func enqueueAITag(assets: [Asset], title: String? = nil) {
+        guard !assets.isEmpty else { return }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        let item = AIQueueItem(assets: assets,
+                               title: title ?? "\(assets.count) 个素材 · \(formatter.string(from: Date()))")
+        aiQueue.append(item)
+        AppLog.breadcrumb("AI 队列：加入 \(assets.count) 个素材，共 \(aiQueue.count) 项")
+        startAIQueueIfNeeded()
+    }
+
+    func toggleAIQueuePause() {
+        isAIQueuePaused.toggle()
+        if !isAIQueuePaused { startAIQueueIfNeeded() }
+    }
+
+    /// 失败项重新排队。
+    func retryFailedAIQueue() {
+        for index in aiQueue.indices where aiQueue[index].status == .failed {
+            aiQueue[index].status = .waiting
+            aiQueue[index].done = 0
+            aiQueue[index].error = nil
+            aiQueue[index].startedAt = nil
+            aiQueue[index].finishedAt = nil
+        }
+        startAIQueueIfNeeded()
+    }
+
+    /// 清空已结束（完成/失败/取消）的项；进行中的保留。
+    func clearFinishedAIQueue() {
+        aiQueue.removeAll { $0.status.isFinished }
+    }
+
+    func cancelAIQueue() {
+        aiQueueRunner?.cancel()
+        aiQueueRunner = nil
+        for index in aiQueue.indices where !aiQueue[index].status.isFinished {
+            aiQueue[index].status = .cancelled
+            aiQueue[index].finishedAt = Date()
+        }
+        isAITagging = false
+        aiTagProgress = nil
+    }
+
+    private func startAIQueueIfNeeded() {
+        guard aiQueueRunner == nil, !isAIQueuePaused else { return }
+        aiQueueRunner = Task { await runAIQueue() }
+    }
+
+    private func runAIQueue() async {
+        defer { aiQueueRunner = nil }
+        while !Task.isCancelled {
+            guard !isAIQueuePaused,
+                  let index = aiQueue.firstIndex(where: { $0.status == .waiting }) else { break }
+            await processAIQueueItem(id: aiQueue[index].id)
+        }
+    }
+
+    private func updateAIQueueItem(id: UUID, _ body: (inout AIQueueItem) -> Void) {
+        guard let index = aiQueue.firstIndex(where: { $0.id == id }) else { return }
+        body(&aiQueue[index])
+    }
+
+    private func processAIQueueItem(id: UUID) async {
+        guard let catalog else { return }
         #if DEBUG
         let apiKey = UserDefaults.standard.string(forKey: "aiAPIKey") ?? settings.apiKey ?? ""
         #else
         let apiKey = settings.apiKey ?? ""
         #endif
         guard !apiKey.isEmpty else {
-            showStatus("请先在设置 → AI 里填写 API Key")
+            updateAIQueueItem(id: id) { item in
+                item.status = .failed
+                item.error = "请先在设置 → AI 里填写 API Key"
+                item.finishedAt = Date()
+            }
             return
         }
+        var batch: [Asset] = []
+        var title = ""
+        updateAIQueueItem(id: id) { item in
+            item.status = .running
+            item.startedAt = Date()
+            batch = item.assets
+            title = item.title
+        }
+        guard !batch.isEmpty else { return }
         let configuration = AITagger.Configuration(endpoint: settings.aiEndpoint,
                                                   model: settings.aiModel,
                                                   apiKey: apiKey)
         let tagger = AITagger(configuration: configuration)
-        let assets = selectedAssets
         isAITagging = true
-        aiTagProgress = (0, assets.count)
-        AppLog.breadcrumb("AI 打标开始：\(assets.count) 个素材 → \(settings.aiEndpoint)")
-        Task {
-            var applied = 0
-            var failed = 0
-            var firstError: String?
-            for (index, asset) in assets.enumerated() {
-                if Task.isCancelled { break }
-                if let data = await AIProgress.previewJPEGData(for: asset) {
-                    do {
-                        let suggestion = try await tagger.suggest(imageData: data)
-                        if suggestion.error == nil {
-                            let patch = AITagger.patch(for: asset, suggestion: suggestion)
-                            if !patch.isEmpty {
-                                try catalog.update(patch: patch, ids: [asset.id])
-                                applied += 1
-                            }
-                        } else {
-                            failed += 1
-                            firstError = firstError ?? suggestion.error
-                        }
-                    } catch {
-                        failed += 1
-                        firstError = firstError ?? error.localizedDescription
-                    }
-                } else {
-                    failed += 1
+        aiTagProgress = (0, batch.count)
+        AppLog.breadcrumb("AI 打标开始：\(batch.count) 个素材（\(title)）→ \(settings.aiEndpoint)")
+        var applied = 0
+        var failed = 0
+        var firstError: String?
+        for (offset, asset) in batch.enumerated() {
+            if Task.isCancelled {
+                updateAIQueueItem(id: id) { item in
+                    item.status = .cancelled
+                    item.finishedAt = Date()
                 }
-                aiTagProgress = (index + 1, assets.count)
+                break
             }
-            aiTagProgress = nil
-            isAITagging = false
-            aiTagSummary = "AI 打标：成功 \(applied) · 失败 \(failed)"
-            showStatus(aiTagSummary ?? "")
-            AppLog.breadcrumb("AI 打标完成：成功 \(applied) · 失败 \(failed)")
-            if let firstError, applied == 0 {
-                presentedError = firstError
+            if let data = await AIProgress.previewJPEGData(for: asset) {
+                do {
+                    let suggestion = try await tagger.suggest(imageData: data)
+                    if suggestion.error == nil {
+                        let patch = AITagger.patch(for: asset, suggestion: suggestion)
+                        if !patch.isEmpty {
+                            try catalog.update(patch: patch, ids: [asset.id])
+                            applied += 1
+                        }
+                    } else {
+                        failed += 1
+                        firstError = firstError ?? suggestion.error
+                    }
+                } catch {
+                    failed += 1
+                    firstError = firstError ?? error.localizedDescription
+                }
+            } else {
+                failed += 1
             }
-            await reloadNow(reason: "AI 打标", debounced: false)
+            updateAIQueueItem(id: id) { item in item.done = offset + 1 }
+            aiTagProgress = (offset + 1, batch.count)
         }
+        aiTagProgress = nil
+        isAITagging = false
+        updateAIQueueItem(id: id) { item in
+            guard item.status == .running else { return }
+            item.done = batch.count
+            if failed > 0 {
+                item.error = "成功 \(applied) · 失败 \(failed)" + (firstError.map { "：\($0)" } ?? "")
+                item.status = applied == 0 ? .failed : .done
+            } else {
+                item.status = .done
+            }
+            item.finishedAt = Date()
+        }
+        aiTagSummary = "AI 打标：成功 \(applied) · 失败 \(failed)"
+        AppLog.breadcrumb("AI 打标完成：成功 \(applied) · 失败 \(failed)")
+        if let firstError, applied == 0 {
+            presentedError = firstError
+        }
+        await reloadNow(reason: "AI 打标", debounced: false)
+    }
+
+
+    /// DEBUG 截图/验收用：给 AI 队列填充三条示例（完成 / 失败 / 等待）。
+    private func seedAIQueuePreviewIfAvailable() {
+        #if DEBUG
+        guard aiQueue.isEmpty else { return }
+        var done = AIQueueItem(assets: [],
+                               title: "5 个素材 · 已打标示例",
+                               status: .done,
+                               done: 5)
+        done.startedAt = Date().addingTimeInterval(-300)
+        done.finishedAt = Date().addingTimeInterval(-240)
+        var failed = AIQueueItem(assets: [],
+                                 title: "3 个素材 · 接口超时示例",
+                                 status: .failed,
+                                 done: 1)
+        failed.error = "成功 1 · 失败 2：请求超时（The request timed out.）"
+        failed.startedAt = Date().addingTimeInterval(-200)
+        failed.finishedAt = Date().addingTimeInterval(-170)
+        var waiting = AIQueueItem(assets: [], title: "6 个素材 · 等待执行")
+        waiting.status = .waiting
+        aiQueue = [done, failed, waiting]
+        AppLog.breadcrumb("启动参数：AI 队列预览已填充")
+        #endif
     }
 
     func toggleTimeline() {
@@ -798,6 +962,17 @@ final class LibraryModel: ObservableObject {
             var next = filter
             next.searchText = text
             filter = next
+        }
+        if defaults.bool(forKey: "aiQueueOnLaunch") {
+            showsAIQueue = true
+            Task { @MainActor [weak self] in
+                for _ in 0..<12 {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    guard let self else { return }
+                    self.seedAIQueuePreviewIfAvailable()
+                    if !self.aiQueue.isEmpty { return }
+                }
+            }
         }
         #endif
         if defaults.bool(forKey: "showDuplicatesOnLaunch") {

@@ -1,11 +1,54 @@
 ## v1.44.0 — 2026-12-10（macOS）
 
-### 新增
-- **画面搜索（以图搜图）**：新的主窗口页面（工具栏「放大镜」按钮 / 菜单 `⇧⌘F` / 视图菜单），进入后自动为本素材库建立本地向量索引；支持「用所选图片搜索」「从文件选择…」和把图片拖进页面，结果按余弦相似度排序，卡片显示相似度百分比与排序序号，可按相似度阈值（0.15–0.75）过滤、双击在画廊查看、右键定位到网格/Finder。
-- **向量索引**：用系统 Vision 的 `VNGenerateImageFeaturePrintRequest`（768 维，`revision 2`）在本地提取图像特征，余弦检索后按缩略图尺寸重排 Top-20；索引写入 `catalog.db` 新增的 `clip_embeddings` 表（`asset_id/model/dim/vector/updated_at`，Windows 版共用库不受影响，缺失时自动建表）。增量索引只处理缺失/尺寸不符的素材，切库、刷新、素材删除后自动清理陈旧行。
-- 状态胶囊显示「已索引 N/M」，索引中提供进度与「取消索引」；菜单提供「重建索引（当前素材库）」；索引失败在页面内汇总提示。
-- **文字描述搜索（CLIP）**：本交付环境没有可用的 CLIP 模型文件，也不能联网下载，页面显式提示「本地未内置」并禁用输入，不假装可用；`clip_embeddings` 与索引管线已为后续接入文本模型预留 `model` 字段。
-- 新增 `STJCore/VisualSearch/`（`Vectors`、`VisualSearchEmbeddingStore`、`VisionFeaturePrint`、`VisualSearchIndexer`、`VisualSearchQuery`）与 13 项 `VisualSearchTests`；`shots/visual-search-light.png`、`shots/visual-search-dark.png` 验收截图。
+一次补齐 `docs/MACOS-PARITY-PLAN.md` 里对照 Windows v1.85.0 的 12 项缺口（9 个排期任务），
+并把「AI 打标」升级为可排队的工作流。合并后全量验证：`swift test` 195 个用例（1 skipped，0 failures）、
+`stjcheck` 20 项检查 0 失败。
+
+### 新增 · 画面搜索（以图搜图，原计划 CLIP）
+- 新的主窗口页面（工具栏「放大镜」/ 菜单 `⇧⌘F`/ 视图菜单），进入后自动为本素材库建立本地向量索引；支持「用所选图片搜索」「从文件选择…」与拖图入页，结果按余弦相似度排序，卡片显示相似度百分比与排序序号，可按阈值（0.15–0.75）过滤，双击在画廊查看、右键定位网格/Finder。
+- 用系统 Vision `VNGenerateImageFeaturePrintRequest`（768 维，`revision 2`）本地提取图像特征，余弦检索后按缩略图尺寸重排 Top-20；索引写入 `catalog.db` 新增的 `clip_embeddings` 表（`asset_id/model/dim/vector/updated_at`），Windows 共用库不受影响，缺表自动创建。增量索引只处理缺失/尺寸不符的素材，切库、删除素材后自动清理陈旧行。
+- 状态胶囊显示「已索引 N/M」，索引中提供进度与取消；菜单提供「重建索引（当前素材库）」；失败汇总为橙色提示。
+- **文字描述搜索（CLIP）**：交付环境无可用的 CLIP 模型文件、也不能联网下载，页面显式提示「本地未内置」并禁用输入，不假装可用；`clip_embeddings` 与 `model` 字段已为后续接入预留。
+- 新增 `STJCore/VisualSearch/`（`Vectors`、`VisionFeaturePrint`、`VisualSearchIndexer`、`VisualSearchQuery`、`VisualSearchStore`）与 13 项测试；截图 `shots/visual-search-light.png`、`shots/visual-search-dark.png`。
+
+### 新增 · XMP 写入、跟随与找回
+- `STJCore/XMPWriter.swift`：与 Windows 同格式写出 `rdf:Description`，合并已有文件、保留未知字段、重复写入幂等；GPS 同时写 DMS（`31,14.07402N`）与 Ref。「写入 XMP 侧车」`⌥⌘E` 使用新实现。
+- `STJCore/XMPFiles.swift` + `XMPRepairService`：整理/移动素材时侧车跟随重命名；「找回未转移的 XMP…」按内容/时间/尺寸启发式把没跟上的侧车配回素材；`stjcheck --repair-xmp <目录>` 可离线修复。
+- 扫描导入合并 `.xmp` 里的 GPS（此前只读评分/色标/地点等文本字段）。
+
+### 新增 · 手动配对 RAW+JPG
+- `STJCore/RawPairing.swift` + `⇧⌘P`「手动配对 RAW+JPG…」：选中的 JPG 与 RAW 按顺序配对，JPG 改名为 RAW 基名，回写 `full_path` 后重扫该目录，入库后自动折叠显示（与 Windows 合并组同语义）。
+
+### 重做 · 地图页
+- `MapView` 从单一地图改为「左地图 + 右带位置素材列表」：列表可搜索、按时间倒序、显示缩略图/地点/时间；密集点用网格聚合为编号气泡（可点击展开），自动缩放到当前筛选结果，地图点选联动网格选中，双击进画廊。
+- 右键/长按地图可直接为所选素材写入坐标，900ms 防抖后重聚合。
+- 新增 `STJCore/MapSupport.swift`（`MapCoordinate.rounded` 6 位、`MapViewport`、`Debouncer`/`ThrottleGate`）与 17 项测试。
+
+### 新增 · 逆地理与批量元数据
+- `STJCore/Geocoder.swift`：`CLGeocoder` 反查国家/省份/城市写入 `placeText`，100m 网格缓存 512 条、1.1s 节流、负结果缓存；设置 → 媒体库「位置反查补全」开关。
+- 批量编辑面板新增 6 组折叠字段：拍摄时间、相机、设备标识、标题、关键词追加、自定义字段；`AssetPatch` 同步扩展；整理模板新增 `{place}`；检视面板增加坐标输入与「地图选点」sheet。
+
+### 新增 · 多筛选标签页（M10）
+- 顶部标签条（`LibraryTabBar`）：`⌘T` 新建、`⇧⌘W` 关闭、`⌃Tab` 切换、`⌘1`–`⌘9` 跳转、双击重命名、拖动排序；每个标签保存独立的 `searchText`/侧栏筛选/排序/选中位置，切换标签即恢复。
+- 标签状态用 `TabState`/`LibraryTabs` 编解码，关闭应用后恢复上次标签集；`⌥⌘1`–`⌥⌘4` 接管原密度快捷键（`⌘1`–`⌘9` 归标签）。
+- 新增 `STJCore/Tabs.swift` + 23 项测试。
+
+### 新增 · 废片清理与质量分排序
+- 素材菜单「删除废片…」`⌥⌘⌫`（侧栏「废片」入口同步）：先弹确认框（数量 + 体积），再 `NSWorkspace.recycle` 进废纸篓并从库中删除。
+- 排序菜单新增「质量分」，`quality_score` 为 NULL 的素材恒排最后；新增 4 项测试。
+
+### 新增 · AI 打标队列
+- AI 打标从「一次调用」升级为队列：`⌥⌘J` 或侧栏「工具 → AI 队列…」打开面板，逐批显示等待/进行/完成/失败、进度条、错误原因与完成时间；可暂停/继续、重试失败、清空已结束、取消全部。
+- 每批处理完立即写回并刷新网格；失败批不影响后续排队项；关闭面板后台继续跑。
+
+### 变更
+- **空态引导**：素材区在没有结果时给出可执行下一步（区分「库是空的」与「筛选后没有结果」），提供「清除全部筛选 / 画面搜索… / 扫描导入…」按钮；同时修正 `LibraryContentView` 的分支顺序——此前空库时音效库/地图页会被空态挡住。
+- 检视面板空态改为左上对齐的标题 + 说明（限制换行宽度），不再因 `.inspector` 列宽变窄而错位。
+- 文档：新增 `docs/macos-transcode.md`（视频转码/压缩可行性评估）与 `docs/MACOS-PARITY-PLAN.md`（缺口清单与排期映射）。
+
+### 修复
+- 空库/空筛选下无法进入音效库、地图、画面搜索的问题（分支顺序）。
+- `seedAIQueuePreviewIfAvailable` 等 DEBUG 截图钩子；`-aiQueueOnLaunch` 填充示例队列。
 
 ## v1.43.4 — 2026-12-07（macOS）
 

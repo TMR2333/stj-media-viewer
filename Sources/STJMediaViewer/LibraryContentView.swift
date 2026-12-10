@@ -311,17 +311,6 @@ struct LibraryContentView: View {
         } else if model.showsVisualSearch {
             VisualSearchView(search: model.visualSearch)
                 .environmentObject(model)
-        } else if model.assets.isEmpty {
-            ContentUnavailableView {
-                Label(model.filter.isEmpty ? "素材库是空的" : "没有符合条件的素材",
-                      systemImage: model.filter.isEmpty ? "photo.on.rectangle.angled" : "line.3.horizontal.decrease.circle")
-            } description: {
-                Text(model.filter.isEmpty ? "这个目录里还没有被索引的图片或视频。" : "试着调整筛选条件或清除搜索关键词。")
-            } actions: {
-                if !model.filter.isEmpty {
-                    Button("清除筛选") { model.clearFilters() }
-                }
-            }
         } else if model.showsSoundLibrary {
             SoundLibraryView()
                 .environmentObject(model)
@@ -329,11 +318,37 @@ struct LibraryContentView: View {
             PhotoMapView()
         } else if model.showsTimeline {
             timelineContent
+        } else if model.assets.isEmpty {
+            noResultsView
         } else if model.density.isList {
             listContent
         } else {
             gridContent
         }
+    }
+
+    /// 空结果引导：区分「库是空的」与「筛选后没有结果」，并给出可执行的下一步。
+    private var noResultsView: some View {
+        ContentUnavailableView {
+            Label(model.filter.isEmpty ? "素材库是空的" : "没有符合条件的素材",
+                  systemImage: model.filter.isEmpty ? "photo.on.rectangle.angled" : "line.3.horizontal.decrease.circle")
+        } description: {
+            if model.filter.isEmpty {
+                Text("这个目录里还没有被索引的图片或视频。可以重新扫描导入，或换一个目录。")
+            } else {
+                Text("试试清除筛选或搜索词。如果记得画面内容，也可以用「画面搜索」按图找相似素材（\u{21E7}\u{2318}F）。")
+            }
+        } actions: {
+            if !model.filter.isEmpty {
+                Button("清除全部筛选") { model.clearFilters() }
+                    .buttonStyle(.borderedProminent)
+            }
+            Button(model.showsVisualSearch ? "关闭画面搜索" : "画面搜索…") {
+                model.toggleVisualSearch()
+            }
+            Button("扫描导入…") { model.importLibraryFolder() }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var gridContent: some View {

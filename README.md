@@ -6,13 +6,13 @@
 - **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 的源码历史、标签与全部发行版已并入本仓库（仅作只读存档）
 - 语言/UI：Swift 6 + SwiftUI，少量 AppKit（打开面板、Finder、QuickLook 面板、键盘事件）
 - 最低系统：macOS 14 Sonoma / iPadOS·iOS 17；macOS 26 起自动启用 Liquid Glass 材质
-- 版本：macOS **1.43.4**、iPadOS / iOS **0.3.1**
+- 版本：macOS **1.44.0**、iPadOS / iOS **0.3.1**
 - 发行版：[**四端统一发行版 `v1.37.5`**](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)（Windows / macOS / iPadOS / Android 安装包在同一页，附各端说明与校验值）
 - 文档：[实施说明](docs/macos-port.md) · [开发计划](PLAN.md) · [更新日志](CHANGELOG.md) · [移动端范围](docs/mobile-scope.md)
 
 ## 下载
 
-**🆕 macOS 最新：[`v1.43.4-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.4-macos)**（音效库素材块网格 + 波形对齐 + 空格播放暂停 + 去掉重复入口 / 网格实时缩放 / 框选实时选择 / 移除多目录标签页）
+**🆕 macOS 最新：[`v1.44.0-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.44.0-macos)**（XMP 写入/跟随/找回 + 手动配对 RAW+JPG、地图页重做 + 逆地理与批量元数据、多筛选标签页、以图搜图、废片清理 + 质量分排序、AI 打标队列、空结果引导）
 **⭐ 四端统一发行版：[`v1.37.5` — STJ Media Viewer 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)**
 （GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>）
 一个页面拿全部安装包：Windows 安装版/免安装版、macOS dmg、iPadOS/iOS IPA、Android APK，附安装说明与 SHA-256。
@@ -20,12 +20,12 @@
 | 平台 | 版本 | 文件 |
 | --- | --- | --- |
 | Windows 10/11（WinUI 3） | `1.37.5` | `STJMediaViewer-1.37.5-Setup.exe`（安装版）/ `STJMediaViewer-1.37.5-portable.exe`（免安装） |
-| macOS 14+（Universal，Apple Silicon + Intel） | `1.43.4` | `STJMediaViewer-1.43.4-macos-arm64-x86_64.dmg`（统一版 `v1.43.0` 内是 1.43.0，最新见 `v1.43.4-macos`） |
+| macOS 14+（Universal，Apple Silicon + Intel） | `1.44.0` | `STJMediaViewer-1.44.0-macos-arm64-x86_64.dmg`（统一版 `v1.43.0` 内是 1.43.0，最新见 `v1.44.0-macos`） |
 | iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
 | Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
 历史单独发行版（已全部迁入本仓库，可直接下载）：
-- macOS：`v1.36.0-macos` … [`v1.43.4-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.43.4-macos)（本仓库 releases 里可查全部版本）
+- macOS：`v1.36.0-macos` … [`v1.44.0-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.44.0-macos)（本仓库 releases 里可查全部版本）
 - iPadOS / iOS：`v0.1.1-ios` … [`v0.3.1-ios`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v0.3.1-ios)
 - Windows / Android：[主项目 releases](https://gitcode.com/TMR2333/stj-media-viewer/releases)；更早的 `v1.25.0-macos`…`v1.35.0-macos` 在原独立仓库存档
 
@@ -36,7 +36,7 @@
 ## 打开目录即浏览：直接读目录，不在素材目录里留任何文件
 
 左下角「打开图片文件夹…」**不再要求、也不会创建 `catalog.db`**：选中任意图片目录即可直接浏览。
-1.43.0 起只保留单目录浏览——多目录标签页（顶部标签条）已移除，再次打开目录就是切换素材库。
+1.43.0 起只保留单目录浏览——多目录标签页已移除；1.44.0 起顶部标签条改为**筛选快照**（同一个目录里保存多组搜索/筛选/排序，标签之间切换，`⌘T` 新建）。
 
 - 一次浏览一个目录；`⌘O` 换目录时先索引再显示，左上角标题与面包屑会跟着更新。
 - 索引与编辑结果统一存在应用自己的**工作区库**：`~/Library/Application Support/STJMediaViewer/workspace.sqlite`。
@@ -62,9 +62,21 @@
 | --- | --- |
 | ![重复项](shots/duplicates-light.png) | ![云相册](shots/cloud-album-light.png) |
 
-| 云相册预览 | 云相册导入（写入本地目录） |
+| 地图页（列表 + 聚合 + 逆地理） | 画面搜索（以图搜图） |
 | --- | --- |
-| ![云相册预览](shots/cloud-album-preview.png) | ![云相册导入](shots/main-light.png) |
+| ![地图](shots/map-light.png) | ![画面搜索](shots/visual-search-light.png) |
+
+| AI 打标队列（浅色） | AI 打标队列（深色） |
+| --- | --- |
+| ![AI 队列](shots/ai-queue-light.png) | ![AI 队列深色](shots/ai-queue-dark.png) |
+
+| 空结果引导（浅色） | 空结果引导（深色） |
+| --- | --- |
+| ![空态](shots/empty-filter-light.png) | ![空态深色](shots/empty-filter-dark.png) |
+
+| 云相册预览 | 地图（深色） |
+| --- | --- |
+| ![云相册预览](shots/cloud-album-preview.png) | ![地图深色](shots/map-dark.png) |
 
 | 首次引导 | 云同步设置 |
 | --- | --- |
@@ -114,7 +126,8 @@
 | | `⌥⌘S` | 打开音效库（音频素材试听 / 搜索 / 分组） |
 | | `⇧⌘F` | 画面搜索（以图搜图，与网格互斥） |
 | | `⌘A` / `⇧⌘A` | 全选当前筛选结果 / 取消选择 |
-| | `⌘1`–`⌘4` | 小 / 中 / 大网格 / 列表 |
+| | `⌘1`–`⌘9` | 跳到第 N 个筛选标签 |
+| | `⌥⌘1`–`⌥⌘4` | 小 / 中 / 大网格 / 列表 |
 | | `⌘⌥S` / `⌘⌥I` | 侧栏 / 检视面板开关 |
 | | `⌘,` | 设置 |
 | | `⇧⌘X` / `⇧⌘I` | 导出 / 导入设置与图片数据（跨平台 JSON） |
@@ -137,6 +150,9 @@
 | | `⌥⌘W` | 导出带水印 JPEG |
 | | `⌥⌘U` / `⌥⌘L` | 上传所选到 WebDAV / 浏览云端 |
 | | `⌥⌘T` / `⌥⌘M` | 时间线视图 / 地图视图 |
+| | `⇧⌘P` / `⌥⌘⌫` | 手动配对 RAW+JPG / 删除废片 |
+| | `⌥⌘J` | AI 打标队列 |
+| | `⌘T` / `⇧⌘W` / `⌃Tab` | 新建标签 / 关闭标签 / 下一个标签 |
 | | `⇧⌘G` | 画廊 |
 | | `⇧⌘B` / `⌥⌘B` | 备份 / 恢复素材库 |
 | | `⌥⌘E` | 写入 XMP 侧车 |
@@ -178,20 +194,28 @@
 | 合并组 | 封面 + 展开组内成员（展开后网格显示全组） |
 | 框选多选 | 网格空白处拖动框选（橡皮筋），拖动过程中实时更新选中，`⇧` 叠加、`⌘` 反向；空白单击清除选择 |
 | 重复项检测 | `⌥⌘D`：按大小/像素/时长聚类后用文件头哈希确认，面板列出分组、可回收空间与建议保留项 |
-| 整理动作 | 素材菜单「整理所选 → 复制到… / 移动到…」：按 `{date}/{year}/{city}/{original}` 等模板分目录重命名，重名自动加序号；移动后回写数据库路径 |
+| 整理动作 | 素材菜单「整理所选 → 复制到… / 移动到…」：按 `{date}/{year}/{city}/{original}` 等模板分目录重命名，重名自动加序号；移动后回写数据库路径，**XMP 侧车跟随移动**（1.44.0） |
 | 导出/系统集成 | 拖到 Finder 或其它 App、`⌥⌘P` 导出 JPG+RAW 配对、写入 XMP 侧车、移到废纸篓（回收站） |
-| 导入/整理 | 扫描导入（`⌘I`，自动建 Windows 兼容库 + 缩略图 + 增量更新）、重复项检测（`⌥⌘D`）、模板复制/移动；导入时读取 `.xmp` 侧车回填评分/色标/城市/国家/省份/标题/说明/作者/关键词（库内已有编辑优先） |
+| 导入/整理 | 扫描导入（`⌘I`，自动建 Windows 兼容库 + 缩略图 + 增量更新）、重复项检测（`⌥⌘D`）、模板复制/移动；导入时读取 `.xmp` 侧车回填评分/色标/城市/国家/省份/标题/说明/作者/关键词/GPS（库内已有编辑优先）；「写入 XMP 侧车」`⌥⌘E` 与 Windows 同格式写出（`rdf:Description` 合并、保留未知字段、幂等），WGS84 同时写 DMS+Ref |
 | 时间线 | `⌥⌘T` 或工具栏按钮：按拍摄日分组的横向缩略图带，日期倒序，未标注日期排最后 |
 | 库备份/恢复 | 「文件 → 备份素材库…」`⇧⌘B` 把 catalog.db（含 WAL 边车）+ Cache/thumbs 复制到带时间戳的备份目录并写 `backup-info.json`；「从备份恢复…」`⌥⌘B` 替换库并把旧库改名 `catalog.db.restore-时间戳` 保留 |
 | 水印导出 | `⌥⌘W` 导出所选为 JPEG，水印文字/位置/透明度/相机型号在 设置 → 媒体库 配置；从原图（非缩略图）叠加后另存为 `原文件名_水印.jpg` |
 | 首次引导 | 首次启动显示欢迎页：选择现有素材库 / 导入目录 / 快捷键速查；可从设置重新触发 |
 | AI 打标 | ⌥⌘A 或素材菜单：OpenAI 兼容 `chat/completions`（设置 → AI 填 BaseUrl/模型/Key），图片 data URI 发送；写回多主题首位、影调、关键词并集、AI 主体/情绪/质量分 |
-| 地图视图 | `⌥⌘M` 或工具栏「地图」：带 GPS 的素材钉在地图上（缩略图图钉），点选选中、双击进画廊；自动缩放到当前筛选结果 |
+| 地图视图 | `⌥⌘M` 或工具栏「地图」：左侧地图 + 右侧「带位置的素材」列表（搜索/缩略图/地点/时间），密集点自动聚合为编号气泡，点聚合可展开；地图点选联动网格选中、双击进画廊；右键/长按可直接为素材写入坐标（900ms 防抖刷新），自动缩放到当前筛选结果 |
 | LUT 预览 | 数据目录 `LUTs/` 下放 `.cube` 文件，画廊标题栏「LUT」菜单即时预览（`CIColorCube`，r 最快序解析） |
 | 视频播放 | 画廊中视频直接用 `AVPlayerView` 播放（播放/进度/音量/全屏），不再只显示静态封面 |
 | 云相册 | `⌥⌘L` 或侧栏「工具 → 云相册」：把 WebDAV 远端目录当作相册浏览（递归列媒体、本地缩略图缓存、双击/长按看大图），选中后一键「导入」到本地目录并自动索引为新素材库目录；「上传本地所选」按 平铺/年月/地点/年月+设备 分类上传（XMP 边车同目录、上传后核验远端大小）。原来分散的「上传所选」「浏览云端」已合并到此入口 |
 | 音效库 | `⌥⌘S`、工具栏「波形」按钮或视图菜单：在主窗口内容区切换到音效库页面（与时间线/地图同级，不是独立弹窗），按目录分组、每组一排**素材块**；块内波形区固定高度、多块之间波形与两端时间刻度完全对齐，**空格键播放/暂停**（输入框编辑时不拦截），单击波形试听/暂停、在波形上拖动从落点起播、双击回到素材库定位。网格与检视面板也会显示波形与播放按钮，侧栏新增「音效素材」分区（计数与筛选联动） |
-| 侧栏工具区 | 侧栏底部「工具」分区：扫描导入、快速批量填写、AI 打标、导出带水印、查找重复项、云相册、备份/恢复，按选中状态自动启用 |
+| 多筛选标签页 | 顶部标签条（`⌘T` 新建 / `⇧⌘W` 关闭 / `⌃Tab` 切换 / `⌘1`–`⌘9` 跳转 / 双击重命名），每个标签保存独立的搜索词、侧栏筛选、排序与选中位置；关闭应用后恢复上次标签集 |
+| 画面搜索 | `⇧⌘F`：Vision `VNGenerateImageFeaturePrintRequest`（768 维）本地提取特征，写 `catalog.db` 的 `clip_embeddings` 表；以图搜图、阈值滑杆、相似度角标；文搜图因无本地 CLIP 模型而显式禁用 |
+| 位置与批量元数据 | 设置 → 媒体库「位置反查补全」：选中带坐标的素材后可反查国家/省份/城市写入 `placeText`（`CLGeocoder`，100m 网格缓存，1.1s 节流）；批量编辑面板新增拍摄时间、相机、设备标识、标题、关键词追加与自定义字段；整理模板新增 `{place}` |
+| 手动配对 RAW+JPG | `⇧⌘P`：选中的 JPG 与 RAW 按顺序配对，JPG 改名为 RAW 基名，随后回写路径并重扫（Windows「合并组」同一语义） |
+| 废片清理 | 素材菜单「删除废片…」`⌥⌘⌫`：先确认数量与体积，再进废纸篓（`NSWorkspace.recycle`）并从库中删除；侧栏「废片」入口同步 |
+| 质量分排序 | 排序菜单新增「质量分」，`quality_score IS NULL` 的素材恒排最后（Windows 同语义） |
+| AI 打标队列 | `⌥⌘J` 或侧栏「工具 → AI 队列…」：批量打标任务排队执行，逐批显示等待/进行/完成/失败、进度条与错误原因，可暂停/继续、重试失败、清空已结束、取消全部 |
+| 转码评估 | `docs/macos-transcode.md`：对照 Windows ffmpeg 转码实现，评估 AVFoundation/VideoToolbox 方案可等价约 80%，AV1/VP9/mkv/remux 需检测到系统 ffmpeg 才启用（本轮不实现） |
+| 侧栏工具区 | 侧栏底部「工具」分区：扫描导入、快速批量填写、AI 打标、AI 队列、导出带水印、查找重复项、清理废片、云相册、备份/恢复，按选中状态自动启用 |
 | 设置与图片数据迁移 | `⇧⌘X` 导出 / `⇧⌘I` 导入：把界面设置 + 评分/色标/选用/地点/主题/影调/关键词/标题/调色状态打包成跨平台 JSON（`stj-media-viewer/exchange` v1），与 Windows 版互通；可选「只填空字段」或「覆盖已有值」 |
 | 外观 | 跟随系统 / 浅色 / 深色；中文界面；语义字号 |
 | 日志 | `~/Library/Logs/STJMediaViewer/app.log`（导航面包屑 `[nav]`、网络一行摘要 `[net]`、5MB 轮转） |

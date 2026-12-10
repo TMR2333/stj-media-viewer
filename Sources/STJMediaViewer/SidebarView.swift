@@ -97,6 +97,9 @@ struct SidebarView: View {
                         enabled: !model.selection.isEmpty && !model.isAITagging) {
                     model.aiTagSelection()
                 }
+                toolRow("AI 队列…", symbol: "list.bullet.rectangle", shortcut: "⌥⌘J") {
+                    model.showsAIQueue = true
+                }
                 toolRow("导出带水印…", symbol: "seal", shortcut: "⌥⌘W",
                         enabled: !model.selection.isEmpty) {
                     model.exportWatermarkedSelection()

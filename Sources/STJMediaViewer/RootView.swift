@@ -72,5 +72,9 @@ struct RootView: View {
             DuplicatesView()
                 .environmentObject(model)
         }
+        .sheet(isPresented: $model.showsAIQueue) {
+            AIQueueView()
+                .environmentObject(model)
+        }
     }
 }

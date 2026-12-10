@@ -126,6 +126,8 @@ struct AppCommands: Commands {
             Button("AI 打标所选…") { model.aiTagSelection() }
                 .keyboardShortcut("a", modifiers: [.command, .option])
                 .disabled(model.selection.isEmpty || model.isAITagging)
+            Button("AI 队列…") { model.showsAIQueue = true }
+                .keyboardShortcut("j", modifiers: [.command, .option])
             Menu("评分") {
                 ForEach((0...5).reversed(), id: \.self) { value in
                     Button(value == 0 ? "清除评分" : String(repeating: "★", count: value)) {
