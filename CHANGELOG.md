@@ -1,3 +1,12 @@
+## v1.44.0 — 2026-12-10（macOS）
+
+### 新增
+- **画面搜索（以图搜图）**：新的主窗口页面（工具栏「放大镜」按钮 / 菜单 `⇧⌘F` / 视图菜单），进入后自动为本素材库建立本地向量索引；支持「用所选图片搜索」「从文件选择…」和把图片拖进页面，结果按余弦相似度排序，卡片显示相似度百分比与排序序号，可按相似度阈值（0.15–0.75）过滤、双击在画廊查看、右键定位到网格/Finder。
+- **向量索引**：用系统 Vision 的 `VNGenerateImageFeaturePrintRequest`（768 维，`revision 2`）在本地提取图像特征，余弦检索后按缩略图尺寸重排 Top-20；索引写入 `catalog.db` 新增的 `clip_embeddings` 表（`asset_id/model/dim/vector/updated_at`，Windows 版共用库不受影响，缺失时自动建表）。增量索引只处理缺失/尺寸不符的素材，切库、刷新、素材删除后自动清理陈旧行。
+- 状态胶囊显示「已索引 N/M」，索引中提供进度与「取消索引」；菜单提供「重建索引（当前素材库）」；索引失败在页面内汇总提示。
+- **文字描述搜索（CLIP）**：本交付环境没有可用的 CLIP 模型文件，也不能联网下载，页面显式提示「本地未内置」并禁用输入，不假装可用；`clip_embeddings` 与索引管线已为后续接入文本模型预留 `model` 字段。
+- 新增 `STJCore/VisualSearch/`（`Vectors`、`VisualSearchEmbeddingStore`、`VisionFeaturePrint`、`VisualSearchIndexer`、`VisualSearchQuery`）与 13 项 `VisualSearchTests`；`shots/visual-search-light.png`、`shots/visual-search-dark.png` 验收截图。
+
 ## v1.43.4 — 2026-12-07（macOS）
 
 - 去掉侧栏「工具」区重复的「音效库」入口：音效素材本来就已在「素材库」分组里按类型列出（图片/视频/音效），同一个名字出现两处容易误认成两个功能。

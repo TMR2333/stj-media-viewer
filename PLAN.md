@@ -107,3 +107,14 @@ macos/
 - [x] 快捷筛选 chip、状态条、画廊上下栏、地图提示、远端浏览器工具栏、首次引导卡片接入玻璃
 - [x] 真机截图（浅色 / 深色 / 画廊 / 地图 / 引导）与 dmg 验收
 - [ ] 跟进 macOS 26 后续 API（`glassEffectTransition`、容器 morphing 动画）
+
+## M7 · 画面搜索（以图搜图，1.44.0）
+
+- [x] `STJCore/VisualSearch/`：`VisualSearchEmbeddingStore`（`clip_embeddings` 表 + 余弦检索）、`VisionFeaturePrint`（VNGenerateImageFeaturePrintRequest，768 维，revision 2）、`VisualSearchIndexer`（增量/取消/进度/按素材库重置）、`VisualSearchQuery`（排序、阈值、缩略图重排、按素材库限定范围）、`VisualSearchQueryTranslator`（CLIP 文本提示词，预留）
+- [x] 主窗口页面 `VisualSearchView`：自动首索引、状态胶囊、索引进度/取消、用所选图片搜索、文件选择/拖放、相似度滑杆、结果网格与相似度角标、双击画廊/右键定位
+- [x] 入口：工具栏放大镜、`⇧⌘F`、视图菜单；与时间线/地图/音效库页面互斥
+- [x] 修复：避免跨素材库误删索引（`pruneStale` 只删 assets 表不存在的行）、重建索引只影响当前库、查询限定当前库向量
+- [x] `VisualSearchTests`（Vectors/排名/存储/索引/清理/范围限定）与浅色深色截图
+- [ ] 文字描述搜索（CLIP 文本编码器 + 模型文件随包分发）——本环境无模型/无法联网，本次交付不做
+- [ ] 真实照片集的相似度阈值调优与性能验收（8000 条素材首次索引耗时）
+

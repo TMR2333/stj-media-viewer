@@ -200,6 +200,7 @@ final class LibraryModel: ObservableObject {
         if showsTimeline {
             showsMap = false
             showsSoundLibrary = false
+            showsVisualSearch = false
         }
     }
 
@@ -208,6 +209,7 @@ final class LibraryModel: ObservableObject {
         if showsMap {
             showsTimeline = false
             showsSoundLibrary = false
+            showsVisualSearch = false
         }
     }
 
@@ -230,6 +232,10 @@ final class LibraryModel: ObservableObject {
     @Published var cloudDiagnostics: [DiagnosticStep]?
     @Published var isCloudAlbumPresented = false
     @Published var showsSoundLibrary = false
+    /// 以图搜图页面是否显示。
+    @Published var showsVisualSearch = false
+    /// 画面搜索的索引/查询状态（与当前素材库绑定）。
+    let visualSearch = VisualSearchModel()
     private var cloudSyncTask: Task<Void, Never>?
     @Published var organizeSummary: String?
     /// 画廊模式当前查看的素材 ID；非 nil 时弹出画廊窗口。
@@ -684,6 +690,20 @@ final class LibraryModel: ObservableObject {
             setGridCellWidth(CGFloat(defaults.double(forKey: "gridCellWidthOnLaunch")))
             AppLog.breadcrumb("启动参数网格宽度：\(Int(gridCellWidth))")
         }
+        if defaults.bool(forKey: "visualSearchOnLaunch") {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                self.presentVisualSearch()
+                if defaults.bool(forKey: "visualSearchAutoSearchOnLaunch") {
+                    try? await Task.sleep(nanoseconds: 3_500_000_000)
+                    let preferred = self.assets.first(where: { $0.fileName.contains("sunset") }) ?? self.assets.first(where: { $0.kind == 1 })
+                    if let asset = preferred {
+                        self.selection = [asset.id]
+                        self.visualSearch.search(asset: asset)
+                    }
+                }
+            }
+        }
         if defaults.bool(forKey: "soundLibraryOnLaunch") {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 900_000_000)
@@ -1026,6 +1046,7 @@ final class LibraryModel: ObservableObject {
             selection = selection.filter { visibleIDs.contains($0) }
             cachedThumbnailCount = ThumbnailStore.shared.cachedThumbnailCount()
             quickLookFallbackCount = countQuickLookFallbacks(in: snapshot.assets)
+            visualSearch.synchronize(catalog: catalog, libraryIDs: filter.libraryIDs)
             AppLog.breadcrumb("\(reason)：显示 \(snapshot.assets.count)/\(snapshot.total) 张 · \(breadcrumb)")
         } catch {
             AppLog.error("刷新失败：\(error.localizedDescription)")
@@ -1915,6 +1936,26 @@ final class LibraryModel: ObservableObject {
         showsSoundLibrary = true
         showsTimeline = false
         showsMap = false
+        showsVisualSearch = false
+    }
+
+    // MARK: - 以图搜图
+
+    /// 打开以图搜图页面（互斥于时间线/地图/音效库）。
+    func presentVisualSearch() {
+        AudioPreviewPlayer.shared.stop()
+        showsVisualSearch = true
+        showsTimeline = false
+        showsMap = false
+        showsSoundLibrary = false
+    }
+
+    func toggleVisualSearch() {
+        if showsVisualSearch {
+            showsVisualSearch = false
+        } else {
+            presentVisualSearch()
+        }
     }
 
     func toggleSoundLibrary() {
