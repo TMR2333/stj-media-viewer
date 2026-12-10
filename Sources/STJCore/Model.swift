@@ -322,7 +322,7 @@ public struct LibraryRoot: Identifiable, Hashable, Sendable {
 
 // MARK: - 筛选
 
-public struct AssetFilter: Equatable, Sendable {
+public struct AssetFilter: Equatable, Codable, Sendable {
     public var searchText: String = ""
     public var kinds: Set<Int> = []
     public var formats: Set<String> = []
@@ -371,7 +371,7 @@ public struct AssetFilter: Equatable, Sendable {
     }
 }
 
-public enum FilterDimension: String, CaseIterable, Identifiable, Sendable {
+public enum FilterDimension: String, CaseIterable, Identifiable, Codable, Sendable {
     case kind, format, year, city, country, device, theme, tone, rating, colorLabel, collection
     public var id: String { rawValue }
     public var title: String {
@@ -393,7 +393,7 @@ public enum FilterDimension: String, CaseIterable, Identifiable, Sendable {
 
 // MARK: - 排序
 
-public enum SortKey: String, CaseIterable, Identifiable, Sendable {
+public enum SortKey: String, CaseIterable, Identifiable, Codable, Sendable {
     case captured
     case fileName
     case modified
@@ -461,7 +461,7 @@ public struct Facets: Sendable {
 
 // MARK: - 视图设置
 
-public enum LibraryDensity: String, CaseIterable, Identifiable, Sendable {
+public enum LibraryDensity: String, CaseIterable, Identifiable, Codable, Sendable {
     case small, medium, large, list
     public var id: String { rawValue }
     public var title: String {
@@ -495,7 +495,7 @@ public enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
+public enum SidebarSection: String, CaseIterable, Identifiable, Codable, Sendable {
     case all, images, videos, audio, pick, rejected, uncategorized
     public var id: String { rawValue }
     public var title: String {

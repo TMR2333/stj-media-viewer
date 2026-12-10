@@ -27,6 +27,9 @@ struct LibraryContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if !model.tabs.isEmpty {
+                LibraryTabBar()
+            }
             if let group = model.expandedGroup {
                 groupBanner(group)
             }
