@@ -1,4 +1,5 @@
 import AppKit
+import MapKit
 import STJCore
 import SwiftUI
 
@@ -53,6 +54,9 @@ private struct AssetInspector: View {
     @State private var tone: String
     @State private var country: String
     @State private var province: String
+    @State private var latitudeText: String
+    @State private var longitudeText: String
+    @State private var isPickerPresented = false
 
     init(asset: Asset) {
         self.asset = asset
@@ -61,6 +65,8 @@ private struct AssetInspector: View {
         _tone = State(initialValue: asset.tone ?? "")
         _country = State(initialValue: asset.country ?? "")
         _province = State(initialValue: asset.province ?? "")
+        _latitudeText = State(initialValue: Self.coordinateText(asset.latitude))
+        _longitudeText = State(initialValue: Self.coordinateText(asset.longitude))
     }
 
     var body: some View {
@@ -81,6 +87,17 @@ private struct AssetInspector: View {
             }
             .padding(14)
         }
+        .sheet(isPresented: $isPickerPresented) {
+            LocationPickerSheet(initialLatitude: asset.latitude,
+                                initialLongitude: asset.longitude) { latitude, longitude in
+                applyCoordinates(latitude: latitude, longitude: longitude)
+            }
+        }
+    }
+
+    private static func coordinateText(_ value: Double?) -> String {
+        guard let value else { return "" }
+        return String(format: "%.6f", value)
     }
 
     // MARK: 顶部
@@ -165,7 +182,9 @@ private struct AssetInspector: View {
             infoRow("修改时间", asset.fileModifiedAt.map { Self.dateFormatter.string(from: $0) } ?? "—")
             infoRow("拍摄时间", asset.capturedText)
             if !asset.isAudio {
-                infoRow("地点", asset.locationText)
+                infoRow("地点", asset.placeText.isEmpty ? "—" : asset.placeText)
+                infoRow("坐标", Self.coordinateText(asset.latitude).isEmpty
+                        ? "—" : "\(Self.coordinateText(asset.latitude)), \(Self.coordinateText(asset.longitude))")
                 infoRow("相机", [asset.cameraMake, asset.cameraModel].compactMap { $0 }.joined(separator: " "))
                 infoRow("镜头", asset.lensModel ?? "—")
                 infoRow("焦距 / 光圈", exposureText)
@@ -329,6 +348,46 @@ private struct AssetInspector: View {
                 patch.country = country.isEmpty ? .clear : .set(country)
                 model.update(patch, ids: [asset.id])
             }
+            HStack(spacing: 8) {
+                Text("经纬度").font(.system(size: 10)).foregroundStyle(.secondary).frame(width: 46, alignment: .leading)
+                TextField("纬度", text: $latitudeText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .frame(width: 106)
+                    .onSubmit { commitCoordinates() }
+                    .overlay(alignment: .trailing) {
+                        if CoordinateInput.parseLatitude(latitudeText).isInvalid {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.orange)
+                                .padding(.trailing, 4)
+                        }
+                    }
+                TextField("经度", text: $longitudeText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .frame(width: 112)
+                    .onSubmit { commitCoordinates() }
+                    .overlay(alignment: .trailing) {
+                        if CoordinateInput.parseLongitude(longitudeText).isInvalid {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.orange)
+                                .padding(.trailing, 4)
+                        }
+                    }
+                Button {
+                    isPickerPresented = true
+                } label: {
+                    Image(systemName: "map")
+                }
+                .buttonStyle(.borderless)
+                .help("在地图上选点")
+            }
+            Text("回车保存坐标；留空表示不改。点地图图标可在小地图上选点。")
+                .font(.system(size: 9))
+                .foregroundStyle(.tertiary)
+
             editField("主题", text: $themes) {
                 let values = themes
                     .split(whereSeparator: { ",，;；".contains($0) })
@@ -347,6 +406,36 @@ private struct AssetInspector: View {
                 .font(.system(size: 9))
                 .foregroundStyle(.tertiary)
         }
+    }
+
+    private func commitCoordinates() {
+        let latitude = CoordinateInput.parseLatitude(latitudeText)
+        let longitude = CoordinateInput.parseLongitude(longitudeText)
+        switch (latitude, longitude) {
+        case (.empty, .empty):
+            return
+        case (.invalid, _), (_, .invalid):
+            model.showStatus("经纬度超出范围或不是数字（纬度 -90…90，经度 -180…180）")
+        case let (.valid(lat), .valid(lon)):
+            applyCoordinates(latitude: lat, longitude: lon)
+        default:
+            model.showStatus("经纬度需要同时填写（或都不填）")
+        }
+    }
+
+    private func applyCoordinates(latitude: Double, longitude: Double) {
+        guard MapCoordinate.isValid(latitude: latitude, longitude: longitude) else {
+            model.showStatus("坐标不在有效范围内")
+            return
+        }
+        let lat = MapCoordinate.rounded(latitude)
+        let lon = MapCoordinate.rounded(longitude)
+        latitudeText = Self.coordinateText(lat)
+        longitudeText = Self.coordinateText(lon)
+        var patch = AssetPatch()
+        patch.latitude = .set(lat)
+        patch.longitude = .set(lon)
+        model.update(patch, ids: [asset.id])
     }
 
     private func editField(_ title: String, text: Binding<String>, commit: @escaping () -> Void) -> some View {
@@ -497,4 +586,67 @@ private extension AssetInspector {
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
         return formatter
     }()
+}
+
+// MARK: - 地图选点
+
+/// 检视面板的简单地图选点：点击地图落点，确认后写回坐标。
+private struct LocationPickerSheet: View {
+    let initialLatitude: Double?
+    let initialLongitude: Double?
+    let onConfirm: (Double, Double) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var latitude: Double = 0
+    @State private var longitude: Double = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            MapReader { proxy in
+                Map(position: $camera) {
+                    Marker("位置", coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+                }
+                .mapStyle(.standard)
+                .gesture(SpatialTapGesture().onEnded { value in
+                    guard let coordinate = proxy.convert(value.location, from: .local) else { return }
+                    latitude = MapCoordinate.rounded(coordinate.latitude)
+                    longitude = MapCoordinate.rounded(coordinate.longitude)
+                    camera = .region(MKCoordinateRegion(center: coordinate,
+                                                        span: MKCoordinateSpan(latitudeDelta: 0.02,
+                                                                               longitudeDelta: 0.02)))
+                })
+            }
+            Divider()
+            HStack(spacing: 10) {
+                Text("纬度 \(String(format: "%.6f", latitude))")
+                Text("经度 \(String(format: "%.6f", longitude))")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("使用此位置") {
+                    onConfirm(latitude, longitude)
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+            }
+            .font(.system(size: 11))
+            .padding(12)
+        }
+        .frame(width: 520, height: 400)
+        .onAppear {
+            let lat = MapCoordinate.isValid(latitude: initialLatitude ?? .nan,
+                                            longitude: initialLongitude ?? .nan)
+                ? (initialLatitude ?? 39.9087) : 39.9087
+            let lon = MapCoordinate.isValid(latitude: initialLatitude ?? .nan,
+                                            longitude: initialLongitude ?? .nan)
+                ? (initialLongitude ?? 116.3975) : 116.3975
+            latitude = MapCoordinate.rounded(lat)
+            longitude = MapCoordinate.rounded(lon)
+            camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                                                span: MKCoordinateSpan(latitudeDelta: 0.06, longitudeDelta: 0.06)))
+        }
+    }
 }

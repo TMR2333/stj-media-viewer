@@ -204,6 +204,9 @@ struct AppCommands: Commands {
             Button("移到废纸篓") { model.deleteSelection() }
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(model.selection.isEmpty)
+            Button("清理全部废片…") { model.deleteRejects() }
+                .keyboardShortcut(.delete, modifiers: [.command, .option])
+                .disabled(model.facets.rejected == 0)
         }
 
         CommandGroup(replacing: .help) {

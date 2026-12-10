@@ -194,11 +194,27 @@ public struct Asset: Identifiable, Hashable, Sendable {
     }
 
     public var locationText: String {
-        let parts = [country, province, city].compactMap { value -> String? in
-            guard let value, !value.isEmpty else { return nil }
-            return value
-        }
+        let parts = placeComponents
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+    }
+
+    /// 地点三段中的非空部分（国家、省份、城市）。用于 placeText / placePath 与整理模板。
+    public var placeComponents: [String] {
+        [country, province, city].compactMap { value -> String? in
+            guard let value else { return nil }
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+    }
+
+    /// 位置文本：「国家_省份_城市」，空段自动跳过。检视面板、整理模板、云端导出统一用它。
+    public var placeText: String {
+        placeComponents.joined(separator: "_")
+    }
+
+    /// 位置路径：「国家/省份/城市」，供云端三级目录等需要目录分隔符的场景使用。
+    public var placePath: String {
+        placeComponents.joined(separator: "/")
     }
 
     public var pickText: String {
@@ -257,9 +273,20 @@ public struct AssetPatch {
     public var aiSubject: PatchValue<String> = .unchanged
     public var aiMood: PatchValue<String> = .unchanged
     public var keywords: PatchValue<[String]> = .unchanged
+    /// 在已有关键词后追加（去重、保持原顺序）；与 `keywords` 同时存在时先替换再追加。
+    public var keywordsAdd: [String] = []
     public var qualityScore: Double?
     public var country: PatchValue<String> = .unchanged
     public var province: PatchValue<String> = .unchanged
+    public var latitude: PatchValue<Double> = .unchanged
+    public var longitude: PatchValue<Double> = .unchanged
+    /// 拍摄时间：同时写 captured_at / captured_ms / captured_day。
+    public var capturedAt: PatchValue<Date> = .unchanged
+    public var cameraMake: PatchValue<String> = .unchanged
+    public var deviceKey: PatchValue<String> = .unchanged
+    public var title: PatchValue<String> = .unchanged
+    /// 自定义维度：设置时按维度 upsert（空值表示删除该维度），不会影响其它维度。
+    public var customFields: PatchValue<[String: String]> = .unchanged
 
     public init() {}
 
@@ -267,7 +294,11 @@ public struct AssetPatch {
         rating == nil && colorLabel.isUnchanged && isPick.isUnchanged && city.isUnchanged
             && themes.isUnchanged && tone.isUnchanged && isLog.isUnchanged && postProcess == nil
             && country.isUnchanged && province.isUnchanged
+            && latitude.isUnchanged && longitude.isUnchanged
             && aiSubject.isUnchanged && aiMood.isUnchanged && keywords.isUnchanged
+            && keywordsAdd.isEmpty
+            && capturedAt.isUnchanged && cameraMake.isUnchanged && deviceKey.isUnchanged
+            && title.isUnchanged && customFields.isUnchanged
             && qualityScore == nil
     }
 }
@@ -399,6 +430,7 @@ public enum SortKey: String, CaseIterable, Identifiable, Codable, Sendable {
     case modified
     case size
     case rating
+    case qualityScore
     case indexed
 
     public var id: String { rawValue }
@@ -409,6 +441,7 @@ public enum SortKey: String, CaseIterable, Identifiable, Codable, Sendable {
         case .modified: return "文件修改时间"
         case .size: return "文件大小"
         case .rating: return "评分"
+        case .qualityScore: return "AI 质量分"
         case .indexed: return "入库时间"
         }
     }
