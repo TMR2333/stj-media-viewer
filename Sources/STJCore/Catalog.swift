@@ -689,6 +689,16 @@ public final class Catalog: @unchecked Sendable {
         case .clear: try add("province", nil)
         case .set(let value): try add("province", value)
         }
+        switch patch.latitude {
+        case .unchanged: break
+        case .clear: try add("latitude", nil)
+        case .set(let value): try add("latitude", value)
+        }
+        switch patch.longitude {
+        case .unchanged: break
+        case .clear: try add("longitude", nil)
+        case .set(let value): try add("longitude", value)
+        }
         switch patch.colorLabel {
         case .unchanged: break
         case .clear: try add("color_label", nil)

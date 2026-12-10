@@ -260,6 +260,8 @@ public struct AssetPatch {
     public var qualityScore: Double?
     public var country: PatchValue<String> = .unchanged
     public var province: PatchValue<String> = .unchanged
+    public var latitude: PatchValue<Double> = .unchanged
+    public var longitude: PatchValue<Double> = .unchanged
 
     public init() {}
 
@@ -267,6 +269,7 @@ public struct AssetPatch {
         rating == nil && colorLabel.isUnchanged && isPick.isUnchanged && city.isUnchanged
             && themes.isUnchanged && tone.isUnchanged && isLog.isUnchanged && postProcess == nil
             && country.isUnchanged && province.isUnchanged
+            && latitude.isUnchanged && longitude.isUnchanged
             && aiSubject.isUnchanged && aiMood.isUnchanged && keywords.isUnchanged
             && qualityScore == nil
     }
