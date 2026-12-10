@@ -9,6 +9,18 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
+            Button("新建标签页") { model.newTab() }
+                .keyboardShortcut("t", modifiers: .command)
+            Button("关闭标签页") { model.closeTab() }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+                .disabled(model.tabs.isEmpty)
+            Button("下一个标签页") { model.cycleTab() }
+                .keyboardShortcut(.tab, modifiers: .control)
+                .disabled(model.tabs.count < 2)
+            Button("上一个标签页") { model.cycleTab(forward: false) }
+                .keyboardShortcut(.tab, modifiers: [.control, .shift])
+                .disabled(model.tabs.count < 2)
+            Divider()
             Button("打开图片文件夹…") {
                 Task { await model.openFolderFromPanel() }
             }
@@ -55,6 +67,21 @@ struct AppCommands: Commands {
         }
 
         CommandGroup(replacing: .sidebar) {
+            ForEach(Array(model.tabs.enumerated()), id: \.element.id) { index, tab in
+                if index < 9 {
+                    Button(model.activeTabID == tab.id ? "✓ \(tab.displayTitle)" : tab.displayTitle) {
+                        model.activateTab(tab.id)
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                } else {
+                    Button(model.activeTabID == tab.id ? "✓ \(tab.displayTitle)" : tab.displayTitle) {
+                        model.activateTab(tab.id)
+                    }
+                }
+            }
+            if !model.tabs.isEmpty {
+                Divider()
+            }
             Button(model.columnVisibility == .detailOnly ? "显示侧边栏" : "隐藏侧边栏") {
                 model.columnVisibility = model.columnVisibility == .detailOnly ? .all : .detailOnly
             }
@@ -74,13 +101,13 @@ struct AppCommands: Commands {
             }
             Divider()
             Button("网格视图") { setDensity(.medium) }
-                .keyboardShortcut("1", modifiers: .command)
+                .keyboardShortcut("1", modifiers: [.command, .option])
             Button("小网格") { setDensity(.small) }
-                .keyboardShortcut("2", modifiers: .command)
+                .keyboardShortcut("2", modifiers: [.command, .option])
             Button("大网格") { setDensity(.large) }
-                .keyboardShortcut("3", modifiers: .command)
+                .keyboardShortcut("3", modifiers: [.command, .option])
             Button("列表视图") { setDensity(.list) }
-                .keyboardShortcut("4", modifiers: .command)
+                .keyboardShortcut("4", modifiers: [.command, .option])
             Divider()
             Toggle("时间线视图", isOn: $model.showsTimeline)
                 .keyboardShortcut("t", modifiers: [.command, .option])
@@ -185,6 +212,6 @@ struct AppCommands: Commands {
     }
 
     private func setDensity(_ density: LibraryDensity) {
-        model.listDensityOverride = density
+        model.density = density
     }
 }

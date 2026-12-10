@@ -7,6 +7,23 @@ enum SidebarSelection: Hashable {
     case section(SidebarSection)
     case collection(String)
     case mergeGroup(String)
+
+    /// 转成可持久化的标签页快照值。
+    var tabValue: TabSidebarSelection {
+        switch self {
+        case .section(let section): return .section(section)
+        case .collection(let id): return .collection(id)
+        case .mergeGroup(let id): return .mergeGroup(id)
+        }
+    }
+
+    init(tabValue: TabSidebarSelection) {
+        switch tabValue {
+        case .section(let section): self = .section(section)
+        case .collection(let id): self = .collection(id)
+        case .mergeGroup(let id): self = .mergeGroup(id)
+        }
+    }
 }
 
 @MainActor
@@ -23,29 +40,34 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var libraries: [LibraryRoot] = []
     @Published var filter = AssetFilter() {
         didSet {
-            if filter != oldValue {
-                scheduleReload(reason: "筛选变化")
-            }
+            guard filter != oldValue else { return }
+            guard !isApplyingTabState else { return }
+            saveActiveTabState()
+            scheduleReload(reason: "筛选变化")
         }
     }
     @Published var sort = SortDescriptor() {
         didSet {
-            if sort != oldValue {
-                scheduleReload(reason: "排序变化")
-            }
+            guard sort != oldValue else { return }
+            guard !isApplyingTabState else { return }
+            saveActiveTabState()
+            scheduleReload(reason: "排序变化")
         }
     }
     @Published var selection: Set<String> = []
     @Published var sidebarSelection: SidebarSelection = .section(.all) {
         didSet {
             guard sidebarSelection != oldValue else { return }
+            guard !isApplyingTabState else { return }
+            saveActiveTabState()
             applySidebarSelection()
         }
     }
     @Published var expandedGroup: MergeGroup? {
         didSet {
+            guard expandedGroup != oldValue else { return }
             AppLog.breadcrumb(expandedGroup.map { "展开合并组：\($0.name)（\($0.count) 项）" } ?? "收起合并组")
-            scheduleReload(reason: "合并组")
+            if !isApplyingTabState { scheduleReload(reason: "合并组") }
         }
     }
     @Published var isLoading = false
@@ -63,6 +85,24 @@ final class LibraryModel: ObservableObject {
     @Published var openedDirectory: URL?
 
     private var workspaceCatalog: Catalog?
+
+    // MARK: - 标签页（浏览器式多筛选标签，单窗口内切换）
+
+    /// 所有标签页。每个标签保存独立的搜索/侧栏/排序/筛选/密度快照；
+    /// 通过 `activeTabID` 指向当前标签。通常只经标签页 API 修改。
+    @Published var tabs: [LibraryTab] = []
+    /// 当前激活标签的 id（没有标签时为 nil，但正常流程至少保留一个标签）。
+    @Published var activeTabID: String?
+    /// 正在把标签快照写回界面状态：此时 filter/sort/sidebar 的 didSet 不再反向保存，
+    /// 避免切换标签时把 A 标签的状态写进刚激活的 B 标签。
+    private var isApplyingTabState = false
+    /// 标签页 JSON 持久化键。
+    private static let tabsDefaultsKey = "libraryTabs.v1"
+
+    var activeTab: LibraryTab? {
+        guard let activeTabID else { return nil }
+        return tabs.first { $0.id == activeTabID }
+    }
 
     /// 应用支持目录里的工作区数据库（素材目录不生成任何文件）。
     private func ensureWorkspaceCatalog() throws -> Catalog {
@@ -213,6 +253,7 @@ final class LibraryModel: ObservableObject {
             if !newValue.isList {
                 setGridCellWidth(newValue.thumbnailMinWidth)
             }
+            if !isApplyingTabState { saveActiveTabState() }
             AppLog.breadcrumb("切换视图密度：\(newValue.title)")
         }
     }
@@ -228,6 +269,7 @@ final class LibraryModel: ObservableObject {
         guard abs(clamped - gridCellWidth) > 0.5 else { return }
         gridCellWidth = clamped
         UserDefaults.standard.set(Double(clamped), forKey: "gridCellWidth")
+        if !isApplyingTabState { saveActiveTabState() }
     }
 
     /// 按增量调整网格宽度（捏合 / ⌃+滚轮）。
@@ -289,25 +331,347 @@ final class LibraryModel: ObservableObject {
         return pieces.joined(separator: " · ")
     }
 
+    // MARK: - 标签页管理
+
+    /// 当前界面状态 → 标签页快照。
+    private func currentTabState(freshFilter: Bool = false) -> TabState {
+        var state = TabState()
+        let current = freshFilter ? AssetFilter() : filter
+        state.filter = current
+        state.searchText = current.searchText
+        state.sidebarSelection = freshFilter ? .section(.all) : sidebarSelection.tabValue
+        state.sortKey = sort.key
+        state.sortAscending = sort.ascending
+        state.density = density
+        state.gridCellWidth = Double(gridCellWidth)
+        return state
+    }
+
+    /// 把当前搜索/侧栏/排序/筛选/密度写回激活标签。切换标签、修改控件时调用。
+    private func saveActiveTabState() {
+        guard !isApplyingTabState, let activeTabID,
+              let index = tabs.firstIndex(where: { $0.id == activeTabID }) else { return }
+        var state = tabs[index].state
+        state.searchText = filter.searchText
+        state.filter = filter
+        state.sidebarSelection = sidebarSelection.tabValue
+        state.sortKey = sort.key
+        state.sortAscending = sort.ascending
+        state.density = density
+        state.gridCellWidth = Double(gridCellWidth)
+        guard tabs[index].state != state else { return }
+        tabs[index].state = state
+        persistTabs()
+    }
+
+    /// 标签页 JSON 持久化（含 activeTabID），下次启动恢复。
+    private func persistTabs() {
+        let store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        guard let data = try? store.encodedJSON() else { return }
+        UserDefaults.standard.set(data, forKey: Self.tabsDefaultsKey)
+    }
+
+    /// 启动时恢复上次会话的标签页；没有记录时保持空（随后由打开目录创建首个标签）。
+    private func restoreTabsIfNeeded() {
+        guard tabs.isEmpty,
+              let data = UserDefaults.standard.data(forKey: Self.tabsDefaultsKey),
+              let store = try? LibraryTabs.restored(from: data),
+              !store.tabs.isEmpty else { return }
+        tabs = store.tabs
+        activeTabID = store.activeTabID
+        AppLog.breadcrumb("恢复标签页：\(tabs.count) 个，当前「\(activeTab?.displayTitle ?? "无")」")
+    }
+
+    /// 把标签快照写回界面状态。调用方负责随后刷新（切目录 / reload）。
+    private func applyTabState(_ tab: LibraryTab) {
+        isApplyingTabState = true
+        defer { isApplyingTabState = false }
+        let state = tab.state
+        sidebarSelection = SidebarSelection(tabValue: state.sidebarSelection)
+        var restoredFilter = state.filter
+        restoredFilter.searchText = state.searchText
+        filter = restoredFilter
+        sort = SortDescriptor(key: state.sortKey, ascending: state.sortAscending)
+        listDensityOverride = state.density
+        settings.density = state.density
+        let clamped = min(max(CGFloat(state.gridCellWidth), 96), 320)
+        gridCellWidth = clamped
+        UserDefaults.standard.set(Double(clamped), forKey: "gridCellWidth")
+        // 页面级视图（时间线 / 地图 / 音效库）不属于任何标签：切标签一律回到网格。
+        expandedGroup = nil
+        selection = []
+        galleryAssetID = nil
+        showsTimeline = false
+        showsMap = false
+        showsSoundLibrary = false
+    }
+
+    /// 激活标签后恢复它的目录与筛选并刷新。
+    private func activateCurrentTab() async {
+        guard let tab = activeTab else { return }
+        applyTabState(tab)
+        if let path = tab.directoryPath, FileManager.default.fileExists(atPath: path) {
+            let directory = URL(fileURLWithPath: path).standardizedFileURL
+            openedDirectory = directory
+            UserDefaults.standard.set(directory.path, forKey: "lastFolderDirectory")
+            await activate(directory: directory, quiet: true)
+        } else {
+            await reloadNow(reason: "切换标签页 · \(tab.displayTitle)")
+        }
+    }
+
+    /// 新建标签页（⌘T / 标签条 +）：沿用当前目录，筛选状态为空白。
+    @discardableResult
+    func newTab() -> LibraryTab {
+        saveActiveTabState()
+        let directoryPath = activeTab?.directoryPath ?? openedDirectory?.standardizedFileURL.path
+        var state = TabState()
+        state.density = density
+        state.gridCellWidth = Double(gridCellWidth)
+        state.sortKey = sort.key
+        state.sortAscending = sort.ascending
+        let title = directoryPath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "全部素材"
+        let tab = LibraryTab(title: title, directoryPath: directoryPath, state: state)
+        var store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        store.append(tab)
+        tabs = store.tabs
+        activeTabID = store.activeTabID
+        persistTabs()
+        AppLog.breadcrumb("新建标签页：\(tab.displayTitle)（共 \(tabs.count) 个标签）")
+        Task { await activateCurrentTab() }
+        return tab
+    }
+
+    /// 按 id 切换标签页（保存当前快照 → 激活 → 恢复目标快照）。
+    func activateTab(_ id: String) {
+        guard id != activeTabID,
+              let target = tabs.first(where: { $0.id == id }) else { return }
+        saveActiveTabState()
+        var store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        guard store.activate(id) else { return }
+        tabs = store.tabs
+        activeTabID = store.activeTabID
+        persistTabs()
+        AppLog.breadcrumb("切换标签页：\(target.displayTitle)")
+        Task { await activateCurrentTab() }
+    }
+
+    /// 按 1-based 序号切换标签页（⌘1…⌘9；越界忽略）。
+    func activateTab(number: Int) {
+        guard (1...9).contains(number), number <= tabs.count else { return }
+        activateTab(tabs[number - 1].id)
+    }
+
+    /// 循环切换（⌃Tab / ⇧⌃Tab）。
+    func cycleTab(forward: Bool = true) {
+        guard tabs.count > 1 else { return }
+        saveActiveTabState()
+        var store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        guard let next = store.activateNext(forward: forward),
+              next != activeTabID else { return }
+        tabs = store.tabs
+        activeTabID = next
+        persistTabs()
+        AppLog.breadcrumb("循环切换标签页：\(store.activeTab?.displayTitle ?? "")")
+        Task { await activateCurrentTab() }
+    }
+
+    /// 关闭标签页（默认当前标签）。关闭最后一个时保留一个空白标签，避免单窗口无内容。
+    func closeTab(_ id: String? = nil) {
+        guard let target = id ?? activeTabID else { return }
+        saveActiveTabState()
+        var store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        guard let closed = store.close(target) else { return }
+        let wasActive = closed.id == activeTabID
+        if store.tabs.isEmpty {
+            var fresh = TabState()
+            fresh.density = density
+            fresh.gridCellWidth = Double(gridCellWidth)
+            fresh.sortKey = sort.key
+            fresh.sortAscending = sort.ascending
+            let replacement = LibraryTab(
+                title: closed.directoryPath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "全部素材",
+                directoryPath: closed.directoryPath,
+                state: fresh)
+            store.append(replacement)
+            tabs = store.tabs
+            activeTabID = store.activeTabID
+            persistTabs()
+            AppLog.breadcrumb("关闭最后一个标签页：重置为空白标签")
+            Task { await activateCurrentTab() }
+            return
+        }
+        tabs = store.tabs
+        activeTabID = store.activeTabID
+        persistTabs()
+        AppLog.breadcrumb("关闭标签页：\(closed.displayTitle)（剩余 \(tabs.count) 个）")
+        if wasActive {
+            Task { await activateCurrentTab() }
+        }
+    }
+
+    /// 关闭其他标签页（右键菜单）。
+    func closeOtherTabs(keeping id: String? = nil) {
+        guard let keep = id ?? activeTabID else { return }
+        saveActiveTabState()
+        var store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        guard store.closeOthers(keeping: keep) else { return }
+        tabs = store.tabs
+        activeTabID = store.activeTabID
+        persistTabs()
+        AppLog.breadcrumb("关闭其他标签页：保留「\(store.activeTab?.displayTitle ?? "")」")
+        Task { await activateCurrentTab() }
+    }
+
+    /// 双击标签条改名；空白名称回退到目录名。
+    func renameTab(_ id: String, to title: String) {
+        saveActiveTabState()
+        var store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        guard store.rename(id, to: title) else { return }
+        tabs = store.tabs
+        activeTabID = store.activeTabID
+        persistTabs()
+        AppLog.breadcrumb("重命名标签页：\(store.activeTab?.displayTitle ?? "")")
+    }
+
+    /// 拖拽重排标签页。
+    func moveTab(from: Int, to: Int) {
+        var store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        guard store.move(from: from, to: to) else { return }
+        tabs = store.tabs
+        activeTabID = store.activeTabID
+        persistTabs()
+    }
+
+    /// 旧版共享 catalog.db 打开时，标签页切换为单标签（全局素材库语义）。
+    private func resetTabsForLegacyLibrary(named name: String) {
+        let tab = LibraryTab(title: name, directoryPath: nil, state: currentTabState(freshFilter: true))
+        tabs = [tab]
+        activeTabID = tab.id
+        persistTabs()
+    }
+
+    /// 确保至少有一个标签页（没有目录时标题用「全部素材」）。
+    private func ensureDefaultTab() {
+        guard tabs.isEmpty else {
+            if activeTabID == nil { activeTabID = tabs.first?.id }
+            return
+        }
+        var state = currentTabState(freshFilter: true)
+        if let directory = openedDirectory {
+            state.filter.libraryIDs = [WorkspacePaths.libraryID(for: directory)]
+        }
+        let tab = LibraryTab(title: openedDirectory?.lastPathComponent ?? "全部素材",
+                             directoryPath: openedDirectory?.standardizedFileURL.path,
+                             state: state)
+        tabs = [tab]
+        activeTabID = tab.id
+        persistTabs()
+    }
+
+    #if DEBUG
+    /// 验收截图用：预置 3 个标签页（其中两个带不同搜索词）。
+    private func installDebugTabs(_ defaults: UserDefaults) {
+        let directoryPath = activeTab?.directoryPath ?? openedDirectory?.standardizedFileURL.path
+        // 目录模式下标签要带当前目录的 library 作用域，否则首个标签会退化成工作区全库。
+        let directoryScope = filter.libraryIDs
+        var firstState = currentTabState(freshFilter: true)
+        firstState.filter.libraryIDs = directoryScope
+        firstState.density = .medium
+        firstState.gridCellWidth = Double(LibraryDensity.medium.thumbnailMinWidth)
+        let first = LibraryTab(title: "全部素材", directoryPath: directoryPath, state: firstState)
+
+        var beijingFilter = AssetFilter()
+        beijingFilter.searchText = "BJ"
+        beijingFilter.libraryIDs = directoryScope
+        let beijing = LibraryTab(title: "北京 · BJ", directoryPath: directoryPath,
+                                 state: TabState(searchText: "BJ", filter: beijingFilter,
+                                                 density: .large,
+                                                 gridCellWidth: Double(LibraryDensity.large.thumbnailMinWidth)))
+
+        var parisFilter = AssetFilter()
+        parisFilter.searchText = "PAR"
+        parisFilter.libraryIDs = directoryScope
+        let paris = LibraryTab(title: "巴黎 · PAR", directoryPath: directoryPath,
+                               state: TabState(searchText: "PAR", filter: parisFilter,
+                                               density: .small,
+                                               gridCellWidth: Double(LibraryDensity.small.thumbnailMinWidth)))
+
+        tabs = [first, beijing, paris]
+        activeTabID = first.id
+        persistTabs()
+        applyTabState(first)
+        // 允许截图脚本指定激活第几个标签（1-based）。
+        let requested = defaults.integer(forKey: "activeTabOnLaunch")
+        if requested >= 1, requested <= tabs.count {
+            activeTabID = tabs[requested - 1].id
+            applyTabState(tabs[requested - 1])
+        }
+        AppLog.breadcrumb("启动参数预置 \(tabs.count) 个标签页")
+        Task { await self.reloadNow(reason: "启动标签页") }
+        // 截图/验收钩子：启动后按真实交互路径切换到第 N 个标签（1-based）。
+        let switchTo = defaults.integer(forKey: "switchTabOnLaunch")
+        if (1...tabs.count).contains(switchTo) {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                self.activateTab(number: switchTo)
+            }
+        }
+    }
+    #endif
+
     // MARK: 启动与打开
+
+    /// 恢复会话时挑一个目录仍存在的标签作为激活页；全部失效则清空标签等待重新选择。
+    private func selectRestorableTab() -> Bool {
+        if let activeTab,
+           let path = activeTab.directoryPath,
+           FileManager.default.fileExists(atPath: path) {
+            return true
+        }
+        if let fallback = tabs.first(where: { tab in
+            guard let path = tab.directoryPath else { return false }
+            return FileManager.default.fileExists(atPath: path)
+        }) {
+            activeTabID = fallback.id
+            return true
+        }
+        // 旧版 catalog.db 会话的标签没有目录路径：不占用恢复分支，回退到最近目录/最近素材库。
+        AppLog.breadcrumb("恢复标签页失败：目录均不存在，清空标签")
+        tabs = []
+        activeTabID = nil
+        UserDefaults.standard.removeObject(forKey: Self.tabsDefaultsKey)
+        return false
+    }
 
     func startIfNeeded() async {
         guard !started else { return }
         started = true
         let defaults = UserDefaults.standard
+        // 先恢复上次会话的标签页；有可用的激活目录时直接恢复，否则回退到最近目录。
+        restoreTabsIfNeeded()
         if let path = defaults.string(forKey: "dataDirectory"), !path.isEmpty {
             await open(directory: URL(fileURLWithPath: (path as NSString).expandingTildeInPath), quiet: true)
+        } else if !tabs.isEmpty, selectRestorableTab() {
+            await activateCurrentTab()
+        } else if let last = defaults.string(forKey: "lastFolderDirectory"), !last.isEmpty,
+                  FileManager.default.fileExists(atPath: last) {
+            await openFolder(URL(fileURLWithPath: last), quiet: true)
+        } else if let last = LastLibraryStore.lastDirectoryPath {
+            await open(directory: URL(fileURLWithPath: last), quiet: true)
         } else {
-            if let last = defaults.string(forKey: "lastFolderDirectory"), !last.isEmpty,
-               FileManager.default.fileExists(atPath: last) {
-                await openFolder(URL(fileURLWithPath: last), quiet: true)
-            } else if let last = LastLibraryStore.lastDirectoryPath {
-                await open(directory: URL(fileURLWithPath: last), quiet: true)
-            } else {
-                AppLog.breadcrumb("启动：未指定目录，等待用户选择")
-            }
+            AppLog.breadcrumb("启动：未指定目录，等待用户选择")
         }
+        ensureDefaultTab()
         #if DEBUG
+        if let appearance = defaults.string(forKey: "appearanceOnLaunch"),
+           let mode = AppearanceMode(rawValue: appearance) {
+            settings.appearance = mode
+            AppLog.breadcrumb("启动参数外观：\(appearance)")
+        }
+        if defaults.bool(forKey: "tabsOnLaunch") {
+            installDebugTabs(defaults)
+        }
         if let sectionName = defaults.string(forKey: "sidebarSectionOnLaunch"),
            let section = SidebarSection(rawValue: sectionName) {
             sidebarSelection = .section(section)
@@ -447,10 +811,29 @@ final class LibraryModel: ObservableObject {
     }
 
     /// 打开一个目录（直接识别其中的图片/视频/音频，不需要 catalog.db）。
+    /// 浏览器语义：每次打开新目录都新建标签页，而不是替换当前标签。
     func openFolder(_ folder: URL, quiet: Bool = false) async {
         let dir = folder.resolvingSymlinksInPath().standardizedFileURL
         openedDirectory = dir
         UserDefaults.standard.set(dir.path, forKey: "lastFolderDirectory")
+        saveActiveTabState()
+        // 共享 catalog.db 的旧库标签依赖已切换掉的 catalog，保留会显示空/错库；目录模式下移除。
+        tabs.removeAll { $0.directoryPath == nil }
+        if let id = activeTabID, !tabs.contains(where: { $0.id == id }) {
+            activeTabID = tabs.last?.id
+        }
+        var state = TabState()
+        state.density = density
+        state.gridCellWidth = Double(gridCellWidth)
+        state.sortKey = sort.key
+        state.sortAscending = sort.ascending
+        let tab = LibraryTab(title: dir.lastPathComponent, directoryPath: dir.path, state: state)
+        var store = LibraryTabs(tabs: tabs, activeTabID: activeTabID)
+        store.append(tab)
+        tabs = store.tabs
+        activeTabID = store.activeTabID
+        persistTabs()
+        applyTabState(tab)
         await activate(directory: dir, quiet: quiet)
     }
 
@@ -531,6 +914,7 @@ final class LibraryModel: ObservableObject {
                 showStatus("已打开 \(directory.lastPathComponent)")
             }
             selection = []
+            resetTabsForLegacyLibrary(named: directory.lastPathComponent)
             await reloadNow(reason: "打开素材库")
         } catch {
             AppLog.error("打开素材库失败：\(directory.path) — \(error.localizedDescription)")
