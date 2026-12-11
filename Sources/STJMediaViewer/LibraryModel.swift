@@ -837,6 +837,11 @@ final class LibraryModel: ObservableObject {
         }
         ensureDefaultTab()
         #if DEBUG
+        // 仅 Debug 构建：按「目录标签页」语义（工作区库，不识别目录里的 catalog.db）打开指定目录，验收/自动化用。
+        if let folder = defaults.string(forKey: "openFolderOnLaunch"), !folder.isEmpty {
+            await openFolder(URL(fileURLWithPath: (folder as NSString).expandingTildeInPath), quiet: true)
+            AppLog.breadcrumb("启动参数按目录打开：\(folder)")
+        }
         if let appearance = defaults.string(forKey: "appearanceOnLaunch"),
            let mode = AppearanceMode(rawValue: appearance) {
             settings.appearance = mode
@@ -1063,6 +1068,8 @@ final class LibraryModel: ObservableObject {
             filter.libraryIDs = [libraryID]
             selection = []
             await reloadNow(reason: "打开目录 \(directory.lastPathComponent)")
+            // 已建过索引的目录也做一次后台增量扫描：外部新增/修改的素材自动补进工作区库。
+            if known > 0 { refreshInBackground(directory: directory) }
             if !quiet {
                 showStatus("已索引 \(directory.lastPathComponent)：\(totalCount) 张")
             }
@@ -1129,6 +1136,8 @@ final class LibraryModel: ObservableObject {
     // MARK: 导入 / 扫描（P2）
 
     /// 扫描导入进度（nil 表示当前没有导入任务）。
+    /// 后台增量扫描进行中（避免多个目录同时写工作区库）。
+    private var isBackgroundScanning = false
     @Published var importProgress: ImportProgress?
     @Published var isImporting = false
 
@@ -1176,6 +1185,72 @@ final class LibraryModel: ObservableObject {
                 presentedError = error.localizedDescription
                 AppLog.error("导入失败：\(folder.path) — \(error.localizedDescription)")
             }
+        }
+    }
+
+    /// 重新扫描当前目录：增量导入外部新增/修改的素材（不阻塞界面）。
+    func rescanCurrentDirectory() {
+        guard let directory = openedDirectory else {
+            showStatus("当前是共享素材库模式，没有可重扫的目录")
+            return
+        }
+        rescan(directory: directory)
+    }
+
+    private func rescan(directory: URL) {
+        guard !isImporting else { return }
+        isImporting = true
+        showStatus("正在重新扫描 \(directory.lastPathComponent)…")
+        let name = directory.lastPathComponent
+        Task {
+            do {
+                let summary = try await Task.detached(priority: .userInitiated) {
+                    try Importer.importFolder(directory,
+                                              databaseURL: WorkspacePaths.databaseURL,
+                                              cacheDirectory: WorkspacePaths.thumbnailRoot,
+                                              libraryName: name)
+                }.value
+                isImporting = false
+                if summary.added + summary.updated > 0 {
+                    await reloadNow(reason: "重新扫描 \(name)")
+                    showStatus("重新扫描完成：\(summary.descriptionText)")
+                } else {
+                    showStatus("重新扫描完成：没有发现新素材")
+                }
+                AppLog.breadcrumb("重新扫描目录：\(directory.path) → \(summary.descriptionText)")
+            } catch {
+                isImporting = false
+                presentedError = error.localizedDescription
+                AppLog.error("重新扫描失败：\(directory.path) — \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// 打开目录后的后台增量扫描：只在发现新增/更新时重载界面。
+    private func refreshInBackground(directory: URL) {
+        guard !isImporting, !isBackgroundScanning else { return }
+        isBackgroundScanning = true
+        let name = directory.lastPathComponent
+        Task { [weak self] in
+            let summary: ImportSummary?
+            do {
+                summary = try await Task.detached(priority: .utility) {
+                    try Importer.importFolder(directory,
+                                              databaseURL: WorkspacePaths.databaseURL,
+                                              cacheDirectory: WorkspacePaths.thumbnailRoot,
+                                              libraryName: name)
+                }.value
+            } catch {
+                AppLog.error("后台增量扫描失败：\(directory.path) — \(error.localizedDescription)")
+                summary = nil
+            }
+            guard let self else { return }
+            self.isBackgroundScanning = false
+            guard let summary else { return }
+            AppLog.breadcrumb("后台增量扫描：\(directory.path) → \(summary.descriptionText)（枚举 \(summary.scannedFiles) 个文件）")
+            guard summary.added + summary.updated > 0 else { return }
+            await self.reloadNow(reason: "后台增量扫描 \(name)")
+            self.showStatus("已补齐 \(summary.added) 个新素材")
         }
     }
 
@@ -1301,36 +1376,23 @@ final class LibraryModel: ObservableObject {
     // MARK: 侧栏
 
     private func applySidebarSelection() {
-        var next = AssetFilter()
-        next.searchText = filter.searchText
+        var section = SidebarSection.all
+        var collectionID: String?
+        var mergeGroupID: String?
         switch sidebarSelection {
-        case .section(.all):
-            break
-        case .section(.images):
-            next.kinds = [1]
-        case .section(.videos):
-            next.kinds = [2]
-        case .section(.audio):
-            next.kinds = [3]
-        case .section(.pick):
-            next.pick = 1
-        case .section(.rejected):
-            next.pick = 0
-        case .section(.uncategorized):
-            next.unsetDimensions.insert(.collection)
-        case .collection(let id):
-            next.collectionIDs = [id]
-        case .mergeGroup(let id):
-            next.mergeGroupIDs = [id]
+        case .section(let value): section = value
+        case .collection(let id): collectionID = id
+        case .mergeGroup(let id): mergeGroupID = id
         }
+        // 只切换分类维度：目录作用域（libraryIDs）与其它筛选保持原样。
+        filter = filter.switchingSidebar(to: section, collectionID: collectionID, mergeGroupID: mergeGroupID)
         expandedGroup = nil
         selection = []
-        filter = next
         AppLog.breadcrumb("切换侧栏：\(breadcrumb)")
     }
 
     func clearFilters() {
-        filter = AssetFilter()
+        filter = filter.clearingFilters
         selection = []
         showStatus("已清除筛选条件")
     }

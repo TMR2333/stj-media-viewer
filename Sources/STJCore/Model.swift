@@ -389,6 +389,39 @@ public struct AssetFilter: Equatable, Codable, Sendable {
             && unsetDimensions.isEmpty && collectionIDs.isEmpty && mergeGroupIDs.isEmpty
     }
 
+    /// 侧栏切换：只改「分类维度」，保留目录作用域（libraryIDs）、搜索词与其它筛选芯片。
+    /// 目录作用域属于当前标签页的上下文，不是用户可见的筛选条件，因此不能被侧栏清空——
+    /// 否则空作用域会让工作区里所有素材库（包括历史测试库）的素材一起出现。
+    public func switchingSidebar(to section: SidebarSection,
+                                 collectionID: String? = nil,
+                                 mergeGroupID: String? = nil) -> AssetFilter {
+        var next = self
+        next.kinds = []
+        next.pick = nil
+        next.collectionIDs = []
+        next.mergeGroupIDs = []
+        next.unsetDimensions.remove(.collection)
+        switch section {
+        case .all: break
+        case .images: next.kinds = [1]
+        case .videos: next.kinds = [2]
+        case .audio: next.kinds = [3]
+        case .pick: next.pick = 1
+        case .rejected: next.pick = 0
+        case .uncategorized: next.unsetDimensions.insert(.collection)
+        }
+        if let collectionID { next.collectionIDs = [collectionID] }
+        if let mergeGroupID { next.mergeGroupIDs = [mergeGroupID] }
+        return next
+    }
+
+    /// 清除筛选：保留目录作用域（libraryIDs），其余筛选回到默认。
+    public var clearingFilters: AssetFilter {
+        var next = AssetFilter()
+        next.libraryIDs = libraryIDs
+        return next
+    }
+
     public var activeCount: Int {
         var count = 0
         if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { count += 1 }

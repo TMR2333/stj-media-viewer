@@ -14,6 +14,12 @@ import Security
 public enum WorkspacePaths {
     /// 应用支持目录：macOS ~/Library/Application Support/STJMediaViewer，iOS 沙箱 Library/Application Support/STJMediaViewer。
     public static var directory: URL {
+        #if DEBUG
+        // 仅 Debug 构建：验收/自动化测试可用环境变量把工作区指向副本，避免污染真实用户数据。
+        if let override = ProcessInfo.processInfo.environment["STJ_WORKSPACE_DIR"], !override.isEmpty {
+            return URL(fileURLWithPath: (override as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        #endif
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
         return base.appendingPathComponent("STJMediaViewer", isDirectory: true)

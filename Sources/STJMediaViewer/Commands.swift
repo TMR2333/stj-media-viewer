@@ -34,6 +34,12 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("i", modifiers: .command)
             Divider()
+            Button("重新扫描当前目录") {
+                model.rescanCurrentDirectory()
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .disabled(model.openedDirectory == nil)
+
             Button("刷新素材库") {
                 Task { await model.reloadNow(reason: "菜单刷新") }
             }
