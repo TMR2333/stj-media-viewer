@@ -389,6 +389,18 @@ public struct AssetFilter: Equatable, Codable, Sendable {
             && unsetDimensions.isEmpty && collectionIDs.isEmpty && mergeGroupIDs.isEmpty
     }
 
+    /// 侧栏计数用的「同作用域」筛选：保留目录作用域（libraryIDs）、搜索词与 RAW 折叠偏好，
+    /// 清掉分类维度（图片/视频/音效、精选/废片、合集/合并组等）。
+    /// 侧栏每一行的数量都应该在当前目录（或当前搜索）范围内统计，而不是只统计当前分类——
+    /// 否则切到「图片素材」后其它类型的数量全部消失。
+    public var sidebarScopedFilter: AssetFilter {
+        var next = AssetFilter()
+        next.searchText = searchText
+        next.libraryIDs = libraryIDs
+        next.foldRawPairs = foldRawPairs
+        return next
+    }
+
     /// 侧栏切换：只改「分类维度」，保留目录作用域（libraryIDs）、搜索词与其它筛选芯片。
     /// 目录作用域属于当前标签页的上下文，不是用户可见的筛选条件，因此不能被侧栏清空——
     /// 否则空作用域会让工作区里所有素材库（包括历史测试库）的素材一起出现。

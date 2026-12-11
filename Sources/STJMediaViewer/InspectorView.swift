@@ -132,13 +132,6 @@ private struct AssetInspector: View {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
                 )
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 8, weight: .semibold))
-                        .padding(3)
-                        .background(.thinMaterial, in: Circle())
-                        .padding(4)
-                }
                 .contentShape(Rectangle())
                 .onTapGesture { model.openGallery(asset) }
                 .help("点击放大（画廊预览）")

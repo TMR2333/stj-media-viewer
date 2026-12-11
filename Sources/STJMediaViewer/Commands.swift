@@ -29,10 +29,6 @@ struct AppCommands: Commands {
                 Task { await model.openFromPanel() }
             }
             .keyboardShortcut("o", modifiers: [.command, .option])
-            Button("导入 / 扫描素材目录…") {
-                model.importLibraryFolder()
-            }
-            .keyboardShortcut("i", modifiers: .command)
             Divider()
             Button("重新扫描当前目录") {
                 model.rescanCurrentDirectory()
@@ -106,22 +102,15 @@ struct AppCommands: Commands {
                 model.reloadForPreferenceChange()
             }
             Divider()
-            Button("网格视图") { setDensity(.medium) }
-                .keyboardShortcut("1", modifiers: [.command, .option])
-            Button("小网格") { setDensity(.small) }
-                .keyboardShortcut("2", modifiers: [.command, .option])
-            Button("大网格") { setDensity(.large) }
-                .keyboardShortcut("3", modifiers: [.command, .option])
-            Button("列表视图") { setDensity(.list) }
-                .keyboardShortcut("4", modifiers: [.command, .option])
-            Divider()
-            Toggle("时间线视图", isOn: $model.showsTimeline)
-                .keyboardShortcut("t", modifiers: [.command, .option])
-            Toggle("地图视图", isOn: $model.showsMap)
-                .keyboardShortcut("m", modifiers: [.command, .option])
-            Toggle("音效库视图", isOn: $model.showsSoundLibrary)
-                .keyboardShortcut("s", modifiers: [.command, .option])
-            Button(model.showsVisualSearch ? "关闭画面搜索" : "画面搜索（以图搜图）") {
+            Picker("显示方式", selection: Binding(
+                get: { model.displayMode },
+                set: { model.setDisplayMode($0) }
+            )) {
+                ForEach(LibraryModel.DisplayMode.allCases) { mode in
+                    Label(mode.title, systemImage: mode.symbol).tag(mode)
+                }
+            }
+            Button(model.searchMode == .visual ? "关闭画面搜索" : "画面搜索（以图搜图）") {
                 model.toggleVisualSearch()
             }
             .keyboardShortcut("f", modifiers: [.command, .shift])

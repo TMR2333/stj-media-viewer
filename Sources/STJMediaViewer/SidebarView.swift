@@ -86,9 +86,6 @@ struct SidebarView: View {
             }
 
             Section("工具") {
-                toolRow("扫描导入…", symbol: "folder.badge.plus", shortcut: "⌘I") {
-                    model.importLibraryFolder()
-                }
                 toolRow("快速批量填写…", symbol: "rectangle.and.pencil.and.ellipsis", shortcut: "⇧⌘E",
                         enabled: !model.selection.isEmpty) {
                     model.isBatchEditorPresented = true
@@ -115,14 +112,6 @@ struct SidebarView: View {
                 toolRow("云相册…", symbol: "photo.stack", shortcut: "⌥⌘L",
                         enabled: true) {
                     model.presentCloudAlbum()
-                }
-                toolRow("备份素材库…", symbol: "externaldrive.badge.timemachine", shortcut: "⇧⌘B",
-                        enabled: model.dataDirectory != nil) {
-                    model.backupLibrary()
-                }
-                toolRow("从备份恢复…", symbol: "arrow.counterclockwise.circle", shortcut: "⌥⌘B",
-                        enabled: model.dataDirectory != nil) {
-                    model.restoreLibrary()
                 }
             }
         }
@@ -181,18 +170,18 @@ struct SidebarView: View {
 
     private func count(for section: SidebarSection) -> Int {
         switch section {
-        case .all: return model.facets.total
+        case .all: return model.sidebarFacets.total
         case .images: return kindCount("1")
         case .videos: return kindCount("2")
         case .audio: return kindCount("3")
-        case .pick: return model.facets.picked
-        case .rejected: return model.facets.rejected
-        case .uncategorized: return model.facets.unsetCounts[.collection] ?? 0
+        case .pick: return model.sidebarFacets.picked
+        case .rejected: return model.sidebarFacets.rejected
+        case .uncategorized: return model.sidebarFacets.unsetCounts[.collection] ?? 0
         }
     }
 
     private func kindCount(_ value: String) -> Int {
-        model.facets.kinds.first { $0.value == value }?.count ?? 0
+        model.sidebarFacets.kinds.first { $0.value == value }?.count ?? 0
     }
 
     /// 侧栏「工具」区的一行：图标 + 标题 + 快捷键提示，禁用时整体变淡。

@@ -19,6 +19,8 @@ struct LibraryContentView: View {
     @State private var marqueeBaseSelection: Set<String> = []
     @State private var marqueeAdditive = false
     @State private var gridZoomMonitor: Any?
+    @State private var pendingMarqueeSelection: Set<String>?
+    @State private var marqueeFlushTask: Task<Void, Never>?
 
     private var columns: [GridItem] {
         let minimum = model.density.isList ? model.density.thumbnailMinWidth : model.gridCellWidth
@@ -79,14 +81,20 @@ struct LibraryContentView: View {
 
             sortMenu
 
-            Picker("视图密度", selection: $model.density) {
-                ForEach(LibraryDensity.allCases) { density in
-                    Image(systemName: density.systemImage).tag(density)
+            Menu {
+                Picker("显示方式", selection: Binding(
+                    get: { model.displayMode },
+                    set: { model.setDisplayMode($0) }
+                )) {
+                    ForEach(LibraryModel.DisplayMode.allCases) { mode in
+                        Label(mode.title, systemImage: mode.symbol).tag(mode)
+                    }
                 }
+                .pickerStyle(.inline)
+            } label: {
+                Label("显示方式", systemImage: model.displayMode.symbol)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .help("视图密度：小 / 中 / 大 / 列表")
+            .help("显示方式：网格 / 列表 / 时间线 / 地图")
 
             Button {
                 Task { await model.reloadNow(reason: "手动刷新") }
@@ -102,52 +110,6 @@ struct LibraryContentView: View {
                 Label("批量填写", systemImage: "square.and.pencil")
             }
             .help("批量填写所选素材（⇧⌘E）")
-            .disabled(model.selection.isEmpty)
-
-            Button {
-                model.openGallery()
-            } label: {
-                Label("画廊", systemImage: "rectangle.expand.vertical")
-            }
-            .help("画廊查看（⇧⌘G）")
-            .disabled(model.selection.isEmpty)
-
-            Button {
-                model.toggleTimeline()
-            } label: {
-                Label("时间线", systemImage: "calendar.day.timeline.left")
-            }
-            .help("时间线视图（⌥⌘T）")
-            .buttonStyle(.borderless)
-            .foregroundStyle(model.showsTimeline ? Color.accentColor : Color.primary)
-
-            Button {
-                model.toggleMap()
-            } label: {
-                Label("地图", systemImage: "map")
-            }
-            .help("地图视图（⌥⌘M）")
-            .buttonStyle(.borderless)
-            .foregroundStyle(model.showsMap ? Color.accentColor : Color.primary)
-
-            Button {
-                model.toggleSoundLibrary()
-            } label: {
-                Label("音效库", systemImage: "waveform")
-            }
-            .help("音效库视图（⌥⌘S）")
-            .buttonStyle(.borderless)
-            .foregroundStyle(model.showsSoundLibrary ? Color.accentColor : Color.primary)
-
-            Button {
-                model.toggleVisualSearch()
-            } label: {
-                Label("画面搜索", systemImage: "sparkle.magnifyingglass")
-            }
-            .help("以图搜图（⇧⌘F）")
-            .buttonStyle(.borderless)
-            .foregroundStyle(model.showsVisualSearch ? Color.accentColor : Color.primary)
-
             Button {
                 settings.showsInspector.toggle()
             } label: {
@@ -185,8 +147,35 @@ struct LibraryContentView: View {
     private var headerBar: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
+                Menu {
+                    Picker("搜索方式", selection: Binding(
+                        get: { model.searchMode },
+                        set: { mode in
+                            model.searchMode = mode
+                            model.showsVisualSearch = (mode == .visual)
+                            if mode == .visual { model.presentVisualSearch() }
+                        }
+                    )) {
+                        ForEach(LibraryModel.SearchMode.allCases) { mode in
+                            Label(mode.title, systemImage: mode.symbol).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Image(systemName: model.searchMode.symbol)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(model.searchMode == .visual ? Color.accentColor : Color.secondary)
+                        .frame(width: 22, height: 20)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("搜索方式：文字搜索 / 画面搜索")
+
                 NativeSearchField(text: $model.filter.searchText,
-                                  placeholder: "搜索文件名、关键词、城市",
+                                  placeholder: model.searchMode == .text
+                                      ? "搜索文件名、关键词、城市"
+                                      : "画面搜索：把图片拖进来或在右侧选图",
                                   focusTrigger: searchFocusRequested)
                     .frame(width: 240)
                 Image(systemName: "folder")
@@ -329,12 +318,20 @@ struct LibraryContentView: View {
 
     /// 空结果引导：区分「库是空的」与「筛选后没有结果」，并给出可执行的下一步。
     private var noResultsView: some View {
-        ContentUnavailableView {
+        if model.showsSoundLibrary {
+            return AnyView(ContentUnavailableView {
+                Label("还没有音效素材", systemImage: "music.note")
+            } description: {
+                Text("把音频文件放进素材目录后会自动索引；也可以在网格里按「音效素材」筛选。")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity))
+        }
+        return AnyView(ContentUnavailableView {
             Label(model.filter.isEmpty ? "素材库是空的" : "没有符合条件的素材",
                   systemImage: model.filter.isEmpty ? "photo.on.rectangle.angled" : "line.3.horizontal.decrease.circle")
         } description: {
             if model.filter.isEmpty {
-                Text("这个目录里还没有被索引的图片或视频。可以重新扫描导入，或换一个目录。")
+                Text("这个目录里还没有图片或视频。把素材放进目录后会自动索引，也可以换一个目录。")
             } else {
                 Text("试试清除筛选或搜索词。如果记得画面内容，也可以用「画面搜索」按图找相似素材（\u{21E7}\u{2318}F）。")
             }
@@ -346,9 +343,8 @@ struct LibraryContentView: View {
             Button(model.showsVisualSearch ? "关闭画面搜索" : "画面搜索…") {
                 model.toggleVisualSearch()
             }
-            Button("扫描导入…") { model.importLibraryFolder() }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity))
     }
 
     private var gridContent: some View {
@@ -365,7 +361,11 @@ struct LibraryContentView: View {
             .background(marqueeSurface)
             .overlay(marqueeOverlay)
             .coordinateSpace(name: LibraryGeometry.gridSpace)
-            .onPreferenceChange(CardFramePreferenceKey.self) { cardFrames = $0 }
+            .onPreferenceChange(CardFramePreferenceKey.self) { frames in
+                guard frames != cardFrames else { return }
+                cardFrames = frames
+            }
+            .animation(.snappy(duration: 0.24), value: model.assets.map(\.id))
 
         }
         .scrollContentBackground(.hidden)
@@ -441,11 +441,12 @@ struct LibraryContentView: View {
                         marqueeRect = rect
                         // 拖动过程中实时更新：以按下瞬间的选择为基准，避免累积抖动。
                         guard !MarqueeGeometry.isClick(rect) else { return }
-                        model.selection = MarqueeGeometry.selection(in: rect,
-                                                                   frames: cardFrames,
-                                                                   current: marqueeBaseSelection,
-                                                                   shift: marqueeAdditive,
-                                                                   command: false)
+                        let hits = MarqueeGeometry.selection(in: rect,
+                                                             frames: cardFrames,
+                                                             current: marqueeBaseSelection,
+                                                             shift: marqueeAdditive,
+                                                             command: false)
+                        scheduleMarqueeSelection(hits)
                     }
                     .onEnded { value in
                         defer {
@@ -463,16 +464,46 @@ struct LibraryContentView: View {
                             model.clearSelection()
                             return
                         }
-                        model.selection = MarqueeGeometry.selection(in: rect,
-                                                                   frames: cardFrames,
-                                                                   current: marqueeBaseSelection,
-                                                                   shift: marqueeAdditive,
-                                                                   command: false)
+                        let hits = MarqueeGeometry.selection(in: rect,
+                                                             frames: cardFrames,
+                                                             current: marqueeBaseSelection,
+                                                             shift: marqueeAdditive,
+                                                             command: false)
+                        flushMarqueeSelection(hits)
                         if !model.selection.isEmpty {
                             AppLog.debug("框选：命中 \(model.selection.count) 张")
                         }
                     }
             )
+    }
+
+    /// 框选命中集合以 ~40ms 节流写回，避免鼠标每移动 1pt 就重算整个网格。
+    private func scheduleMarqueeSelection(_ ids: Set<String>) {
+        pendingMarqueeSelection = ids
+        guard marqueeFlushTask == nil else { return }
+        marqueeFlushTask = Task { @MainActor in
+            while pendingMarqueeSelection != nil {
+                try? await Task.sleep(nanoseconds: 40_000_000)
+                guard let next = pendingMarqueeSelection else { break }
+                pendingMarqueeSelection = nil
+                applySelectionWithoutAnimation(next)
+            }
+            marqueeFlushTask = nil
+        }
+    }
+
+    private func flushMarqueeSelection(_ ids: Set<String>) {
+        pendingMarqueeSelection = nil
+        applySelectionWithoutAnimation(ids)
+    }
+
+    private func applySelectionWithoutAnimation(_ ids: Set<String>) {
+        guard ids != model.selection else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            model.selection = ids
+        }
     }
 
     @ViewBuilder

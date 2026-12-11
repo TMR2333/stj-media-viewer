@@ -38,6 +38,23 @@ final class KeyMonitor {
             return event
         }
 
+        // 预览浮层打开时：空格 / Esc 关闭，方向键翻页，回车外部打开。
+        if model.previewAssetID != nil {
+            switch event.keyCode {
+            case 49, 53:
+                model.closePreview()
+            case 36, 76:
+                model.openSelectionInDefaultApp()
+            case 123:
+                model.stepPreview(by: -1)
+            case 124:
+                model.stepPreview(by: 1)
+            default:
+                break
+            }
+            return nil
+        }
+
         // 评分 / 色标 / 选用 / 废片：与 Windows 画廊、预览一致的节奏键。
         if let rating = Self.ratingFor(keyCode: event.keyCode) {
             model.setRating(rating)
@@ -95,6 +112,7 @@ final class KeyMonitor {
             if let last = model.assets.last { model.selection = [last.id] }
             return nil
         case 53: // Esc
+            model.closePreview()
             QuickLookController.shared.close()
             model.expandedGroup = nil
             model.clearSelection()

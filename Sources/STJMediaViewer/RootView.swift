@@ -13,7 +13,16 @@ struct RootView: View {
     }
 
     var body: some View {
-        splitView
+        ZStack {
+            splitView
+            if let asset = model.previewAsset {
+                PreviewOverlay(asset: asset)
+                    .environmentObject(model)
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: model.previewAssetID != nil)
     }
 
     private var splitView: some View {

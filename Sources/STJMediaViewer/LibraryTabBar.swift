@@ -62,7 +62,7 @@ struct LibraryTabBar: View {
         let isActive = tab.id == model.activeTabID
         let isHovered = hoveredTabID == tab.id
 
-        return HStack(spacing: 5) {
+        return HStack(spacing: 6) {
             Button {
                 if model.activeTabID != tab.id {
                     model.activateTab(tab.id)
@@ -71,13 +71,12 @@ struct LibraryTabBar: View {
                 HStack(spacing: 5) {
                     Image(systemName: tabSymbol(tab))
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(isActive ? Color.primary.opacity(0.75) : Color.secondary)
                     Text(tab.displayTitle)
                         .font(.system(size: 12, weight: isActive ? .semibold : .regular))
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .foregroundStyle(isActive ? Color.primary : Color.secondary)
-                        .layoutPriority(1)
                 }
                 .contentShape(Rectangle())
             }
@@ -87,26 +86,33 @@ struct LibraryTabBar: View {
             )
             .help("\(tab.displayTitle) · 双击改名，右键更多操作")
 
-            if isActive || isHovered {
-                Button {
-                    model.closeTab(tab.id)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 14, height: 14)
-                        .background(Color.primary.opacity(0.08), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("关闭标签页（⇧⌘W）")
-                .accessibilityLabel("关闭 \(tab.displayTitle)")
+            // 关闭按钮固定在右侧，标题只占剩余宽度。
+            Button {
+                model.closeTab(tab.id)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(isActive || isHovered ? Color.secondary : Color.secondary.opacity(0.55))
+                    .frame(width: 14, height: 14)
+                    .background(Color.primary.opacity(0.08), in: Circle())
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .help("关闭标签页（⇧⌘W）")
+            .accessibilityLabel("关闭 \(tab.displayTitle)")
         }
-        .padding(.horizontal, 9)
+        .padding(.leading, 10)
+        .padding(.trailing, 7)
         .padding(.vertical, 5)
-        .frame(minWidth: 106, maxWidth: 220, alignment: .leading)
-        .stjGlassCapsule(tint: isActive ? Color.accentColor.opacity(0.32)
-                                        : (isHovered ? Color.primary.opacity(0.07) : nil))
+        .frame(minWidth: 106, maxWidth: 220)
+        .background(
+            Capsule(style: .continuous)
+                .fill(Color.primary.opacity(isActive ? 0.13 : (isHovered ? 0.09 : 0.06)))
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(Color.primary.opacity(isActive ? 0.20 : 0.10), lineWidth: 0.8)
+        )
         .contentShape(Capsule())
         .onHover { hovering in
             if hovering {
@@ -189,7 +195,8 @@ struct LibraryTabBar: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
         .frame(minWidth: 106, maxWidth: 220, alignment: .leading)
-        .stjGlassCapsule(tint: Color.accentColor.opacity(0.24))
+        .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.10)))
+        .overlay(Capsule(style: .continuous).strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 0.8))
     }
 
     private func commitRename(_ tab: LibraryTab) {

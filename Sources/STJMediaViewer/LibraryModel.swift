@@ -35,6 +35,8 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var assets: [Asset] = []
     @Published private(set) var totalCount = 0
     @Published private(set) var facets = Facets()
+    /// 侧栏计数：同目录/搜索范围内各分类的数量（不受当前分类筛选影响）。
+    @Published private(set) var sidebarFacets = Facets()
     @Published private(set) var collections: [AssetCollection] = []
     @Published private(set) var mergeGroups: [MergeGroup] = []
     @Published private(set) var libraries: [LibraryRoot] = []
@@ -414,6 +416,72 @@ final class LibraryModel: ObservableObject {
 
     /// 逆地理补全器：100 米网格缓存 + 节流（失败静默）。
     private let reverseGeocoder = ReverseGeocoder()
+
+    /// 显示方式：网格三档、列表、时间线、地图统一收在一个二级菜单里。
+    enum DisplayMode: String, CaseIterable, Identifiable {
+        case gridSmall, gridMedium, gridLarge, list, timeline, map
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .gridSmall: return "网格 · 小"
+            case .gridMedium: return "网格 · 中"
+            case .gridLarge: return "网格 · 大"
+            case .list: return "列表"
+            case .timeline: return "时间线"
+            case .map: return "地图"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .gridSmall, .gridMedium, .gridLarge: return "square.grid.3x3"
+            case .list: return "list.bullet"
+            case .timeline: return "calendar.day.timeline.left"
+            case .map: return "map"
+            }
+        }
+        var isGrid: Bool {
+            switch self {
+            case .gridSmall, .gridMedium, .gridLarge: return true
+            default: return false
+            }
+        }
+    }
+
+    /// 搜索框模式：文字搜索 / 画面搜索（以图搜图），入口合并在搜索框内。
+    enum SearchMode: String, CaseIterable, Identifiable {
+        case text, visual
+        var id: String { rawValue }
+        var title: String { self == .text ? "文字搜索" : "画面搜索" }
+        var symbol: String { self == .text ? "magnifyingglass" : "sparkle.magnifyingglass" }
+    }
+
+    @Published var searchMode: SearchMode = .text
+
+    var displayMode: DisplayMode {
+        if showsTimeline { return .timeline }
+        if showsMap { return .map }
+        switch density {
+        case .small: return .gridSmall
+        case .medium: return .gridMedium
+        case .large: return .gridLarge
+        case .list: return .list
+        }
+    }
+
+    func setDisplayMode(_ mode: DisplayMode) {
+        showsTimeline = mode == .timeline
+        showsMap = mode == .map
+        showsSoundLibrary = false
+        showsVisualSearch = false
+        searchMode = .text
+        switch mode {
+        case .gridSmall: density = .small
+        case .gridMedium: density = .medium
+        case .gridLarge: density = .large
+        case .list: density = .list
+        case .timeline, .map: break
+        }
+    }
 
     // MARK: 派生属性
 
@@ -847,6 +915,21 @@ final class LibraryModel: ObservableObject {
             settings.appearance = mode
             AppLog.breadcrumb("启动参数外观：\(appearance)")
         }
+        if let section = defaults.string(forKey: "sidebarSectionOnLaunch"), !section.isEmpty {
+            switch section {
+            case "images", "pictures": sidebarSelection = .section(.images)
+            case "videos", "movies": sidebarSelection = .section(.videos)
+            case "audio", "sounds": sidebarSelection = .section(.audio)
+            case "pick": sidebarSelection = .section(.pick)
+            case "rejected": sidebarSelection = .section(.rejected)
+            default: sidebarSelection = .section(.all)
+            }
+            AppLog.breadcrumb("启动参数侧栏：\(section)")
+        }
+        if defaults.bool(forKey: "previewOnLaunch"), let asset = assets.first {
+            previewAssetID = asset.id
+            AppLog.breadcrumb("启动参数预览首张：\(asset.fileName)")
+        }
         if defaults.bool(forKey: "tabsOnLaunch") {
             installDebugTabs(defaults)
         }
@@ -1279,16 +1362,18 @@ final class LibraryModel: ObservableObject {
                 let assets = try catalog.loadAssets(filter: filter, sort: sort, expandedGroupID: groupID)
                 let total = try catalog.count(filter: filter, expandedGroupID: groupID)
                 let facets = try catalog.loadFacets(filter: filter, expandedGroupID: groupID)
+                let sidebarFacets = try catalog.loadFacets(filter: filter.sidebarScopedFilter)
                 let collections = try catalog.collections()
                 let groups = try catalog.mergeGroups()
                 let libraries = try catalog.libraries()
-                return Snapshot(assets: assets, total: total, facets: facets,
+                return Snapshot(assets: assets, total: total, facets: facets, sidebarFacets: sidebarFacets,
                                 collections: collections, mergeGroups: groups, libraries: libraries)
             }.value
             guard !Task.isCancelled else { return }
             assets = snapshot.assets
             totalCount = snapshot.total
             facets = snapshot.facets
+            sidebarFacets = snapshot.sidebarFacets
             collections = snapshot.collections
             mergeGroups = snapshot.mergeGroups
             libraries = snapshot.libraries
@@ -1388,6 +1473,15 @@ final class LibraryModel: ObservableObject {
         filter = filter.switchingSidebar(to: section, collectionID: collectionID, mergeGroupID: mergeGroupID)
         expandedGroup = nil
         selection = []
+        // 「音效素材」作为素材大类直接进入音效库视图；其它分类退回常规网格。
+        let wantsSound = section == .audio
+        showsSoundLibrary = wantsSound
+        if wantsSound {
+            showsTimeline = false
+            showsMap = false
+            showsVisualSearch = false
+            searchMode = .text
+        }
         AppLog.breadcrumb("切换侧栏：\(breadcrumb)")
     }
 
@@ -1446,14 +1540,44 @@ final class LibraryModel: ObservableObject {
 
     // MARK: 交互动作
 
+    /// 自定义预览浮层（替代系统 QuickLook，带缩放/平移动画）。
+    @Published var previewAssetID: String?
+
+    var previewAsset: Asset? {
+        guard let previewAssetID else { return nil }
+        return assets.first { $0.id == previewAssetID }
+    }
+
+    var previewPosition: (index: Int, total: Int)? {
+        guard let previewAssetID,
+              let index = assets.firstIndex(where: { $0.id == previewAssetID }) else { return nil }
+        return (index + 1, assets.count)
+    }
+
     func toggleQuickLook() {
-        let urls = selectedAssets.map(\.fileURL)
-        guard !urls.isEmpty else {
-            AppLog.breadcrumb("空格快速查看：当前没有选中素材")
+        if previewAssetID != nil {
+            closePreview()
             return
         }
-        AppLog.breadcrumb("空格快速查看 \(urls.count) 项")
-        QuickLookController.shared.toggle(items: urls)
+        let asset = primarySelection ?? assets.first
+        guard let asset else {
+            AppLog.breadcrumb("空格预览：当前没有可预览的素材")
+            return
+        }
+        AppLog.breadcrumb("空格预览：\(asset.fileName)")
+        previewAssetID = asset.id
+    }
+
+    func stepPreview(by offset: Int) {
+        guard let previewAssetID,
+              let index = assets.firstIndex(where: { $0.id == previewAssetID }) else { return }
+        let next = min(max(index + offset, 0), max(assets.count - 1, 0))
+        self.previewAssetID = assets[next].id
+    }
+
+    func closePreview() {
+        guard previewAssetID != nil else { return }
+        previewAssetID = nil
     }
 
     func openSelectionInDefaultApp() {
@@ -2190,8 +2314,10 @@ final class LibraryModel: ObservableObject {
     func toggleVisualSearch() {
         if showsVisualSearch {
             showsVisualSearch = false
+            searchMode = .text
         } else {
             presentVisualSearch()
+            searchMode = .visual
         }
     }
 
@@ -2443,6 +2569,7 @@ private struct Snapshot: Sendable {
     let assets: [Asset]
     let total: Int
     let facets: Facets
+    let sidebarFacets: Facets
     let collections: [AssetCollection]
     let mergeGroups: [MergeGroup]
     let libraries: [LibraryRoot]

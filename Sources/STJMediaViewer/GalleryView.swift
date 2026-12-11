@@ -10,6 +10,10 @@ struct GalleryView: View {
 
     @State private var image: CGImage?
     @State private var loadFailed = false
+    @State private var zoom: CGFloat = 1
+    @State private var zoomBase: CGFloat = 1
+    @State private var panOffset: CGSize = .zero
+    @State private var panBase: CGSize = .zero
 
     var body: some View {
         ZStack {
@@ -28,6 +32,10 @@ struct GalleryView: View {
         }
         .frame(minWidth: 880, minHeight: 600)
         .task(id: "\(model.galleryAssetID ?? "none")|\(model.galleryLUTName ?? "none")") {
+            zoom = 1
+            zoomBase = 1
+            panOffset = .zero
+            panBase = .zero
             await loadImage()
         }
         .onDisappear { image = nil }
@@ -122,9 +130,40 @@ struct GalleryView: View {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
+                    .scaleEffect(zoom)
+                    .offset(panOffset)
+                    .shadow(color: .black.opacity(0.6), radius: 18, y: 6)
+                    .gesture(
+                        MagnifyGesture()
+                            .onChanged { value in
+                                zoom = min(max(zoomBase * value.magnification, 1), 6)
+                            }
+                            .onEnded { _ in
+                                zoomBase = zoom
+                                if zoom <= 1.01 {
+                                    withAnimation(.snappy) { panOffset = .zero }
+                                    panBase = .zero
+                                }
+                            }
+                    )
+                    .simultaneousGesture(
+                        DragGesture()
+                            .onChanged { value in
+                                guard zoom > 1.01 else { return }
+                                panOffset = CGSize(width: panBase.width + value.translation.width,
+                                                   height: panBase.height + value.translation.height)
+                            }
+                            .onEnded { _ in panBase = panOffset }
+                    )
+                    .onTapGesture(count: 2) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            zoom = zoom > 1.01 ? 1 : 2.2
+                            zoomBase = zoom
+                            if zoom <= 1.01 { panOffset = .zero; panBase = .zero }
+                        }
+                    }
                     .padding(.horizontal, 28)
                     .padding(.vertical, 12)
-                    .shadow(color: .black.opacity(0.6), radius: 18, y: 6)
             } else if loadFailed {
                 VStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle")

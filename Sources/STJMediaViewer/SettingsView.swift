@@ -133,6 +133,19 @@ struct SettingsView: View {
                     .foregroundStyle(.tertiary)
                     .textSelection(.enabled)
             }
+            Section("备份与恢复") {
+                HStack(spacing: 8) {
+                    Button("备份素材库…") { model.backupLibrary() }
+                        .disabled(model.dataDirectory == nil)
+                    Button("从备份恢复…") { model.restoreLibrary() }
+                        .disabled(model.dataDirectory == nil)
+                    Spacer()
+                }
+                Text("备份会把数据目录里的 catalog.db、工作区索引与缩略图缓存打包成单个 .zip；恢复会先校验再覆盖数据目录，素材图片本身不参与备份，也不会被移动。")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Section("水印导出") {
                 TextField("水印文字", text: $settings.watermarkText, prompt: Text("STJ Media Viewer"))
                 Picker("位置", selection: $settings.watermarkPosition) {
@@ -341,12 +354,10 @@ struct SettingsView: View {
                 Button("打开素材库目录") {
                     if let directory = model.dataDirectory { NSWorkspace.shared.open(directory) }
                 }
-                Button("备份素材库…") { model.backupLibrary() }
-                    .disabled(model.dataDirectory == nil)
             }
             .font(.system(size: 10))
             Divider().frame(width: 260)
-            Text("日志：~/Library/Logs/STJMediaViewer/app.log\n数据目录下的 Cache/thumbs 与 catalog.db 可用「文件 → 备份素材库」整体备份。")
+            Text("日志：~/Library/Logs/STJMediaViewer/app.log\n数据目录下的 Cache/thumbs 与 catalog.db 可在「设置 → 媒体库 → 备份与恢复」整体备份。")
                 .font(.system(size: 9))
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
