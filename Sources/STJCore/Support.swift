@@ -142,6 +142,20 @@ public enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
+    /// 只判断「是否存在」，不读取数据、不触发钥匙串授权弹窗。
+    public static func contains(_ account: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        return status == errSecSuccess
+    }
+
     public static func remove(_ account: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -302,8 +316,9 @@ public final class SettingsStore: ObservableObject {
         self.hasAPIKey = overrideAPIKey?.isEmpty == false
         self.hasWebDAVPassword = overrideWebDAVPassword?.isEmpty == false
         #else
-        self.hasAPIKey = Keychain.get(Keys.apiKeyAccount)?.isEmpty == false
-        self.hasWebDAVPassword = Keychain.get(Keys.webdavPasswordAccount)?.isEmpty == false
+        // 启动时只查「是否存在」，不读取密文：避免正式版每次重建签名后弹钥匙串授权框。
+        self.hasAPIKey = Keychain.contains(Keys.apiKeyAccount)
+        self.hasWebDAVPassword = Keychain.contains(Keys.webdavPasswordAccount)
         #endif
     }
 
