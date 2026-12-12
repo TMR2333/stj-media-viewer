@@ -362,6 +362,9 @@ struct LibraryContentView: View {
             .overlay(marqueeOverlay)
             .coordinateSpace(name: LibraryGeometry.gridSpace)
             .onPreferenceChange(CardFramePreferenceKey.self) { frames in
+                // 预览浮层没打开时不需要卡片矩形：滚动/缩放时持续上报会造成整屏重排，
+                // 这是 1.46.0 里「滑动掉帧」的主因，这里只在需要时同步给模型。
+                guard model.previewAssetID != nil else { return }
                 guard frames != cardFrames else { return }
                 cardFrames = frames
                 model.updateCardFrames(frames)

@@ -30,9 +30,16 @@ final class KeyMonitor {
 
     private func handle(_ event: NSEvent) -> NSEvent? {
         guard let model, event.window === NSApp.keyWindow else { return event }
-        // 正在编辑文本时把按键交还给输入框。
-        if let responder = event.window?.firstResponder, responder is NSTextView {
-            return event
+        // 正在编辑文本时把按键交还给输入框；但搜索框内容为空时，
+        // 空格仍当作「预览」处理，避免用户以为空格失效、被误判成在搜索框里输入。
+        if let textView = event.window?.firstResponder as? NSTextView {
+            if event.keyCode == 49,
+               let field = textView.delegate as? NSSearchField,
+               field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                event.window?.makeFirstResponder(nil)
+            } else {
+                return event
+            }
         }
         if !event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
             return event

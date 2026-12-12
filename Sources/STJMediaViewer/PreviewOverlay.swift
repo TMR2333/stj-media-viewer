@@ -44,6 +44,7 @@ struct PreviewOverlay: View {
         }
         .task(id: asset.id) { await load() }
         .onAppear {
+            closing = false
             installMagnifyMonitor()
             // 下一帧再展开：首帧先落在缩略图位置上，避免闪一下全屏。
             DispatchQueue.main.async {
@@ -76,12 +77,16 @@ struct PreviewOverlay: View {
     /// 关闭：先缩回缩略图（非线性），动画结束再真正移除浮层。
     private func dismiss() {
         guard !closing else { return }
+        // 记下这次要关闭的素材：动画结束前用户如果又打开了别的（或同一张），
+        // 不能把新打开的预览一起关掉，否则快速开关会出现残影 / 预览失效。
+        let closingAssetID = model.previewAssetID
         closing = true
         model.previewCloseRequested = false
         withAnimation(.timingCurve(0.55, 0, 0.85, 0.22, duration: 0.3)) {
             expanded = false
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            guard model.previewAssetID == closingAssetID else { return }
             model.closePreview()
         }
     }

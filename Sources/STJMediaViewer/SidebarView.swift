@@ -101,13 +101,18 @@ struct SidebarView: View {
                                     .lineLimit(1)
                                 Spacer(minLength: 4)
                                 Text("临时")
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(.orange)
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(Color.orange)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(Capsule().fill(Color.orange.opacity(0.18)))
                             }
+                            .padding(.vertical, 3)
+                            .padding(.horizontal, 2)
                             .contentShape(Rectangle())
                             .background(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .fill(model.activeTabID == tab.id ? Color.orange.opacity(0.14) : Color.clear)
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(Color.orange.opacity(model.activeTabID == tab.id ? 0.18 : 0.07))
                             )
                         }
                         .buttonStyle(.plain)
