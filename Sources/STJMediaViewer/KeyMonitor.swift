@@ -42,7 +42,7 @@ final class KeyMonitor {
         if model.previewAssetID != nil {
             switch event.keyCode {
             case 49, 53:
-                model.closePreview()
+                model.requestPreviewClose()
             case 36, 76:
                 model.openSelectionInDefaultApp()
             case 123:

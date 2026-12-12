@@ -1,6 +1,7 @@
 import AppKit
 import STJCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct RootView: View {
     @EnvironmentObject private var model: LibraryModel
@@ -85,5 +86,52 @@ struct RootView: View {
             AIQueueView()
                 .environmentObject(model)
         }
+        .sheet(isPresented: $model.showsCardImport) {
+            CardImportSheet()
+                .environmentObject(model)
+        }
+        .alert("删除临时素材库？", isPresented: Binding(
+            get: { model.pendingTemporaryDeletion != nil },
+            set: { presented in if !presented { model.pendingTemporaryDeletion = nil } }
+        )) {
+            Button("删除", role: .destructive) {
+                if let tab = model.pendingTemporaryDeletion {
+                    model.deleteTemporaryLibrary(tab)
+                }
+                model.pendingTemporaryDeletion = nil
+            }
+            Button("取消", role: .cancel) { model.pendingTemporaryDeletion = nil }
+        } message: {
+            Text("会删除临时素材库里的副本文件，不会影响原始存储卡或文件夹。")
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            handleFolderDrop(providers)
+        }
+    }
+
+    /// 把文件夹拖进窗口：复制到临时目录并建立临时素材库标签页。
+    private func handleFolderDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard let provider = providers.first(where: {
+            $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
+        }) else { return false }
+        provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+            var url: URL?
+            if let data = item as? Data {
+                url = URL(dataRepresentation: data, relativeTo: nil)
+            } else if let value = item as? URL {
+                url = value
+            }
+            guard let url else { return }
+            Task { @MainActor in
+                var isDirectory: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
+                      isDirectory.boolValue else {
+                    model.showStatus("请拖入文件夹（包含素材的目录）")
+                    return
+                }
+                await model.createTemporaryLibrary(from: url)
+            }
+        }
+        return true
     }
 }

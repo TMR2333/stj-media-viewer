@@ -6,13 +6,13 @@
 - **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 的源码历史、标签与全部发行版已并入本仓库（仅作只读存档）
 - 语言/UI：Swift 6 + SwiftUI，少量 AppKit（打开面板、Finder、QuickLook 面板、键盘事件）
 - 最低系统：macOS 14 Sonoma / iPadOS·iOS 17；macOS 26 起自动启用 Liquid Glass 材质
-- 版本：macOS **1.45.1**、iPadOS / iOS **0.3.1**
+- 版本：macOS **1.46.0**、iPadOS / iOS **0.3.1**
 - 发行版：[**四端统一发行版 `v1.37.5`**](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)（Windows / macOS / iPadOS / Android 安装包在同一页，附各端说明与校验值）
 - 文档：[实施说明](docs/macos-port.md) · [开发计划](PLAN.md) · [更新日志](CHANGELOG.md) · [移动端范围](docs/mobile-scope.md)
 
 ## 下载
 
-**🆕 macOS 最新：[`v1.45.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.45.1-macos)**（1.45 交互重做 + 启动不再弹钥匙串授权：灰色标签条与右对齐关闭、侧栏计数按当前目录统计、显示方式收进二级菜单、自定义预览浮层替代 QuickLook、搜索方式并入搜索框、音效库并回素材大类、备份恢复移入设置、框选提速与素材增删过渡动画）
+**🆕 macOS 最新：[`v1.46.0-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.46.0-macos)**（素材库改「导入制」：添加/排除文件、文件即删索引保留原件；读卡器导卡（⌃⌘C），卡内素材可导入素材库、指定文件夹或临时素材库；拖入文件夹自动建橙色临时库；预览浮层支持触控板捏合 1–6× 并从卡片图标起落缩放）
 **⭐ 四端统一发行版：[`v1.37.5` — STJ Media Viewer 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)**
 （GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>）
 一个页面拿全部安装包：Windows 安装版/免安装版、macOS dmg、iPadOS/iOS IPA、Android APK，附安装说明与 SHA-256。
@@ -20,7 +20,7 @@
 | 平台 | 版本 | 文件 |
 | --- | --- | --- |
 | Windows 10/11（WinUI 3） | `1.37.5` | `STJMediaViewer-1.37.5-Setup.exe`（安装版）/ `STJMediaViewer-1.37.5-portable.exe`（免安装） |
-| macOS 14+（Universal，Apple Silicon + Intel） | `1.45.1` | `STJMediaViewer-1.45.1-macos-arm64-x86_64.dmg`（统一版 `v1.43.0` 内是 1.43.0，最新见 `v1.45.1-macos`） |
+| macOS 14+（Universal，Apple Silicon + Intel） | `1.46.0` | `STJMediaViewer-1.46.0-macos-arm64-x86_64.dmg`（统一版 `v1.43.0` 内是 1.43.0，最新见 `v1.46.0-macos`） |
 | iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
 | Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
@@ -73,6 +73,14 @@
 | 空结果引导（浅色） | 空结果引导（深色） |
 | --- | --- |
 | ![空态](shots/empty-filter-light.png) | ![空态深色](shots/empty-filter-dark.png) |
+
+| 导卡面板（存储卡导入） | 临时素材库（橙色标签） |
+| --- | --- |
+| ![导卡面板](shots/workspace-card-import.png) | ![临时素材库](shots/workspace-temporary-library.png) |
+
+| 预览浮层（空格打开，触控板捏合缩放） |
+| --- |
+| ![预览浮层](shots/preview-overlay.png) |
 
 | 云相册预览 | 地图（深色） |
 | --- | --- |
@@ -134,6 +142,7 @@
 | 网格 | `空格` | QuickLook 快速预览（系统面板） |
 | | 触摸板捏合 / `⌃`+滚轮 | 实时调整网格单元大小（96–320 pt，会记住上次宽度） |
 | | `↩` 或双击 | 内置画廊预览（与 Windows 一致） |
+| 文件 | `⌃⌘C` | 导卡：查看并导入存储卡素材 |
 | | `⌘↩` / `⌥⌘R` | 用默认应用打开 / 在 Finder 中显示 |
 | | `←` `→` `↑` `↓` | 移动选中 |
 | | `0`–`5` | 设置评分 |

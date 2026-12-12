@@ -262,7 +262,7 @@ struct AssetCardView: View {
             GeometryReader { proxy in
                 Color.clear
                     .preference(key: CardFramePreferenceKey.self,
-                                value: [asset.id: proxy.frame(in: .named(LibraryGeometry.gridSpace))])
+                                value: [asset.id: proxy.frame(in: .global)])
             }
         )
         .onTapGesture(count: 2) {

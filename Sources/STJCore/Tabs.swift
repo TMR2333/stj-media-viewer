@@ -71,15 +71,32 @@ public struct LibraryTab: Identifiable, Equatable, Codable, Sendable {
     /// 绑定的素材目录（工作区模式）；旧版 catalog.db 模式为 nil。
     public var directoryPath: String?
     public var state: TabState
+    /// 临时素材库：来自存储卡导入或直接拖进来的文件夹，标签条上用不同颜色/图标区分。
+    public var isTemporary: Bool
 
     public init(id: String = UUID().uuidString,
                 title: String = "",
                 directoryPath: String? = nil,
-                state: TabState = TabState()) {
+                state: TabState = TabState(),
+                isTemporary: Bool = false) {
         self.id = id
         self.title = title
         self.directoryPath = directoryPath
         self.state = state
+        self.isTemporary = isTemporary
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, directoryPath, state, isTemporary
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .id)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.directoryPath = try container.decodeIfPresent(String.self, forKey: .directoryPath)
+        self.state = try container.decodeIfPresent(TabState.self, forKey: .state) ?? TabState()
+        self.isTemporary = try container.decodeIfPresent(Bool.self, forKey: .isTemporary) ?? false
     }
 
     /// 标签条上显示的名称：优先用户标题，其次目录名，最后「全部素材」。

@@ -107,11 +107,16 @@ struct LibraryTabBar: View {
         .frame(minWidth: 106, maxWidth: 220)
         .background(
             Capsule(style: .continuous)
-                .fill(Color.primary.opacity(isActive ? 0.13 : (isHovered ? 0.09 : 0.06)))
+                .fill(tab.isTemporary
+                      ? Color.orange.opacity(isActive ? 0.22 : 0.12)
+                      : Color.primary.opacity(isActive ? 0.13 : (isHovered ? 0.09 : 0.06)))
         )
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(Color.primary.opacity(isActive ? 0.20 : 0.10), lineWidth: 0.8)
+                .strokeBorder(tab.isTemporary
+                              ? Color.orange.opacity(isActive ? 0.65 : 0.35)
+                              : Color.primary.opacity(isActive ? 0.20 : 0.10),
+                              lineWidth: 0.8)
         )
         .contentShape(Capsule())
         .onHover { hovering in
@@ -134,6 +139,7 @@ struct LibraryTabBar: View {
     }
 
     private func tabSymbol(_ tab: LibraryTab) -> String {
+        if tab.isTemporary { return "sdcard" }
         if tab.hasActiveFilter { return "line.3.horizontal.decrease.circle.fill" }
         return tab.directoryPath == nil ? "rectangle.stack" : "folder"
     }

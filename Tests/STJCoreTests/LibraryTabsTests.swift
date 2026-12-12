@@ -336,4 +336,33 @@ final class LibraryTabsTests: XCTestCase {
         XCTAssertTrue(makeTab("搜索", searchText: "BJ").hasActiveFilter)
         XCTAssertTrue(makeTab("筛选", filter: makeFilter(kinds: [1])).hasActiveFilter)
     }
+
+    func testTemporaryFlagRoundTripsThroughCoding() throws {
+        let temp = LibraryTab(title: "存储卡", directoryPath: "/Volumes/CARD", isTemporary: true)
+        let normal = LibraryTab(title: "导卡", directoryPath: "/Users/me/导卡")
+        let store = LibraryTabs(tabs: [normal, temp], activeTabID: temp.id)
+        let data = try store.encodedJSON()
+        let restored = try LibraryTabs.restored(from: data)
+        XCTAssertEqual(restored.tabs.count, 2)
+        XCTAssertFalse(restored.tabs[0].isTemporary)
+        XCTAssertTrue(restored.tabs[1].isTemporary)
+        XCTAssertEqual(restored.activeTabID, temp.id)
+    }
+
+    func testLegacyTabsJSONWithoutTemporaryFlagDecodes() throws {
+        // 1.45.x 之前写入的标签 JSON 没有 isTemporary 字段，必须仍能恢复。
+        let tab = LibraryTab(title: "导卡", directoryPath: "/Users/me/导卡")
+        let current = try LibraryTabs(tabs: [tab], activeTabID: tab.id).encodedJSON()
+        guard var object = try JSONSerialization.jsonObject(with: current) as? [String: Any],
+              var tabs = object["tabs"] as? [[String: Any]] else {
+            return XCTFail("无法解析标签 JSON")
+        }
+        tabs[0].removeValue(forKey: "isTemporary")
+        object["tabs"] = tabs
+        let legacy = try JSONSerialization.data(withJSONObject: object)
+        let restored = try LibraryTabs.restored(from: legacy)
+        XCTAssertEqual(restored.tabs.count, 1)
+        XCTAssertFalse(restored.tabs[0].isTemporary)
+        XCTAssertEqual(restored.tabs[0].directoryPath, "/Users/me/导卡")
+    }
 }

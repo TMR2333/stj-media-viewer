@@ -32,6 +32,13 @@ public enum WorkspacePaths {
         return dir.appendingPathComponent("workspace.sqlite")
     }
 
+    /// 临时素材库根目录（存储卡导入 / 拖入文件夹时创建，删除时整目录清理）。
+    public static var temporaryLibrariesRoot: URL {
+        let dir = directory.appendingPathComponent("Temporary", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
     /// 目录标签页缩略图缓存根目录。
     public static var thumbnailRoot: URL {
         let dir = directory.appendingPathComponent("Cache/thumbs", isDirectory: true)

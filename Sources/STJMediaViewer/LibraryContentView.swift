@@ -364,6 +364,7 @@ struct LibraryContentView: View {
             .onPreferenceChange(CardFramePreferenceKey.self) { frames in
                 guard frames != cardFrames else { return }
                 cardFrames = frames
+                model.updateCardFrames(frames)
             }
             .animation(.snappy(duration: 0.24), value: model.assets.map(\.id))
 

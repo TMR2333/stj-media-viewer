@@ -85,6 +85,44 @@ struct SidebarView: View {
                 .foregroundStyle(.secondary)
             }
 
+            if !model.temporaryTabs.isEmpty {
+                Section("临时素材库") {
+                    ForEach(model.temporaryTabs) { tab in
+                        Button {
+                            model.activateTab(tab.id)
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: "sdcard")
+                                    .font(.system(size: 11))
+                                    .frame(width: 16)
+                                    .foregroundStyle(Color.orange)
+                                Text(tab.displayTitle)
+                                    .font(.system(size: 12))
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text("临时")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.orange)
+                            }
+                            .contentShape(Rectangle())
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(model.activeTabID == tab.id ? Color.orange.opacity(0.14) : Color.clear)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("导入到当前素材库") {
+                                model.importTemporaryLibraryToCurrentLibrary(tab)
+                            }
+                            Button("删除临时素材库…") {
+                                model.requestDeleteTemporaryLibrary(tab)
+                            }
+                        }
+                    }
+                }
+            }
+
             Section("工具") {
                 toolRow("快速批量填写…", symbol: "rectangle.and.pencil.and.ellipsis", shortcut: "⇧⌘E",
                         enabled: !model.selection.isEmpty) {
@@ -113,6 +151,9 @@ struct SidebarView: View {
                         enabled: true) {
                     model.presentCloudAlbum()
                 }
+                toolRow("导卡…", symbol: "sdcard", shortcut: "⌃⌘C") {
+                    model.presentCardImport()
+                }
             }
         }
         .listStyle(.sidebar)
@@ -124,16 +165,22 @@ struct SidebarView: View {
                     Image(systemName: "externaldrive")
                         .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(model.openedDirectory?.lastPathComponent ?? "未打开目录")
+                        Text(model.libraryDisplayName)
                             .font(.system(size: 11, weight: .medium))
                             .lineLimit(1)
-                        Text(model.openedDirectory?.path ?? "选择一个图片文件夹即可直接浏览（不写入任何素材库文件）")
+                        Text("已选择 \(model.selection.count) 个素材")
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .truncationMode(.middle)
                     }
                     Spacer()
+                    Button {
+                        model.addFilesToCurrentLibrary()
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .buttonStyle(.plain)
+                    .help("添加文件…（⇧⌘O）")
                     Button {
                         Task { await model.openFromPanel() }
                     } label: {

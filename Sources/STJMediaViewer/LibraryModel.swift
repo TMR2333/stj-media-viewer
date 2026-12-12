@@ -905,6 +905,12 @@ final class LibraryModel: ObservableObject {
         }
         ensureDefaultTab()
         #if DEBUG
+        if defaults.bool(forKey: "resetTabsOnLaunch") {
+            tabs = []
+            activeTabID = nil
+            persistTabs()
+            AppLog.breadcrumb("启动参数重置标签页")
+        }
         // 仅 Debug 构建：按「目录标签页」语义（工作区库，不识别目录里的 catalog.db）打开指定目录，验收/自动化用。
         if let folder = defaults.string(forKey: "openFolderOnLaunch"), !folder.isEmpty {
             await openFolder(URL(fileURLWithPath: (folder as NSString).expandingTildeInPath), quiet: true)
@@ -932,6 +938,16 @@ final class LibraryModel: ObservableObject {
         }
         if defaults.bool(forKey: "tabsOnLaunch") {
             installDebugTabs(defaults)
+        }
+        // 验收钩子：把指定文件夹做成临时素材库（模拟拖入文件夹）。
+        if let folder = defaults.string(forKey: "temporaryLibraryFrom"), !folder.isEmpty {
+            await createTemporaryLibrary(from: URL(fileURLWithPath: (folder as NSString).expandingTildeInPath))
+            AppLog.breadcrumb("启动参数创建临时素材库：\(folder)")
+        }
+        if defaults.bool(forKey: "cardImportOnLaunch") {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            showsCardImport = true
+            AppLog.breadcrumb("启动参数打开导卡面板")
         }
         if let sectionName = defaults.string(forKey: "sidebarSectionOnLaunch"),
            let section = SidebarSection(rawValue: sectionName) {
@@ -1542,6 +1558,17 @@ final class LibraryModel: ObservableObject {
 
     /// 自定义预览浮层（替代系统 QuickLook，带缩放/平移动画）。
     @Published var previewAssetID: String?
+    /// 网格卡片在窗口坐标系里的位置（用于预览浮层「从图标长出来」的动画）。
+    @Published var cardFrames: [String: CGRect] = [:]
+    /// 本次打开预览时来源卡片的矩形；翻页时刷新，缺失时浮层退化为居中缩放。
+    @Published var previewSourceRect: CGRect?
+    /// 请求关闭预览：由浮层播完缩回动画后再真正关闭。
+    @Published var previewCloseRequested = false
+
+    func updateCardFrames(_ frames: [String: CGRect]) {
+        guard frames != cardFrames else { return }
+        cardFrames = frames
+    }
 
     var previewAsset: Asset? {
         guard let previewAssetID else { return nil }
@@ -1556,7 +1583,7 @@ final class LibraryModel: ObservableObject {
 
     func toggleQuickLook() {
         if previewAssetID != nil {
-            closePreview()
+            requestPreviewClose()
             return
         }
         let asset = primarySelection ?? assets.first
@@ -1565,6 +1592,7 @@ final class LibraryModel: ObservableObject {
             return
         }
         AppLog.breadcrumb("空格预览：\(asset.fileName)")
+        previewSourceRect = cardFrames[asset.id]
         previewAssetID = asset.id
     }
 
@@ -1572,12 +1600,20 @@ final class LibraryModel: ObservableObject {
         guard let previewAssetID,
               let index = assets.firstIndex(where: { $0.id == previewAssetID }) else { return }
         let next = min(max(index + offset, 0), max(assets.count - 1, 0))
+        if let rect = cardFrames[assets[next].id] { previewSourceRect = rect }
         self.previewAssetID = assets[next].id
+    }
+
+    func requestPreviewClose() {
+        guard previewAssetID != nil else { return }
+        previewCloseRequested = true
     }
 
     func closePreview() {
         guard previewAssetID != nil else { return }
         previewAssetID = nil
+        previewSourceRect = nil
+        previewCloseRequested = false
     }
 
     func openSelectionInDefaultApp() {
@@ -2561,7 +2597,195 @@ final class LibraryModel: ObservableObject {
             }
         }
     }
+    // MARK: - 存储卡导入 / 拖入文件夹
+
+    /// 打开「导卡」面板（侧栏工具或菜单触发）。
+    @Published var showsCardImport = false
+    /// 待确认删除的临时素材库（弹出二次确认）。
+    @Published var pendingTemporaryDeletion: LibraryTab?
+
+    func presentCardImport() {
+        showsCardImport = true
+    }
+
+    func requestDeleteTemporaryLibrary(_ tab: LibraryTab) {
+        pendingTemporaryDeletion = tab
+    }
+
+    /// 把当前标签标记成临时素材库（拖入文件夹 / 导卡创建后调用）。
+    func markActiveTabTemporary(title: String) {
+        guard let id = activeTabID, let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        tabs[index].isTemporary = true
+        tabs[index].title = title
+        persistTabs()
+        AppLog.breadcrumb("标签标记为临时素材库：\(title)")
+    }
+
+    /// 把一批文件复制到指定目录（导卡 → 指定文件夹 / 当前素材库复用）。
+    @discardableResult
+    func copyCardFiles(_ urls: [URL], to directory: URL, subfolder: String? = nil) -> Int {
+        var destination = directory
+        if let subfolder, !subfolder.isEmpty {
+            destination = directory.appendingPathComponent(subfolder, isDirectory: true)
+        }
+        var copied = 0
+        do {
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            for url in urls {
+                let target = destination.appendingPathComponent(url.lastPathComponent)
+                if FileManager.default.fileExists(atPath: target.path) { continue }
+                try FileManager.default.copyItem(at: url, to: target)
+                copied += 1
+            }
+        } catch {
+            showStatus("复制失败：\(error.localizedDescription)")
+            AppLog.error("导卡复制失败：\(error.localizedDescription)")
+        }
+        return copied
+    }
+
+    // MARK: - 导入制素材库（添加 / 排除文件、临时素材库）
+
+    /// 左下角显示的素材库名称：优先当前标签标题，其次目录名。
+    var libraryDisplayName: String {
+        if let tab = activeTab { return tab.displayTitle }
+        return openedDirectory?.lastPathComponent ?? "全部素材"
+    }
+
+    /// 所有临时素材库标签（存储卡导入、拖入文件夹创建）。
+    var temporaryTabs: [LibraryTab] { tabs.filter(\.isTemporary) }
+
+    /// 把选中的文件添加到当前素材库：复制进素材库目录的「导入」子目录，然后增量扫描。
+    func addFilesToCurrentLibrary() {
+        guard let directory = openedDirectory, activeTab?.isTemporary != true else {
+            showStatus("请先打开一个素材库目录，再添加文件")
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.title = "添加文件到「\(libraryDisplayName)」"
+        panel.message = "文件会复制到素材库目录，原文件保持不变。"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.canCreateDirectories = false
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        let destination = directory.appendingPathComponent("导入", isDirectory: true)
+        var copied = 0
+        var failed: [String] = []
+        do {
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            for url in panel.urls {
+                let target = destination.appendingPathComponent(url.lastPathComponent)
+                do {
+                    if FileManager.default.fileExists(atPath: target.path) {
+                        try FileManager.default.removeItem(at: target)
+                    }
+                    try FileManager.default.copyItem(at: url, to: target)
+                    copied += 1
+                } catch {
+                    failed.append(url.lastPathComponent)
+                    AppLog.error("添加文件失败：\(url.path)（\(error.localizedDescription)）")
+                }
+            }
+        } catch {
+            showStatus("创建导入目录失败：\(error.localizedDescription)")
+            return
+        }
+        rescanCurrentDirectory()
+        let suffix = failed.isEmpty ? "" : "，\(failed.count) 个失败"
+        showStatus("已添加 \(copied) 个文件\(suffix)")
+    }
+
+    /// 从素材库排除所选素材：只删除库里的记录与缩略图，不动磁盘文件。
+    func excludeSelectionFromLibrary() {
+        guard !selection.isEmpty, let catalog, let dataDirectory else {
+            showStatus("没有可排除的素材")
+            return
+        }
+        let ids = Array(selection)
+        do {
+            try catalog.delete(ids: ids)
+        } catch {
+            showStatus("排除失败：\(error.localizedDescription)")
+            return
+        }
+        _ = dataDirectory
+        assets.removeAll { ids.contains($0.id) }
+        selection = []
+        Task { await reloadNow(reason: "从素材库排除 \(ids.count) 个素材") }
+        AppLog.breadcrumb("从素材库排除 \(ids.count) 个素材（磁盘文件保留）")
+        showStatus("已从素材库排除 \(ids.count) 个素材，原文件未删除")
+    }
+
+    /// 把外部文件夹做成临时素材库：复制到工作区 Temporary 目录，复制完再识别，避免删库误删原文件。
+    func createTemporaryLibrary(from source: URL, title: String? = nil) async {
+        let name = title ?? source.lastPathComponent
+        let container = WorkspacePaths.temporaryLibrariesRoot
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: container.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            showStatus("正在把「\(name)」复制到临时素材库…")
+            try FileManager.default.copyItem(at: source.resolvingSymlinksInPath(), to: container)
+        } catch {
+            showStatus("创建临时素材库失败：\(error.localizedDescription)")
+            return
+        }
+        await openFolder(container)
+        guard let id = activeTabID,
+              let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        tabs[index].isTemporary = true
+        tabs[index].title = name
+        persistTabs()
+        AppLog.breadcrumb("创建临时素材库「\(name)」：\(container.path)")
+        showStatus("已建立临时素材库「\(name)」")
+    }
+
+    /// 临时素材库 → 导入到当前素材库（复制素材后重新索引当前库）。
+    func importTemporaryLibraryToCurrentLibrary(_ tab: LibraryTab) {
+        guard let sourcePath = tab.directoryPath, let directory = openedDirectory,
+              tab.id != activeTabID || activeTab?.isTemporary != true else {
+            showStatus("请先切换到要导入到的目标素材库")
+            return
+        }
+        let source = URL(fileURLWithPath: sourcePath)
+        let destination = directory.appendingPathComponent("导入/\(tab.displayTitle)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            let items = try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
+            var copied = 0
+            for item in items {
+                let target = destination.appendingPathComponent(item.lastPathComponent)
+                if FileManager.default.fileExists(atPath: target.path) { continue }
+                try FileManager.default.copyItem(at: item, to: target)
+                copied += 1
+            }
+            rescanCurrentDirectory()
+            showStatus("已从「\(tab.displayTitle)」导入 \(copied) 个条目")
+            AppLog.breadcrumb("临时素材库导入当前库：\(copied) 项 → \(destination.path)")
+        } catch {
+            showStatus("导入失败：\(error.localizedDescription)")
+        }
+    }
+
+    /// 删除临时素材库：删除工作区里的副本目录（不触碰原始存储卡/文件夹）。
+    func deleteTemporaryLibrary(_ tab: LibraryTab) {
+        if let path = tab.directoryPath {
+            // 副本在 Temporary/<uuid>/<name>，删掉上一层 uuid 容器。
+            let container = URL(fileURLWithPath: path).deletingLastPathComponent()
+            if container.path.hasPrefix(WorkspacePaths.temporaryLibrariesRoot.path) {
+                try? FileManager.default.removeItem(at: container)
+            }
+        }
+        closeTab(tab.id)
+        showStatus("已删除临时素材库「\(tab.displayTitle)」")
+        AppLog.breadcrumb("删除临时素材库「\(tab.displayTitle)」")
+    }
+
 }
+
+
 
 // MARK: - 快照
 
@@ -2590,4 +2814,6 @@ enum LastLibraryStore {
             UserDefaults.standard.set(newValue, forKey: key)
         }
     }
+
+
 }

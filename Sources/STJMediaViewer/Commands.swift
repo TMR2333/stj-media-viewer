@@ -30,6 +30,22 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("o", modifiers: [.command, .option])
             Divider()
+            Divider()
+            Button("添加文件到素材库…") {
+                model.addFilesToCurrentLibrary()
+            }
+            .keyboardShortcut("o", modifiers: [.command, .shift])
+            .disabled(model.openedDirectory == nil)
+            Button("从素材库排除所选") {
+                model.excludeSelectionFromLibrary()
+            }
+            .keyboardShortcut(.delete, modifiers: [.command, .shift])
+            .disabled(model.selection.isEmpty)
+            Button("导卡…") {
+                model.presentCardImport()
+            }
+            .keyboardShortcut("c", modifiers: [.command, .control])
+            Divider()
             Button("重新扫描当前目录") {
                 model.rescanCurrentDirectory()
             }

@@ -2,41 +2,117 @@ import AppKit
 import STJCore
 import SwiftUI
 
-/// 空格预览浮层：从卡片位置缩放浮现，图片支持触控板捏合缩放与拖动平移。
-/// 用自定义浮层替代系统 QuickLook 面板，才能做出连续的缩放动画与手势。
+/// 空格预览浮层：从素材缩略图位置「长出来」，关闭时缩回缩略图。
+///
+/// 交互：
+/// - 打开/关闭：从图标位置开始，非线性减速（easeOutQuint）放大/收回；
+/// - 图片：触控板双指捏合 1–6×、放大后拖动平移、双击 1×/2.2× 切换；
+/// - 视频：交给系统播放器打开，浮层内显示封面；
+/// - ←/→ 切换、空格/Esc 关闭（快捷键由 `KeyMonitor` 转发到 `LibraryModel`）。
 struct PreviewOverlay: View {
     @EnvironmentObject private var model: LibraryModel
     let asset: Asset
 
     @State private var image: CGImage?
     @State private var loadFailed = false
-    @State private var appeared = false
+    @State private var expanded = false
     @State private var zoom: CGFloat = 1
     @State private var zoomBase: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var offsetBase: CGSize = .zero
+    @State private var magnifyMonitor: Any?
+    @State private var closing = false
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(appeared ? 0.94 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { model.closePreview() }
+        GeometryReader { geo in
+            let overlayFrame = geo.frame(in: .global)
+            let start = startTransform(container: geo.size, overlayFrame: overlayFrame)
+            ZStack {
+                Color.black.opacity(expanded ? 0.94 : 0)
+                    .ignoresSafeArea()
+                    .onTapGesture { dismiss() }
 
-            VStack(spacing: 0) {
-                header
-                imageArea
-                footer
+                VStack(spacing: 0) {
+                    header
+                    imageArea
+                    footer
+                }
+                .scaleEffect(expanded ? 1 : start.scale, anchor: .center)
+                .offset(expanded ? .zero : start.offset)
+                .opacity(expanded ? 1 : 0.15)
             }
-            .scaleEffect(appeared ? 1 : 0.88)
-            .opacity(appeared ? 1 : 0)
         }
         .task(id: asset.id) { await load() }
         .onAppear {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
-                appeared = true
+            installMagnifyMonitor()
+            // 下一帧再展开：首帧先落在缩略图位置上，避免闪一下全屏。
+            DispatchQueue.main.async {
+                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.42)) {
+                    expanded = true
+                }
             }
         }
-        .transition(.opacity)
+        .onDisappear { removeMagnifyMonitor() }
+        .onChange(of: model.previewCloseRequested) { _, requested in
+            if requested, !closing { dismiss() }
+        }
+    }
+
+    /// 起始缩放/位移：把整个浮层对齐到来源缩略图的矩形上。
+    private func startTransform(container: CGSize, overlayFrame: CGRect) -> (scale: CGFloat, offset: CGSize) {
+        guard container.width > 1, container.height > 1 else { return (0.9, .zero) }
+        let source = model.previewSourceRect
+        guard let source, source.width > 8, source.height > 8 else {
+            return (0.9, .zero)
+        }
+        // 浮层覆盖整个窗口；缩略图矩形也是窗口坐标，直接换算成相对中心的偏移。
+        let overlayCenter = CGPoint(x: overlayFrame.midX, y: overlayFrame.midY)
+        let scale = min(max(source.width / container.width, 0.06), 0.7)
+        let offset = CGSize(width: source.midX - overlayCenter.x,
+                            height: source.midY - overlayCenter.y)
+        return (scale, offset)
+    }
+
+    /// 关闭：先缩回缩略图（非线性），动画结束再真正移除浮层。
+    private func dismiss() {
+        guard !closing else { return }
+        closing = true
+        model.previewCloseRequested = false
+        withAnimation(.timingCurve(0.55, 0, 0.85, 0.22, duration: 0.3)) {
+            expanded = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            model.closePreview()
+        }
+    }
+
+    // MARK: 触控板捏合
+
+    private func installMagnifyMonitor() {
+        guard magnifyMonitor == nil else { return }
+        magnifyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.magnify]) { event in
+            guard model.previewAssetID != nil, !closing else { return event }
+            // 只处理本窗口的事件；事件相位为 beging/changed 时才有真实手势。
+            guard event.window === NSApp.keyWindow else { return event }
+            let delta = event.magnification
+            guard abs(delta) < 0.6 else { return nil }
+            guard abs(delta) > 0.0001 else { return nil }
+            let next = min(max(zoom * (1 + delta * 2.2), 1), 6)
+            zoom = next
+            zoomBase = next
+            if next <= 1.001 {
+                withAnimation(.snappy) { offset = .zero }
+                offsetBase = .zero
+            }
+            return nil
+        }
+    }
+
+    private func removeMagnifyMonitor() {
+        if let magnifyMonitor {
+            NSEvent.removeMonitor(magnifyMonitor)
+            self.magnifyMonitor = nil
+        }
     }
 
     // MARK: 顶栏
@@ -68,7 +144,7 @@ struct PreviewOverlay: View {
                     .foregroundStyle(.white.opacity(0.6))
             }
             Button {
-                model.closePreview()
+                dismiss()
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.title2)
@@ -96,19 +172,6 @@ struct PreviewOverlay: View {
                     .offset(offset)
                     .shadow(color: .black.opacity(0.6), radius: 22, y: 8)
                     .gesture(
-                        MagnifyGesture()
-                            .onChanged { value in
-                                zoom = clamp(zoomBase * value.magnification)
-                            }
-                            .onEnded { _ in
-                                zoomBase = zoom
-                                if zoom <= 1.01 {
-                                    withAnimation(.snappy) { offset = .zero }
-                                    offsetBase = .zero
-                                }
-                            }
-                    )
-                    .simultaneousGesture(
                         DragGesture()
                             .onChanged { value in
                                 guard zoom > 1.01 else { return }
@@ -201,9 +264,5 @@ struct PreviewOverlay: View {
             loadFailed = true
             AppLog.error("预览加载失败：\(asset.fileName)（\(asset.path)）")
         }
-    }
-
-    private func clamp(_ value: CGFloat) -> CGFloat {
-        min(max(value, 1), 6)
     }
 }
