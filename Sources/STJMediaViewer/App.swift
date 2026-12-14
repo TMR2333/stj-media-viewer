@@ -7,16 +7,24 @@ struct STJMediaViewerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var settings = SettingsStore.shared
     @StateObject private var model = LibraryModel()
+    @StateObject private var localSend = LocalSendService(settings: SettingsStore.shared)
 
     var body: some Scene {
         WindowGroup("STJ Media Viewer") {
             RootView()
                 .environmentObject(model)
                 .environmentObject(settings)
+                .environmentObject(localSend)
                 .preferredColorScheme(settings.appearance.colorScheme)
                 .frame(minWidth: 1100, minHeight: 680)
                 .task {
                     KeyMonitor.shared.install(model: model)
+                    localSend.onImport = { [weak model] request in
+                        model?.importLocalSendFiles(request)
+                    }
+                    if settings.localSendStartOnLaunch || UserDefaults.standard.bool(forKey: "localSendOnLaunch") {
+                        localSend.start()
+                    }
                     await model.startIfNeeded()
                 }
         }
@@ -29,6 +37,7 @@ struct STJMediaViewerApp: App {
             SettingsView()
                 .environmentObject(settings)
                 .environmentObject(model)
+                .environmentObject(localSend)
         }
     }
 }

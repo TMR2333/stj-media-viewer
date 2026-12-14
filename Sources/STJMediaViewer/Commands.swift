@@ -45,6 +45,10 @@ struct AppCommands: Commands {
                 model.presentCardImport()
             }
             .keyboardShortcut("c", modifiers: [.command, .control])
+            Button("局域网互传…") {
+                model.presentLocalSend()
+            }
+            .keyboardShortcut("l", modifiers: [.command, .control])
             Divider()
             Button("重新扫描当前目录") {
                 model.rescanCurrentDirectory()
@@ -134,6 +138,10 @@ struct AppCommands: Commands {
         }
 
         CommandMenu("素材") {
+            Button("发送所选到局域网设备…") { model.presentLocalSend() }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(model.selection.isEmpty)
+            Divider()
             Button("AI 打标所选…") { model.aiTagSelection() }
                 .keyboardShortcut("a", modifiers: [.command, .option])
                 .disabled(model.selection.isEmpty || model.isAITagging)

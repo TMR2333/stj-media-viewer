@@ -397,6 +397,8 @@ final class LibraryModel: ObservableObject {
     @Published var cloudSyncSummary: String?
     @Published var cloudDiagnostics: [DiagnosticStep]?
     @Published var isCloudAlbumPresented = false
+    /// 局域网互传面板是否显示。
+    @Published var showsLocalSend = false
     @Published var showsSoundLibrary = false
     /// 以图搜图页面是否显示。
     @Published var showsVisualSearch = false
@@ -1060,6 +1062,12 @@ final class LibraryModel: ObservableObject {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 self.presentCloudAlbum()
+            }
+        }
+        if defaults.bool(forKey: "localSendOnLaunch") {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                self.presentLocalSend()
             }
         }
         if let text = defaults.string(forKey: "searchTextOnLaunch"), !text.isEmpty {
@@ -2599,6 +2607,46 @@ final class LibraryModel: ObservableObject {
             }
         }
     }
+    // MARK: - 局域网互传（LocalSend 兼容）
+
+    func presentLocalSend() {
+        showsLocalSend = true
+        AppLog.breadcrumb("打开局域网互传面板")
+    }
+
+    /// 接收到的文件：复制进当前素材库并重扫，或建成临时素材库。
+    func importLocalSendFiles(_ request: LocalSendService.ImportRequest) {
+        Task { @MainActor in
+            await importReceivedFiles(request.files, peerAlias: request.peerAlias, destination: request.destination)
+        }
+    }
+
+    private func importReceivedFiles(_ urls: [URL],
+                                     peerAlias: String,
+                                     destination: LocalSendService.Destination) async {
+        guard !urls.isEmpty else { return }
+        let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short)
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: ".")
+        let safeAlias = peerAlias.isEmpty ? "对方设备" : peerAlias
+        switch destination {
+        case .library:
+            guard let directory = openedDirectory else {
+                presentedError = "当前没有打开的素材库，文件已暂存在接收收件箱"
+                return
+            }
+            let subfolder = "局域网导入/\(safeAlias)-\(stamp)"
+            let copied = copyCardFiles(urls, to: directory, subfolder: subfolder)
+            showStatus("已接收 \(copied) 个文件到「\(safeAlias)」文件夹")
+            AppLog.breadcrumb("局域网接收：\(copied) 个文件 → \(directory.path)/\(subfolder)")
+            await reloadNow(reason: "局域网接收")
+        case .temporary:
+            let source = urls[0].deletingLastPathComponent()
+            await createTemporaryLibrary(from: source, title: "局域网 · \(safeAlias)")
+            AppLog.breadcrumb("局域网接收：建成临时素材库「局域网 · \(safeAlias)」")
+        }
+    }
+
     // MARK: - 存储卡导入 / 拖入文件夹
 
     /// 打开「导卡」面板（侧栏工具或菜单触发）。

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var model: LibraryModel
+    @EnvironmentObject private var localSend: LocalSendService
     @ObservedObject private var settings = SettingsStore.shared
 
     @State private var apiKeyInput = ""
@@ -31,6 +32,9 @@ struct SettingsView: View {
             aiTab
                 .tabItem { Label("AI", systemImage: "sparkles") }
                 .tag("ai")
+            localSendTab
+                .tabItem { Label("局域网", systemImage: "antenna.radiowaves.left.and.right") }
+                .tag("localsend")
             cloudTab
                 .tabItem { Label("云同步", systemImage: "cloud") }
                 .tag("cloud")
@@ -55,6 +59,15 @@ struct SettingsView: View {
             }
             #endif
         }
+    }
+
+    // MARK: 局域网互传
+
+    private var localSendTab: some View {
+        Form {
+            LocalSendSettingsForm(service: localSend, settings: settings)
+        }
+        .formStyle(.grouped)
     }
 
     // MARK: 通用

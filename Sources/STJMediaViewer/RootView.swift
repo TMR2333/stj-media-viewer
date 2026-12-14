@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct RootView: View {
     @EnvironmentObject private var model: LibraryModel
     @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var localSend: LocalSendService
     @Environment(\.openSettings) private var openSettings
 
     private var inspectorBinding: Binding<Bool> {
@@ -88,6 +89,10 @@ struct RootView: View {
         }
         .sheet(isPresented: $model.showsCardImport) {
             CardImportSheet()
+                .environmentObject(model)
+        }
+        .sheet(isPresented: $model.showsLocalSend) {
+            LocalSendSheet(service: localSend, settings: settings)
                 .environmentObject(model)
         }
         .alert("删除临时素材库？", isPresented: Binding(

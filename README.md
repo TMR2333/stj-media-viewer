@@ -6,13 +6,19 @@
 - **源码位置**：本目录是主项目 [stj-media-viewer](https://gitcode.com/TMR2333/stj-media-viewer) 的 **`macos` 分支**（含 `ios/` 移动端）；原独立仓库 `stj-media-viewer-macos` 的源码历史、标签与全部发行版已并入本仓库（仅作只读存档）
 - 语言/UI：Swift 6 + SwiftUI，少量 AppKit（打开面板、Finder、QuickLook 面板、键盘事件）
 - 最低系统：macOS 14 Sonoma / iPadOS·iOS 17；macOS 26 起自动启用 Liquid Glass 材质
-- 版本：macOS **1.46.1**、iPadOS / iOS **0.3.1**
+- 版本：macOS **1.47.0**、iPadOS / iOS **0.3.1**
 - 发行版：[**四端统一发行版 `v1.37.5`**](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)（Windows / macOS / iPadOS / Android 安装包在同一页，附各端说明与校验值）
 - 文档：[实施说明](docs/macos-port.md) · [开发计划](PLAN.md) · [更新日志](CHANGELOG.md) · [移动端范围](docs/mobile-scope.md)
 
+## 局域网互传（兼容 LocalSend）
+
+「文件 → 局域网互传…」（⌃⌘L）可以把选中素材直接发给同一 Wi-Fi 下的手机/平板（对方用 [LocalSend](https://localsend.org) 即可接收），
+对方发来的照片/视频也能一键收进当前素材库或临时素材库；发送时自动附带同名 `.xmp`，RAW+JPG 配对会连同 JPG 一起发。
+支持设备名、端口、HTTPS、自动接收、接收去向、PIN 等基础设置。协议实现与合规说明见 [docs/localsend.md](docs/localsend.md)。
+
 ## 下载
 
-**🆕 macOS 最新：[`v1.46.1-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.46.1-macos)**（素材库改「导入制」＋读卡器导卡（⌃⌘C）＋临时素材库＋预览浮层捏合缩放与图标起落动画；1.46.1 修复滚动掉帧、快速开关预览残影、空格被搜索框吞掉）
+**🆕 macOS 最新：[`v1.47.0-macos`](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.47.0-macos)**（局域网互传：兼容 LocalSend 收发、接收自动入库或进临时库、发送自动带 XMP；另含 1.46.x 的预览浮层缩放动画、临时素材库、音效库波形提速等）
 **⭐ 四端统一发行版：[`v1.37.5` — STJ Media Viewer 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5)**
 （GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.37.5>）
 一个页面拿全部安装包：Windows 安装版/免安装版、macOS dmg、iPadOS/iOS IPA、Android APK，附安装说明与 SHA-256。
@@ -20,7 +26,7 @@
 | 平台 | 版本 | 文件 |
 | --- | --- | --- |
 | Windows 10/11（WinUI 3） | `1.37.5` | `STJMediaViewer-1.37.5-Setup.exe`（安装版）/ `STJMediaViewer-1.37.5-portable.exe`（免安装） |
-| macOS 14+（Universal，Apple Silicon + Intel） | `1.46.1` | `STJMediaViewer-1.46.1-macos-arm64-x86_64.dmg`（统一版 `v1.43.0` 内是 1.43.0，最新见 `v1.46.1-macos`） |
+| macOS 14+（Universal，Apple Silicon + Intel） | `1.47.0` | `STJMediaViewer-1.47.0-macos-arm64-x86_64.dmg`（最新版见 `v1.47.0-macos`） |
 | iPadOS / iOS 17+ | `0.3.1` | `STJMobile-0.3.1-unsigned.ipa`（未签名，需自行重签安装） |
 | Android 8+ | `0.6.2` | `STJMediaViewer-Android-0.6.2.apk` |
 
@@ -77,6 +83,7 @@
 | 导卡面板（存储卡导入） | 临时素材库（橙色标签） |
 | --- | --- |
 | ![导卡面板](shots/workspace-card-import.png) | ![临时素材库](shots/workspace-temporary-library.png) |
+| ![局域网互传](shots/localsend-light.png) | ![接收确认](shots/localsend-incoming-dark.png) |
 
 | 预览浮层（空格打开，触控板捏合缩放） |
 | --- |

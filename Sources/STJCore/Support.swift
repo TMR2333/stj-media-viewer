@@ -249,6 +249,33 @@ public final class SettingsStore: ObservableObject {
     @Published public var reverseGeocodeEnabled: Bool {
         didSet { defaults.set(reverseGeocodeEnabled, forKey: Keys.reverseGeocodeEnabled) }
     }
+    /// 局域网互传（LocalSend 协议兼容）设置。
+    @Published public var localSendAlias: String {
+        didSet { defaults.set(localSendAlias, forKey: Keys.localSendAlias) }
+    }
+    @Published public var localSendPort: Int {
+        didSet { defaults.set(localSendPort, forKey: Keys.localSendPort) }
+    }
+    @Published public var localSendUseHTTPS: Bool {
+        didSet { defaults.set(localSendUseHTTPS, forKey: Keys.localSendUseHTTPS) }
+    }
+    @Published public var localSendAutoAccept: Bool {
+        didSet { defaults.set(localSendAutoAccept, forKey: Keys.localSendAutoAccept) }
+    }
+    @Published public var localSendPIN: String {
+        didSet { defaults.set(localSendPIN, forKey: Keys.localSendPIN) }
+    }
+    @Published public var localSendPINEnable: Bool {
+        didSet { defaults.set(localSendPINEnable, forKey: Keys.localSendPINEnable) }
+    }
+    /// 接收文件默认去向：library（当前素材库）/ temporary（临时素材库）。
+    @Published public var localSendDestinationRaw: String {
+        didSet { defaults.set(localSendDestinationRaw, forKey: Keys.localSendDestination) }
+    }
+    /// 启动软件时自动开启局域网互传。
+    @Published public var localSendStartOnLaunch: Bool {
+        didSet { defaults.set(localSendStartOnLaunch, forKey: Keys.localSendStartOnLaunch) }
+    }
     /// 是否完成首次引导。
     @Published public var hasCompletedOnboarding: Bool {
         didSet { defaults.set(hasCompletedOnboarding, forKey: Keys.onboardingDone) }
@@ -278,6 +305,16 @@ public final class SettingsStore: ObservableObject {
         static let watermarkIncludesCamera = "watermarkIncludesCamera"
         static let reverseGeocodeEnabled = "reverseGeocodeEnabled"
         static let onboardingDone = "hasCompletedOnboarding"
+        static let processingPresets = "processingPresets"
+        static let updateLastChecked = "updateLastChecked"
+        static let localSendAlias = "localSendAlias"
+        static let localSendPort = "localSendPort"
+        static let localSendUseHTTPS = "localSendUseHTTPS"
+        static let localSendAutoAccept = "localSendAutoAccept"
+        static let localSendPIN = "localSendPIN"
+        static let localSendPINEnable = "localSendPINEnable"
+        static let localSendDestination = "localSendDestination"
+        static let localSendStartOnLaunch = "localSendStartOnLaunch"
         static let apiKeyAccount = "ai.apiKey"
         static let webdavPasswordAccount = "webdav.password"
     }
@@ -317,6 +354,18 @@ public final class SettingsStore: ObservableObject {
         self.watermarkOpacity = defaults.object(forKey: Keys.watermarkOpacity) as? Double ?? 0.75
         self.watermarkIncludesCameraModel = defaults.object(forKey: Keys.watermarkIncludesCamera) as? Bool ?? false
         self.reverseGeocodeEnabled = defaults.object(forKey: Keys.reverseGeocodeEnabled) as? Bool ?? true
+        self.localSendAlias = defaults.string(forKey: Keys.localSendAlias) ?? ""
+        self.localSendPort = defaults.object(forKey: Keys.localSendPort) as? Int ?? Int(LocalSendPaths.defaultPort)
+        self.localSendUseHTTPS = defaults.object(forKey: Keys.localSendUseHTTPS) == nil
+            ? false : defaults.bool(forKey: Keys.localSendUseHTTPS)
+        self.localSendAutoAccept = defaults.object(forKey: Keys.localSendAutoAccept) == nil
+            ? false : defaults.bool(forKey: Keys.localSendAutoAccept)
+        self.localSendPIN = defaults.string(forKey: Keys.localSendPIN) ?? ""
+        self.localSendPINEnable = defaults.object(forKey: Keys.localSendPINEnable) == nil
+            ? false : defaults.bool(forKey: Keys.localSendPINEnable)
+        self.localSendDestinationRaw = defaults.string(forKey: Keys.localSendDestination) ?? "library"
+        self.localSendStartOnLaunch = defaults.object(forKey: Keys.localSendStartOnLaunch) == nil
+            ? false : defaults.bool(forKey: Keys.localSendStartOnLaunch)
         self.hasCompletedOnboarding = defaults.bool(forKey: Keys.onboardingDone)
         #if DEBUG
         // 调试构建不主动读取钥匙串：自动化运行时无人点击系统授权弹窗。

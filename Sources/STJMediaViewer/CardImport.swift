@@ -78,6 +78,7 @@ struct CardMediaItem: Identifiable, Hashable {
 /// 「导卡」面板：插入存储卡后快速预览并选择要导入的素材。
 struct CardImportSheet: View {
     @EnvironmentObject private var model: LibraryModel
+    @EnvironmentObject private var localSend: LocalSendService
     @ObservedObject private var monitor = CardMonitor.shared
     @Environment(\.dismiss) private var dismiss
 
@@ -149,6 +150,16 @@ struct CardImportSheet: View {
             }
             .buttonStyle(.plain)
             .help("重新扫描存储卡")
+            Button {
+                dismiss()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    model.presentLocalSend()
+                }
+            } label: {
+                Label("局域网导入…", systemImage: "antenna.radiowaves.left.and.right")
+            }
+            .controlSize(.small)
+            .help("通过局域网从 LocalSend 或另一台 Mac/手机接收素材")
         }
         .padding(16)
     }
