@@ -26,6 +26,10 @@ final class SoundLibraryModel: ObservableObject {
     @Published private(set) var sections: [Section] = []
     @Published var searchText = ""
     @Published var selectedID: String?
+    /// 框选/⌘点击的多选集（选中状态与「正在试听」分开，方便拖动多个文件）。
+    @Published var selection: Set<String> = []
+    /// 卡片矩形（全局坐标），供框选命中计算。
+    @Published var cardFrames: [String: CGRect] = [:]
     @Published private(set) var isLoading = false
     @Published private(set) var totalCount = 0
 
@@ -82,6 +86,52 @@ final class SoundLibraryModel: ObservableObject {
         allRows.first { $0.id == id }
     }
 
+    func updateCardFrames(_ frames: [String: CGRect]) {
+        guard frames != cardFrames else { return }
+        cardFrames = frames
+    }
+
+    /// 点击卡片：默认单选并设为当前素材；⌘ 切换多选；⇧ 在当前目录内连选。
+    func handleTap(_ row: SoundRow, modifiers: NSEvent.ModifierFlags) {
+        if modifiers.contains(.command) {
+            if selection.contains(row.id) {
+                selection.remove(row.id)
+            } else {
+                selection.insert(row.id)
+            }
+            selectedID = selection.contains(row.id) ? row.id : selection.first
+        } else if modifiers.contains(.shift),
+                  let anchor = selectedID ?? selection.first,
+                  let section = sections.first(where: { $0.rows.contains(where: { $0.id == anchor }) }),
+                  let from = section.rows.firstIndex(where: { $0.id == anchor }),
+                  let to = section.rows.firstIndex(where: { $0.id == row.id }) {
+            let range = from <= to ? from...to : to...from
+            selection = Set(section.rows[range].map(\.id))
+            selectedID = row.id
+        } else {
+            selection = [row.id]
+            selectedID = row.id
+        }
+    }
+
+    /// 拖拽要带走的文件：拖动的是已选素材时带走整个多选，否则只带当前这张。
+    func dragURLs(for row: SoundRow) -> [URL] {
+        if selection.contains(row.id), selection.count > 1 {
+            return allRows.filter { selection.contains($0.id) }.map(\.asset.fileURL)
+        }
+        return [row.asset.fileURL]
+    }
+
+    func setSelection(_ ids: Set<String>) {
+        guard ids != selection else { return }
+        selection = ids
+        if let id = selectedID, !ids.contains(id) {
+            selectedID = ids.first
+        } else if selectedID == nil {
+            selectedID = ids.first
+        }
+    }
+
     func toggle(_ row: SoundRow) {
         selectedID = row.id
         AudioPreviewPlayer.shared.toggle(row.asset.fileURL,
@@ -131,6 +181,10 @@ struct SoundLibraryView: View {
     @StateObject private var sound = SoundLibraryModel()
     @ObservedObject private var player = AudioPreviewPlayer.shared
     @State private var spaceKeyMonitor: Any?
+    @State private var marqueeStart: CGPoint?
+    @State private var marqueeRect: CGRect?
+    @State private var marqueeBase: Set<String> = []
+    @State private var marqueeAdditive = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -226,42 +280,101 @@ struct SoundLibraryView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16, pinnedViews: [.sectionHeaders]) {
-                    ForEach(sound.sections) { section in
-                        Section {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 216, maximum: 268), spacing: 12, alignment: .top)],
-                                      alignment: .leading,
-                                      spacing: 12) {
-                                ForEach(section.rows) { row in
-                                    SoundBlockCard(row: row,
-                                                   isSelected: sound.selectedID == row.id,
-                                                   isCurrent: player.currentURL == row.asset.fileURL,
-                                                   progress: player.currentURL == row.asset.fileURL ? player.progress : 0,
-                                                   isPlaying: player.isPlaying(row.asset.fileURL),
-                                                   onPlayPause: { sound.toggle(row) },
-                                                   onSeek: { fraction in sound.seek(row, to: fraction) })
-                                    .onTapGesture(count: 2) { sound.revealInLibrary(row) }
-                                    .contextMenu {
-                                        Button("试听 / 暂停") { sound.toggle(row) }
-                                        Button("在素材库中显示") { sound.revealInLibrary(row) }
-                                        Divider()
-                                        Button("在 Finder 中显示") {
-                                            NSWorkspace.shared.activateFileViewerSelecting([row.asset.fileURL])
-                                        }
+            ZStack(alignment: .topLeading) {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 16, pinnedViews: [.sectionHeaders]) {
+                        ForEach(sound.sections) { section in
+                            Section {
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 216, maximum: 268), spacing: 12, alignment: .top)],
+                                          alignment: .leading,
+                                          spacing: 12) {
+                                    ForEach(section.rows) { row in
+                                        SoundCardCell(sound: sound,
+                                                      row: row,
+                                                      onTap: { sound.handleTap(row, modifiers: NSEvent.modifierFlags) },
+                                                      dragURLs: { sound.dragURLs(for: row) },
+                                                      reveal: { sound.revealInLibrary(row) })
                                     }
                                 }
+                                .padding(.horizontal, 14)
+                                .padding(.bottom, 6)
+                            } header: {
+                                sectionHeader(section)
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.bottom, 6)
-                        } header: {
-                            sectionHeader(section)
                         }
                     }
+                    .padding(.vertical, 4)
                 }
-                .padding(.vertical, 4)
+                .scrollContentBackground(.hidden)
+                .background(marqueeSurface)
+                .onPreferenceChange(CardFramePreferenceKey.self) { frames in
+                    sound.updateCardFrames(frames)
+                }
+                marqueeOverlay
             }
-            .scrollContentBackground(.hidden)
+        }
+    }
+
+    /// 框选（橡皮筋）：在卡片间隙或空白处按下拖动即可实时多选。
+    private var marqueeSurface: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if marqueeStart == nil {
+                            marqueeStart = value.startLocation
+                            marqueeBase = NSEvent.modifierFlags.contains(.shift)
+                                || NSEvent.modifierFlags.contains(.command) ? sound.selection : []
+                            marqueeAdditive = NSEvent.modifierFlags.contains(.shift)
+                                || NSEvent.modifierFlags.contains(.command)
+                        }
+                        guard let start = marqueeStart else { return }
+                        let rect = MarqueeGeometry.rect(from: start, to: value.location)
+                        marqueeRect = rect
+                        guard !MarqueeGeometry.isClick(rect) else { return }
+                        let hits = MarqueeGeometry.selection(in: rect,
+                                                             frames: sound.cardFrames,
+                                                             current: marqueeBase,
+                                                             shift: marqueeAdditive,
+                                                             command: false)
+                        sound.setSelection(hits)
+                    }
+                    .onEnded { value in
+                        defer {
+                            marqueeStart = nil
+                            marqueeRect = nil
+                            marqueeBase = []
+                            marqueeAdditive = false
+                        }
+                        guard let start = marqueeStart else { return }
+                        let rect = MarqueeGeometry.rect(from: start, to: value.location)
+                        guard !MarqueeGeometry.isClick(rect) else {
+                            sound.setSelection([])
+                            return
+                        }
+                        let hits = MarqueeGeometry.selection(in: rect,
+                                                             frames: sound.cardFrames,
+                                                             current: marqueeBase,
+                                                             shift: marqueeAdditive,
+                                                             command: false)
+                        sound.setSelection(hits)
+                    }
+            )
+    }
+
+    @ViewBuilder
+    private var marqueeOverlay: some View {
+        if let rect = marqueeRect, !MarqueeGeometry.isClick(rect) {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(Color.accentColor.opacity(0.12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .strokeBorder(Color.accentColor, lineWidth: 1)
+                )
+                .frame(width: rect.width, height: rect.height)
+                .position(x: rect.midX, y: rect.midY)
+                .allowsHitTesting(false)
         }
     }
 
@@ -331,6 +444,56 @@ struct SoundLibraryView: View {
     }
 }
 
+// MARK: - 音效卡片单元：选中、双击定位到素材库、右键菜单与「拖动标题拖出文件」
+
+private struct SoundCardCell: View {
+    @ObservedObject var sound: SoundLibraryModel
+    @ObservedObject private var player = AudioPreviewPlayer.shared
+    let row: SoundLibraryModel.SoundRow
+    let onTap: () -> Void
+    let dragURLs: () -> [URL]
+    let reveal: () -> Void
+    @StateObject private var dragAnchor = CardDragAnchor()
+
+    var body: some View {
+        SoundBlockCard(row: row,
+                       isSelected: sound.selection.contains(row.id),
+                       isCurrent: player.currentURL == row.asset.fileURL,
+                       progress: player.currentURL == row.asset.fileURL ? player.progress : 0,
+                       isPlaying: player.isPlaying(row.asset.fileURL),
+                       onTap: onTap,
+                       onDragStart: { dragAnchor.begin(urls: dragURLs()) },
+                       onPlayPause: { sound.toggle(row) },
+                       onSeek: { fraction in sound.seek(row, to: fraction) })
+            .background(CardDragAnchorView(anchor: dragAnchor))
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .preference(key: CardFramePreferenceKey.self,
+                                    value: [row.id: proxy.frame(in: .global)])
+                }
+            )
+            .onTapGesture(count: 2) { reveal() }
+            .onTapGesture { onTap() }
+            .contextMenu {
+                if sound.selection.count > 1, sound.selection.contains(row.id) {
+                    Button("在素材库中显示所选（\(sound.selection.count) 个）") {
+                        for id in sound.selection {
+                            if let item = sound.row(for: id) { sound.revealInLibrary(item) }
+                        }
+                    }
+                } else {
+                    Button("在素材库中显示") { reveal() }
+                }
+                Button("试听 / 暂停") { sound.toggle(row) }
+                Divider()
+                Button("在 Finder 中显示") {
+                    NSWorkspace.shared.activateFileViewerSelecting([row.asset.fileURL])
+                }
+            }
+    }
+}
+
 // MARK: - 素材块卡片：波形区固定高度并统一对齐（含端点刻度与可拖动播放头）
 
 private struct SoundBlockCard: View {
@@ -339,6 +502,8 @@ private struct SoundBlockCard: View {
     let isCurrent: Bool
     let progress: Double
     let isPlaying: Bool
+    let onTap: () -> Void
+    let onDragStart: () -> Void
     let onPlayPause: () -> Void
     let onSeek: (Double) -> Void
 
@@ -353,24 +518,32 @@ private struct SoundBlockCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             timeline
-            // 名称与元数据固定两行：不同卡片的波形区高度一致，名称行也对齐。
-            Text(row.name)
-                .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 6) {
-                Text(row.durationText)
-                    .font(.system(size: 9.5, design: .monospaced))
-                Text(row.asset.formatCode.uppercased())
-                    .font(.system(size: 9))
-                Spacer(minLength: 0)
-                if let size = row.asset.sizeBytes as Int64?, size > 0 {
-                    Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+            // 名称与元数据固定两行：不同卡片的波形区高度一致，名称行也对齐；
+            // 在这块「标题区」按下拖动即可把文件拖出到 Finder（与网格视图一致）。
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.name)
+                    .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    Text(row.durationText)
+                        .font(.system(size: 9.5, design: .monospaced))
+                    Text(row.asset.formatCode.uppercased())
                         .font(.system(size: 9))
+                    Spacer(minLength: 0)
+                    if let size = row.asset.sizeBytes as Int64?, size > 0 {
+                        Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+                            .font(.system(size: 9))
+                    }
                 }
+                .foregroundStyle(.secondary)
             }
-            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { _ in onDragStart() }
+            )
         }
         .padding(8)
         .background(

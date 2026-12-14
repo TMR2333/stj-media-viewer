@@ -1582,6 +1582,8 @@ final class LibraryModel: ObservableObject {
     }
 
     func toggleQuickLook() {
+        // 音效库/画面搜索页有自己的空格行为，不要弹出素材预览。
+        guard !showsSoundLibrary, !showsVisualSearch else { return }
         if previewAssetID != nil {
             requestPreviewClose()
             return

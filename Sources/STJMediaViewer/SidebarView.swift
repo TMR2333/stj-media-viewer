@@ -107,15 +107,14 @@ struct SidebarView: View {
                                     .padding(.vertical, 1.5)
                                     .background(Capsule().fill(Color.orange.opacity(0.18)))
                             }
-                            .padding(.vertical, 3)
-                            .padding(.horizontal, 2)
                             .contentShape(Rectangle())
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color.orange.opacity(model.activeTabID == tab.id ? 0.18 : 0.07))
-                            )
                         }
                         .buttonStyle(.plain)
+                        .listRowBackground(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(Color.orange.opacity(model.activeTabID == tab.id ? 0.18 : 0.06))
+                                .padding(.vertical, 1)
+                        )
                         .contextMenu {
                             Button("导入到当前素材库") {
                                 model.importTemporaryLibraryToCurrentLibrary(tab)

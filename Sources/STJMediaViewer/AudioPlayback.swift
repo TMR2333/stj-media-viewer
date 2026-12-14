@@ -147,6 +147,57 @@ final class AudioPreviewPlayer: NSObject, ObservableObject {
     }
 }
 
+// MARK: - 波形加载器
+
+/// 波形生成调度：限制同时解码的音频数量（十几张卡片同时整段解码会抢满 CPU，
+/// 界面看起来就是「一直转圈」），并把峰值落盘缓存，二次打开音效库直接命中。
+@MainActor
+final class WaveformLoader {
+    static let shared = WaveformLoader()
+
+    private let limit = 3
+    private var running = 0
+    private var queue: [CheckedContinuation<Void, Never>] = []
+    private var cache: [String: CGImage] = [:]
+
+    var cacheDirectory: URL {
+        WorkspacePaths.directory.appendingPathComponent("Cache", isDirectory: true)
+    }
+
+    func image(for url: URL) async -> CGImage? {
+        if let cached = cache[url.path] { return cached }
+        await acquire()
+        defer { release() }
+        let cacheDirectory = self.cacheDirectory
+        let generated = await Task.detached(priority: .utility) {
+            AudioSupport.waveformImage(for: url,
+                                       buckets: 120,
+                                       size: CGSize(width: 560, height: 200),
+                                       cacheDirectory: cacheDirectory)
+        }.value
+        if let generated { cache[url.path] = generated }
+        return generated
+    }
+
+    private func acquire() async {
+        if running < limit {
+            running += 1
+            return
+        }
+        await withCheckedContinuation { continuation in
+            queue.append(continuation)
+        }
+    }
+
+    private func release() {
+        if queue.isEmpty {
+            running -= 1
+        } else {
+            queue.removeFirst().resume()
+        }
+    }
+}
+
 // MARK: - 波形视图
 
 /// 音频波形缩略图：后台线程生成，成功后显示；生成失败时回退为波形图标。
@@ -176,9 +227,7 @@ struct AudioWaveformView: View {
             // 波形图按模板图渲染：形状来自 alpha，颜色交给 foregroundStyle，
             // 这样浅色/深色外观都能自动适配（不能把 SwiftUI 的 .secondary 转成 CGColor，
             // 层级样式在 CGColor 下解析不可靠，浅色外观会变成白色而看不见）。
-            let result = await Task.detached(priority: .utility) {
-                AudioSupport.waveformImage(for: url)
-            }.value
+            let result = await WaveformLoader.shared.image(for: url)
             if Task.isCancelled { return }
             image = result
             failed = result == nil

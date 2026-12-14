@@ -107,6 +107,8 @@ final class KeyMonitor {
 
         switch event.keyCode {
         case 49: // 空格
+            // 音效库页里空格是「播放/暂停试听」，不弹 Quick Look 预览。
+            if model.showsSoundLibrary || model.showsVisualSearch { return event }
             model.toggleQuickLook()
             return nil
         case 36, 76: // 回车 / 小键盘回车：Windows 是内置预览，外部打开走菜单 ⌘↩
