@@ -44,6 +44,7 @@ public sealed class MediaTabItem : System.ComponentModel.INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new(nameof(IsActive)));
             PropertyChanged?.Invoke(this, new(nameof(ActiveVisibility)));
             PropertyChanged?.Invoke(this, new(nameof(ActiveBackground)));
+            PropertyChanged?.Invoke(this, new(nameof(TabSurface)));
         }
     }
 
@@ -96,12 +97,52 @@ public sealed class MediaTabItem : System.ComponentModel.INotifyPropertyChanged
     }
 
     public LibraryViewModel.LibraryViewState State { get; set; } = null!;
+
+    private string? _tempLibraryId;
+
+    /// <summary>临时素材库根 id（非空 = 这张标签页是导卡临时库，用暖色区分）。</summary>
+    public string? TempLibraryId
+    {
+        get => _tempLibraryId;
+        set
+        {
+            _tempLibraryId = value;
+            PropertyChanged?.Invoke(this, new(nameof(TempLibraryId)));
+            PropertyChanged?.Invoke(this, new(nameof(IsTemp)));
+            PropertyChanged?.Invoke(this, new(nameof(TempVisibility)));
+            PropertyChanged?.Invoke(this, new(nameof(TabSurface)));
+        }
+    }
+
+    public bool IsTemp => !string.IsNullOrWhiteSpace(_tempLibraryId);
+
+    public Microsoft.UI.Xaml.Visibility TempVisibility =>
+        IsTemp ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    /// <summary>标签页底色：临时库用暖橙色（选中更深），普通标签页沿用强调色浅底 / 控件底色。</summary>
+    public Microsoft.UI.Xaml.Media.Brush TabSurface
+    {
+        get
+        {
+            if (IsTemp)
+            {
+                var alpha = _isActive ? (byte)0x4D : (byte)0x1F;
+                return new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                    Windows.UI.Color.FromArgb(alpha, 0xFF, 0x9E, 0x2C));
+            }
+            return ActiveBackground;
+        }
+    }
 }
 
 public sealed partial class LibraryPage : Page
 {
     private static string _density = "medium";
     private static bool _inspectorVisible = true;
+
+    /// <summary>跨页请求：素材库页初始化时打开某个临时库标签页（ShellPage.OpenTempLibrary 设置）。</summary>
+    internal static string? PendingTempLibraryId;
+    internal static string? PendingTempLibraryTitle;
 
     private bool _eventsAttached;
     private bool _initializedOnce;
@@ -175,10 +216,29 @@ public sealed partial class LibraryPage : Page
         PageLayout.FadeIn(AssetList, 180);
     }
 
+    /// <summary>截图验收用：建一个空临时素材库并打开它的标签页。</summary>
+    private async Task DemoTempTabAsync()
+    {
+        try
+        {
+            await Task.Delay(1500);
+            var info = await AppServices.TempLibraries.CreateAsync();
+            OpenTempLibraryTab(info.Id, info.Name);
+            Log.Info($"[demo] temp tab opened {info.Id} items={ViewModel.Items.Count} visible={ImportTempButton.Visibility}");
+            AppEvents.SetStatus($"临时库标签页：{info.Name}（{info.RootPath}）");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("[demo] temp tab failed", ex);
+        }
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (Environment.GetEnvironmentVariable("STJ_DEMO_ORIGIN_FILTER") == "1")
             _ = DemoOriginAsync();
+        if (Environment.GetEnvironmentVariable("STJ_DEMO_TEMP_TAB") == "1")
+            _ = DemoTempTabAsync();
 
         AttachEvents();
         InitializeTabsIfNeeded();
@@ -910,6 +970,124 @@ public sealed partial class LibraryPage : Page
         tab.IsActive = true;
         _activeTab = tab;
         RefreshCloseButtons();
+
+        var pendingId = PendingTempLibraryId;
+        var pendingTitle = PendingTempLibraryTitle;
+        PendingTempLibraryId = null;
+        PendingTempLibraryTitle = null;
+        if (!string.IsNullOrWhiteSpace(pendingId))
+            OpenTempLibraryTab(pendingId!, string.IsNullOrWhiteSpace(pendingTitle) ? "临时库" : pendingTitle!);
+    }
+
+    /// <summary>打开（或激活）一个临时素材库标签页。</summary>
+    public void OpenTempLibraryTab(string tempLibraryId, string title)
+    {
+        var existing = Tabs.FirstOrDefault(t =>
+            string.Equals(t.TempLibraryId, tempLibraryId, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            ActivateTab(existing);
+            return;
+        }
+
+        CaptureActiveTab();
+        var tab = new MediaTabItem
+        {
+            Title = UniqueTabTitle(title),
+            FullTitle = title,
+            TempLibraryId = tempLibraryId,
+            State = CloneState(ViewModel.CaptureViewState())
+        };
+        Tabs.Add(tab);
+        RefreshCloseButtons();
+        ActivateTab(tab);
+        AppEvents.SetStatus($"已打开「{title}」：素材还在临时目录，关闭标签页时会问是否合并到素材库");
+    }
+
+    /// <summary>临时库标签页才显示「导入到素材库」按钮。</summary>
+    private void UpdateTempLibraryUi()
+    {
+        try
+        {
+            if (ImportTempButton is not null)
+                ImportTempButton.Visibility = _activeTab?.IsTemp == true
+                    ? Microsoft.UI.Xaml.Visibility.Visible
+                    : Microsoft.UI.Xaml.Visibility.Collapsed;
+        }
+        catch
+        {
+            // 控件还没加载：忽略
+        }
+    }
+
+    private async void ImportTempToLibrary_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeTab?.TempLibraryId is not { Length: > 0 } id) return;
+        var info = AppServices.TempLibraries.Find(id);
+        if (info is null) return;
+        await MergeTempLibraryAsync(info);
+    }
+
+    private bool _tempMerging;
+
+    /// <summary>把临时库的文件移动到素材库目录并重新入库；成功后解除临时库标记。</summary>
+    private async Task<bool> MergeTempLibraryAsync(TempLibraryInfo info)
+    {
+        if (_tempMerging) return false;
+        _tempMerging = true;
+        try
+        {
+            AppEvents.SetStatus("正在合并临时素材库到素材库…");
+            var report = await Task.Run(() => AppServices.TempLibraries.MergeAsync(info));
+            if (report.Error is { Length: > 0 } error)
+            {
+                AppEvents.SetError(error);
+                return false;
+            }
+
+            ViewModel.TempLibraryId = null;
+            AppEvents.SetStatus($"临时素材库已合并：移动 {report.Moved} 个文件 → {report.TargetFolder}");
+            AppEvents.RaiseLibraryContentChanged();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("[temp-lib] 合并临时库失败", ex);
+            AppEvents.SetError($"合并失败：{ex.Message}");
+            return false;
+        }
+        finally
+        {
+            _tempMerging = false;
+        }
+    }
+
+    /// <summary>关闭临时库标签页前询问：合并 / 保留 / 取消。</summary>
+    private async Task<bool> ConfirmTempTabCloseAsync(MediaTabItem tab)
+    {
+        var info = AppServices.TempLibraries.Find(tab.TempLibraryId);
+        if (info is null) return true;
+
+        var dialog = new ContentDialog
+        {
+            Title = "关闭临时素材库标签页？",
+            Content = $"「{info.Name}」的素材目前在临时目录：\n{info.RootPath}\n\n" +
+                      "合并会把文件移动到素材库目录并重新入库；保留则继续留在临时目录（之后还能再合并）。",
+            PrimaryButtonText = "合并到素材库",
+            SecondaryButtonText = "保留临时库",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.None) return false;
+        if (result == ContentDialogResult.Secondary)
+        {
+            await AppServices.TempLibraries.KeepAsync(info);
+            return true;
+        }
+        return await MergeTempLibraryAsync(info);
     }
 
     private string CurrentTabTitle()
@@ -948,6 +1126,9 @@ public sealed partial class LibraryPage : Page
     {
         foreach (var t in Tabs) t.IsActive = ReferenceEquals(t, tab);
         _activeTab = tab;
+        // 临时库标签页：查出查询要绑定的库根；主标签页为 null（自动排除临时库根）
+        ViewModel.TempLibraryId = tab.TempLibraryId;
+        UpdateTempLibraryUi();
         if (tab.State is not null)
         {
             ViewModel.ApplyViewState(tab.State);
@@ -975,12 +1156,14 @@ public sealed partial class LibraryPage : Page
         ActivateTab(tab);
     }
 
-    private void TabClose_Click(object sender, RoutedEventArgs e)
+    private async void TabClose_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not MediaTabItem tab) return;
+        if (tab.IsTemp && !await ConfirmTempTabCloseAsync(tab)) return;
         CaptureActiveTab();
         Tabs.Remove(tab);
         RefreshCloseButtons();
+        UpdateTempLibraryUi();
         if (Tabs.Count == 0)
         {
             var fresh = new MediaTabItem { Title = "所有素材" };

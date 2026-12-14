@@ -663,7 +663,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="local:MediaTabItem">
-                                    <Border Background="{ThemeResource AppSurfaceAltBrush}"
+                                    <Border Background="{x:Bind TabSurface, Mode=OneWay}"
                                             BorderBrush="{ThemeResource AppStrokeBrush}"
                                             BorderThickness="1"
                                             CornerRadius="{ThemeResource AppRadiusMedium}"
@@ -687,6 +687,10 @@
                                                         VerticalAlignment="Center"
                                                         Tapped="Tab_Tapped" Tag="{x:Bind}"
                                                         ToolTipService.ToolTip="{x:Bind FullTitle, Mode=OneWay}">
+                                                <Border Width="8" Height="8" CornerRadius="4"
+                                                        Background="#FF9E2C" VerticalAlignment="Center"
+                                                        Visibility="{x:Bind TempVisibility, Mode=OneWay}"
+                                                        ToolTipService.ToolTip="临时素材库" />
                                                 <FontIcon Glyph="&#xE8B7;" FontSize="16" VerticalAlignment="Center" />
                                                 <TextBlock Text="{x:Bind Title, Mode=OneWay}"
                                                            Style="{ThemeResource AppBodyTextStyle}"
@@ -860,6 +864,16 @@
                             <TextBlock Text="功能" Style="{ThemeResource AppBodyTextStyle}" />
                         </StackPanel>
                     </DropDownButton>
+                    <Button x:Name="ImportTempButton"
+                            Style="{ThemeResource AppToolbarButtonStyle}"
+                            Visibility="Collapsed"
+                            Click="ImportTempToLibrary_Click"
+                            ToolTipService.ToolTip="把临时素材库里的文件移动到素材库目录并重新入库">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8B5;" FontSize="16" />
+                            <TextBlock Text="导入到素材库" Style="{ThemeResource AppBodyTextStyle}" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{ThemeResource AppToolbarButtonStyle}"
                             Click="SelectAll_Click"
                             ToolTipService.ToolTip="全选当前清单（Cmd/Ctrl+A）">

@@ -44,9 +44,11 @@
             <Grid Grid.Column="0">
                 <GridView x:Name="SoundGrid"
                           ItemsSource="{x:Bind ViewModel.Sounds, Mode=OneWay}"
-                          SelectionMode="Single"
-                          CanDragItems="True"
-                          DragItemsStarting="SoundGrid_DragItemsStarting"
+                          SelectionMode="Extended"
+                          PointerPressed="SoundGrid_PointerPressed"
+                          PointerMoved="SoundGrid_PointerMoved"
+                          PointerReleased="SoundGrid_PointerReleased"
+                          PointerCaptureLost="SoundGrid_PointerCaptureLost"
                           Padding="0,2,0,2">
                     <GridView.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -59,6 +61,16 @@
                         </DataTemplate>
                     </GridView.ItemTemplate>
                 </GridView>
+
+                <!-- 框选矩形（像资源管理器那样在空白处拖出一个选择框） -->
+                <Canvas x:Name="MarqueeCanvas" IsHitTestVisible="False" Canvas.ZIndex="20">
+                    <Rectangle x:Name="MarqueeRect"
+                               Visibility="Collapsed"
+                               Fill="{ThemeResource AccentSubtleBrush}"
+                               Stroke="{ThemeResource AccentBrush}"
+                               StrokeThickness="1"
+                               RadiusX="3" RadiusY="3" />
+                </Canvas>
 
                 <TextBlock Text="添加音效文件夹后，卡片里就是一条迷你时间轴：单击选中、双击播放、拖动蓝线定位。"
                            Style="{ThemeResource AppCaptionTextStyle}"

@@ -6,6 +6,8 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using StjMediaViewer.App.Services;
 using StjMediaViewer.App.ViewModels;
+using StjMediaViewer.Core.Util;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace StjMediaViewer.App.Controls;
 
@@ -35,6 +37,10 @@ public sealed class SoundCard : UserControl
     private readonly TextBlock _duration;
     private double _progress;
     private bool _dragging;
+    // 标题拖拽（文件拖出）：只有按在标题文字上才启动，波形区域仍是点/拖播放头
+    private bool _titlePressed;
+    private bool _titleDragging;
+    private Windows.Foundation.Point _titleStart;
 
     public object? Sound
     {
@@ -135,6 +141,67 @@ public sealed class SoundCard : UserControl
         {
             if (Sound is SoundRow row) PlayRequested?.Invoke(row);
             e.Handled = true;
+        };
+
+        // 标题文字：按下后拦住 _root（不启动播放头拖动），拖动超过 4px 才启动文件拖拽，没拖动松开 = 单击选中
+        _name.PointerPressed += (_, e) =>
+        {
+            var point = e.GetCurrentPoint(_root);
+            if (!point.Properties.IsLeftButtonPressed) return;
+            _titlePressed = true;
+            _titleDragging = false;
+            _titleStart = point.Position;
+            _name.CapturePointer(e.Pointer);
+            e.Handled = true;
+        };
+        _name.PointerMoved += async (_, e) =>
+        {
+            if (!_titlePressed) return;
+            var point = e.GetCurrentPoint(_root);
+            if (!point.Properties.IsLeftButtonPressed) return;
+            e.Handled = true;
+            if (_titleDragging) return;
+            var dx = point.Position.X - _titleStart.X;
+            var dy = point.Position.Y - _titleStart.Y;
+            if (Math.Abs(dx) < 4 && Math.Abs(dy) < 4) return;
+            _titleDragging = true;
+            _titlePressed = false;
+            try
+            {
+                _name.ReleasePointerCapture(e.Pointer);
+                await _root.StartDragAsync(point);
+            }
+            catch (Exception ex) { Log.Warn("从音效标题开始拖拽失败", ex); }
+            finally { _titleDragging = false; }
+        };
+        _name.PointerReleased += (_, e) =>
+        {
+            if (!_titlePressed) return;
+            _titlePressed = false;
+            _name.ReleasePointerCapture(e.Pointer);
+            e.Handled = true;
+            // 只在“按下标题但没拖走”时当作单击选中
+            if (!_titleDragging && Sound is SoundRow row) Selected?.Invoke(row);
+        };
+        _name.PointerCaptureLost += (_, _) => _titlePressed = false;
+
+        // StartDragAsync 会在这里要数据：交出 StorageFile（用预先缓存的，取不到就取消这次拖拽）
+        _root.DragStarting += (_, args) =>
+        {
+            try
+            {
+                var row = Sound as SoundRow;
+                var file = row is null ? null : DragFileCache.Take(row.Item.FullPath);
+                if (file is null) { args.Cancel = true; return; }
+                args.Data.SetStorageItems(new[] { file });
+                args.Data.RequestedOperation = DataPackageOperation.Copy;
+                args.Data.Properties.Description = row!.Name;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("设置音效拖拽数据失败", ex);
+                args.Cancel = true;
+            }
         };
     }
 

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using StjMediaViewer.Core.Abstractions;
@@ -1500,6 +1500,21 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
     {
         var w = new Where();
         if (!string.IsNullOrWhiteSpace(q.LibraryId)) w.And("library_id = @w_lib", "@w_lib", q.LibraryId);
+
+        if (q.ExcludeLibraryIds.Count > 0)
+        {
+            var excludePrefix = w.NextInPrefix();
+            var excludeSql = new StringBuilder("library_id NOT IN (");
+            for (int i = 0; i < q.ExcludeLibraryIds.Count; i++)
+            {
+                if (i > 0) excludeSql.Append(',');
+                var name = excludePrefix + i;
+                excludeSql.Append(name);
+                w.Args.Add(new KeyValuePair<string, object?>(name, q.ExcludeLibraryIds[i]));
+            }
+            excludeSql.Append(')');
+            w.And(excludeSql.ToString());
+        }
 
         // 限定了 id 白名单时要带表名：themes_json 那一路的 json_each 也有 id 列，裸写 id 会报 ambiguous column
         if (q.Ids.Count > 0) AddIn(w, "assets.id", q.Ids.Cast<object?>().ToList());

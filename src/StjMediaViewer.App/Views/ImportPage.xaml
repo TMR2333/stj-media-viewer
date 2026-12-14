@@ -391,6 +391,14 @@
                             </Grid>
                             <TextBlock Text="默认使用当前媒体库根目录；导入的文件按下面的模板建子目录。"
                                        Style="{ThemeResource AppMicroTextStyle}" />
+                            <ToggleSwitch Header="导入到临时素材库"
+                                          OnContent="是：先放临时目录并新建彩色标签页"
+                                          OffContent="否：直接进素材库"
+                                          IsOn="{x:Bind ViewModel.UseTempLibrary, Mode=TwoWay}" />
+                            <TextBlock Text="临时素材库不会混进正式素材库；关闭它的标签页时会问你「合并到素材库」还是「保留临时库」。"
+                                       Style="{ThemeResource AppMicroTextStyle}"
+                                       Foreground="{ThemeResource TextTertiaryBrush}"
+                                       TextWrapping="Wrap" />
                         </StackPanel>
 
                         <!-- 子目录模板 -->

@@ -137,6 +137,12 @@ public sealed class AppSettings
     /// </summary>
     public bool SplitMediaKindLibraries { get; set; } = true;
 
+    /// <summary>
+    /// 导卡时创建的临时素材库（library root id → 信息）。
+    /// 主素材库视图会排除这些库根，只有临时库标签页显示；「导入到素材库」或关闭标签页选择合并时才解除。
+    /// </summary>
+    public List<TempLibraryInfo> TempLibraries { get; set; } = new();
+
     /// <summary>设备 ↔ LUT 绑定表（设备键 → LUT id）。只有命中的设备才会自动套。</summary>
     public List<DeviceLutBinding> DeviceLutBindings { get; set; } = new();
 

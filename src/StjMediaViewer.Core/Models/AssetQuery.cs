@@ -4,6 +4,12 @@ namespace StjMediaViewer.Core.Models;
 public sealed class AssetQuery
 {
     public string? LibraryId { get; set; }
+
+    /// <summary>
+    /// 排除的素材库根 id（临时素材库）：主素材库视图里不显示导卡临时库的素材，
+    /// 只有打开临时库标签页时才用 <see cref="LibraryId"/> 正向过滤。
+    /// </summary>
+    public List<string> ExcludeLibraryIds { get; set; } = new();
     /// <summary>文件名 / 关键词 / 标题 / 描述 / 地点 的模糊搜索。</summary>
     public string? Text { get; set; }
 

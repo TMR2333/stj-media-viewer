@@ -909,6 +909,42 @@ public sealed partial class LibraryViewModel : ObservableObject
         q.Text = string.IsNullOrWhiteSpace(SearchText) ? null : SearchText.Trim();
     }
 
+    private string? _tempLibraryId;
+
+    /// <summary>
+    /// 当前标签页绑定的临时素材库根 id。非空时只看这个临时库；
+    /// 为空时（主素材库视图）自动排除所有临时库根，避免导卡的临时素材混进正式素材库。
+    /// </summary>
+    public string? TempLibraryId
+    {
+        get => _tempLibraryId;
+        set
+        {
+            if (string.Equals(_tempLibraryId, value, StringComparison.Ordinal)) return;
+            _tempLibraryId = value;
+            OnPropertyChanged(nameof(TempLibraryId));
+        }
+    }
+
+    /// <summary>把临时素材库约束加到查询上：临时标签页正向取该库，主视图排除全部临时库。</summary>
+    private void ApplyTempLibraryScope(AssetQuery query)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_tempLibraryId))
+            {
+                query.LibraryId = _tempLibraryId;
+                return;
+            }
+            var excluded = AppServices.TempLibraries.ExcludedIds();
+            if (excluded.Count > 0) query.ExcludeLibraryIds.AddRange(excluded);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("应用临时素材库过滤失败", ex);
+        }
+    }
+
     public AssetQuery BuildQuery(int offset, int limit)
     {
         var q = new AssetQuery
@@ -922,6 +958,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             CollapseGroups = !ShowGroupCopies,
        };
 
+        ApplyTempLibraryScope(q);
         ApplyTextAndVisualSearch(q);
 
         if (Scope != LibraryScope.All)
@@ -995,6 +1032,7 @@ public sealed partial class LibraryViewModel : ObservableObject
     private AssetQuery BuildFacetQuery()
     {
         var query = new AssetQuery();
+        ApplyTempLibraryScope(query);
         ApplyTextAndVisualSearch(query);
         // 分库模式：分面计数也只统计当前库里的类型，避免照片库显示"视频 646"
         if (Scope != LibraryScope.All) LibraryScopeRules.Apply(query, Scope);

@@ -820,6 +820,12 @@ public sealed partial class ImportViewModel : ObservableObject
         => OnPropertyChanged(nameof(CanOpenDestination));
 
     /// <summary>执行导入：勾选状态同步回计划 → ExecuteAsync(progress) → 报告卡。</summary>
+    /// <summary>
+    /// 导入到临时素材库：仍按原目标目录的规则复制，但落到 %LOCALAPPDATA%\StjMediaViewer\TempLibraries 下的临时库根，
+    /// 不混进主素材库；导入完自动打开临时库标签页，关闭标签页时再决定是否合并。
+    /// </summary>
+    [ObservableProperty] private bool _useTempLibrary;
+
     public async Task StartImportAsync()
     {
         if (_plan is null || IsImporting || IsScanningPlan) return;
@@ -851,6 +857,26 @@ public sealed partial class ImportViewModel : ObservableObject
         var cts = new CancellationTokenSource();
         _importCts = cts;
 
+        var originalDestination = DestinationRoot;
+        TempLibraryInfo? tempInfo = null;
+        if (UseTempLibrary)
+        {
+            try
+            {
+                tempInfo = await AppServices.TempLibraries.CreateAsync(originalDestination, "", cts.Token);
+                DestinationRoot = tempInfo.RootPath;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("[import] 创建临时素材库失败", ex);
+                AppEvents.SetError($"创建临时素材库失败：{ex.Message}");
+                IsImporting = false;
+                ImportProgressVisibility = Visibility.Collapsed;
+                NotifyBusyState();
+                return;
+            }
+        }
+
         _plan.Options = BuildOptions();
         LastImportDestination = _plan.Options.DestinationRoot;
         HasReport = false;
@@ -880,8 +906,29 @@ public sealed partial class ImportViewModel : ObservableObject
                 ? $"导入完成：复制 {report.FilesCopied} 个文件（{Formatting.FileSize(report.BytesCopied)}）"
                 : $"导入完成但有异常：失败 {report.FilesFailed} / 损坏 {report.FilesCorrupted} / 缺失 {report.FilesMissing}");
 
-            // 分库模式：按类型统计并自动跳到对应库
-            if (AppServices.Settings.Current.SplitMediaKindLibraries && report.FilesCopied > 0)
+            // 临时素材库：入库到临时库根 → 打开带颜色的临时标签页（不自动跳分库）
+            if (tempInfo is not null)
+            {
+                ImportStatusText = "临时素材库入库中…";
+                try
+                {
+                    var roots = await AppServices.Library.GetLibrariesAsync(cts.Token);
+                    var tempRoot = roots.FirstOrDefault(r =>
+                        string.Equals(r.Id, tempInfo.Id, StringComparison.OrdinalIgnoreCase));
+                    if (tempRoot is not null)
+                        await AppServices.Library.ScanLibraryAsync(
+                            tempRoot, AppServices.NewScanOptions(), null, cts.Token);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("[import] 临时库扫描失败", ex);
+                }
+
+                DestinationRoot = originalDestination;
+                StjMediaViewer.App.Views.ShellPage.Current?.OpenTempLibrary(tempInfo);
+            }
+            // 分库模式：按类型统计并自动跳到对应库（临时库不跳）
+            else if (AppServices.Settings.Current.SplitMediaKindLibraries && report.FilesCopied > 0)
             {
                 int photos = 0, videos = 0;
                 foreach (var item in report.Items)

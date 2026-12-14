@@ -202,6 +202,19 @@ public sealed partial class ShellPage : Page
             });
         }
 
+        // 调试用：STJ_DEMO_MERGE_LIB=1 关闭分库模式并刷新导航（验证「拆分→合并」后素材库不再只剩照片）
+        if (Environment.GetEnvironmentVariable("STJ_DEMO_MERGE_LIB") == "1")
+        {
+            AppServices.Settings.Current.SplitMediaKindLibraries = false;
+            RefreshLibraryNavMode();
+            _ = DispatcherQueue.TryEnqueue(async () =>
+            {
+                await Task.Delay(3500);
+                var page = ContentFrame.Content as Views.LibraryPage;
+                Log.Info($"[demo] merged nav={ViewModel.SelectedNavId} scope={page?.ViewModel.Scope} count={page?.ViewModel.FilteredCount}");
+            });
+        }
+
         // 调试用：STJ_DEMO_SEARCH=<词> 预设搜索词 / STJ_DEMO_SORT=<sortKey> 预设排序（截图验收用）
         var demoSearch = Environment.GetEnvironmentVariable("STJ_DEMO_SEARCH");
         if (!string.IsNullOrEmpty(demoSearch))
@@ -474,15 +487,27 @@ public sealed partial class ShellPage : Page
     {
         ApplyLibraryNavMode();
         var current = ViewModel.SelectedNavId;
+        string? target = null;
         if (Core.Models.LibraryScopeRules.FromViewId(current) != Core.Models.LibraryScope.All &&
             !AppServices.Settings.Current.SplitMediaKindLibraries)
         {
-            SyncNavSelection("library");
+            target = "library";
         }
         else if (current is "library" && AppServices.Settings.Current.SplitMediaKindLibraries)
         {
-            SyncNavSelection(Core.Models.LibraryScopeRules.ToViewId(Core.Models.LibraryScope.Photos));
+            target = Core.Models.LibraryScopeRules.ToViewId(Core.Models.LibraryScope.Photos);
         }
+
+        if (target is null) return;
+
+        // 关键：分库切换时导航项的 Tag 是就地改写的（同一个 NavigationViewItem 对象被重新打 tag），
+        // 直接把 SelectedItem 指回"已经选中的同一项"不会触发 SelectionChanged，
+        // 于是 LibraryPage.ApplyNavScope 永远不会被调用 —— 这就是"切成合并显示后素材库只剩照片库"的原因。
+        // 所以这里必须显式走一遍导航：更新选中项 + 落到设置 + 通知页面换范围。
+        ViewModel.SelectedNavId = target;
+        PersistNavId(target);
+        SyncNavSelection(target);
+        NavigateTo(target);
     }
 
     private void SyncNavSelection(string viewId)
@@ -519,6 +544,20 @@ public sealed partial class ShellPage : Page
             SyncNavSelection(viewId);
         };
         timer.Start();
+    }
+
+    /// <summary>
+    /// 导卡完成后打开临时素材库标签页：不切库范围，标签页自己按 library_id 过滤，
+    /// 关闭时会询问是否把临时库合并进主素材库。
+    /// </summary>
+    public void OpenTempLibrary(Core.Models.TempLibraryInfo info)
+    {
+        Views.LibraryPage.PendingTempLibraryId = info.Id;
+        Views.LibraryPage.PendingTempLibraryTitle = info.Name;
+        ViewModel.SelectedNavId = "library";
+        PersistNavId("library");
+        SyncNavSelection("library");
+        NavigateTo("library");
     }
 
     private void BackToLibrary_Click(object sender, RoutedEventArgs e) => SyncNavSelection("library");
