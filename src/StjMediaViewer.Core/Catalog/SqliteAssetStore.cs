@@ -833,6 +833,9 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
             f.ByCity = GroupText("city",
                 "SELECT city, COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
                 AndWhere(w, "city IS NOT NULL AND city<>''") + " GROUP BY city", w);
+            f.ByPlace = GroupPlace(
+                "SELECT COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COUNT(DISTINCT " + Pk + ") FROM assets" + w.Sql +
+                " GROUP BY COALESCE(country,''), COALESCE(province,''), COALESCE(city,'')", w);
 
             // 多主题：主主题 + themes_json 里的附加主题一起计数（配对的两张只算一次）
             var themeSql =
@@ -1537,6 +1540,8 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
         if (q.Kinds.Count > 0) AddIn(w, "kind", q.Kinds.Cast<object?>().ToList());
         if (q.Formats.Count > 0) AddIn(w, "format_code", q.Formats.Cast<object?>().ToList());
         if (q.Devices.Count > 0) AddIn(w, "device_key", q.Devices.Cast<object?>().ToList());
+        AddInOrUnset(w, "country", q.Countries);
+        AddInOrUnset(w, "province", q.Provinces);
         AddInOrUnset(w, "city", q.Cities);
         if (q.Folders.Count > 0)
         {
@@ -1839,6 +1844,24 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
             values[value] = prev + count;
         }
         return dict;
+    }
+
+    private List<PlaceFacetRow> GroupPlace(string sql, Where w)
+    {
+        var rows = new List<PlaceFacetRow>();
+        using var cmd = _conn!.CreateCommand();
+        cmd.CommandText = sql;
+        BindArgs(cmd, w);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            var country = r.IsDBNull(0) ? "" : r.GetString(0);
+            var province = r.IsDBNull(1) ? "" : r.GetString(1);
+            var city = r.IsDBNull(2) ? "" : r.GetString(2);
+            var count = r.IsDBNull(3) ? 0 : Convert.ToInt32(r.GetValue(3));
+            if (count > 0) rows.Add(new PlaceFacetRow(country, province, city, count));
+        }
+        return rows;
     }
 
     private Dictionary<string, int> GroupText(string keyName, string sql, Where w, Func<string, string>? mapKey = null)

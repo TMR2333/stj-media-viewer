@@ -89,6 +89,21 @@ public sealed partial class OrganizeViewModel : ObservableObject
     /// <summary>「细分位置」的聚类半径（米）：范围内的算一个文件夹。</summary>
     [ObservableProperty] private double _geoRadiusMeters = 500;
 
+    /// <summary>「拍摄地点」命名时是否显示国家 / 省份 / 地区（城市）。</summary>
+    [ObservableProperty] private bool _showCountryInPlaceName = true;
+    [ObservableProperty] private bool _showProvinceInPlaceName = true;
+    [ObservableProperty] private bool _showCityInPlaceName = true;
+
+    partial void OnShowCountryInPlaceNameChanged(bool value) => OnPlaceNameFlagsChanged();
+    partial void OnShowProvinceInPlaceNameChanged(bool value) => OnPlaceNameFlagsChanged();
+    partial void OnShowCityInPlaceNameChanged(bool value) => OnPlaceNameFlagsChanged();
+
+    private void OnPlaceNameFlagsChanged()
+    {
+        ClearPlans();
+        Status = "";
+    }
+
     private static readonly double[] GeoRadiusChoices = { 200, 500, 1000, 2000, 5000 };
 
     public int GeoRadiusIndex
@@ -120,24 +135,34 @@ public sealed partial class OrganizeViewModel : ObservableObject
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+    public Visibility PlaceNameOptionsVisibility =>
+        (SelectedPrimaryIndex > 0 && DimensionAt(SelectedPrimaryIndex) == OrganizeDimension.City) ||
+        (SelectedSecondaryIndex > 0 && DimensionAt(SelectedSecondaryIndex) == OrganizeDimension.City) ||
+        (SelectedTertiaryIndex > 0 && DimensionAt(SelectedTertiaryIndex) == OrganizeDimension.City)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
     private static OrganizeDimension DimensionAt(int index) => OrganizeDimensions.All[index - 1];
 
     partial void OnSelectedPrimaryIndexChanged(int value)
     {
         OnPropertyChanged(nameof(CustomDimensionVisibility));
         OnPropertyChanged(nameof(GeoOptionsVisibility));
+        OnPropertyChanged(nameof(PlaceNameOptionsVisibility));
     }
 
     partial void OnSelectedSecondaryIndexChanged(int value)
     {
         OnPropertyChanged(nameof(CustomDimensionVisibility));
         OnPropertyChanged(nameof(GeoOptionsVisibility));
+        OnPropertyChanged(nameof(PlaceNameOptionsVisibility));
     }
 
     partial void OnSelectedTertiaryIndexChanged(int value)
     {
         OnPropertyChanged(nameof(CustomDimensionVisibility));
         OnPropertyChanged(nameof(GeoOptionsVisibility));
+        OnPropertyChanged(nameof(PlaceNameOptionsVisibility));
     }
 
     // ---------------- 状态 ----------------
@@ -203,15 +228,22 @@ public sealed partial class OrganizeViewModel : ObservableObject
     /// <summary>转移后删除已经空了的原文件夹（只删完全空的，且必须在媒体库根内）。</summary>
     [ObservableProperty] private bool _deleteEmptySourceFolders = true;
 
-    /// <summary>自定义类别单独成文件夹：有值（如 记录=卓越）的进「卓越」，没值的照常按维度分。</summary>
-    [ObservableProperty] private bool _splitCustomCategory;
+    /// <summary>排除部分素材并生成独立文件夹：所选目录（含子目录）下的素材进独立文件夹，其余照常按维度分。</summary>
+    [ObservableProperty] private bool _excludeFolderEnabled;
+    [ObservableProperty] private string _excludedFolderPath = "";
 
-    public Visibility SplitCustomDimensionVisibility =>
-        SplitCustomCategory ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ExcludedFolderVisibility =>
+        ExcludeFolderEnabled ? Visibility.Visible : Visibility.Collapsed;
 
-    partial void OnSplitCustomCategoryChanged(bool value)
+    partial void OnExcludeFolderEnabledChanged(bool value)
     {
-        OnPropertyChanged(nameof(SplitCustomDimensionVisibility));
+        OnPropertyChanged(nameof(ExcludedFolderVisibility));
+        ClearPlans();
+        Status = "";
+    }
+
+    partial void OnExcludedFolderPathChanged(string value)
+    {
         ClearPlans();
         Status = "";
     }
@@ -226,7 +258,11 @@ public sealed partial class OrganizeViewModel : ObservableObject
         RootPath = IsCloudSource ? null : (string.IsNullOrWhiteSpace(RootPath) ? null : RootPath.Trim()),
         GeoRadiusMeters = GeoRadiusMeters > 0 ? GeoRadiusMeters : 500,
         DeleteEmptySourceFolders = DeleteEmptySourceFolders,
-        SplitCustomCategoryIntoFolders = SplitCustomCategory,
+        ExcludeFolderPath = ExcludeFolderEnabled && !string.IsNullOrWhiteSpace(ExcludedFolderPath)
+            ? ExcludedFolderPath.Trim() : null,
+        IncludeCountryInPlaceName = ShowCountryInPlaceName,
+        IncludeProvinceInPlaceName = ShowProvinceInPlaceName,
+        IncludeCityInPlaceName = ShowCityInPlaceName,
         DeviceAliases = AppServices.Settings.Current.DeviceAliases,
         GeoPlaceResolver = ResolveGeoPlace,
         ConflictPolicy = SelectedConflictIndex switch
@@ -256,7 +292,6 @@ public sealed partial class OrganizeViewModel : ObservableObject
     }
 
     private bool NeedsCustom(OrganizeOptions options) =>
-        options.SplitCustomCategoryIntoFolders ||
         options.Primary == OrganizeDimension.CustomCategory ||
         options.Secondary == OrganizeDimension.CustomCategory ||
         options.Tertiary == OrganizeDimension.CustomCategory;
@@ -274,6 +309,16 @@ public sealed partial class OrganizeViewModel : ObservableObject
             if (NeedsCustom(options) && string.IsNullOrWhiteSpace(options.CustomDimensionName))
             {
                 Status = "选了「自定义类别」但没填维度名（例如：项目 / 客户 / 场地）";
+                return;
+            }
+            if (ExcludeFolderEnabled && string.IsNullOrWhiteSpace(ExcludedFolderPath))
+            {
+                Status = "已开启「排除部分素材并生成独立文件夹」，请先选择要排除的文件夹";
+                return;
+            }
+            if (ExcludeFolderEnabled && !Directory.Exists(ExcludedFolderPath))
+            {
+                Status = "要排除的文件夹不存在，请重新选择";
                 return;
             }
 

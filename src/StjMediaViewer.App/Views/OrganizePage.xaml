@@ -143,20 +143,47 @@
                                     <ComboBoxItem Content="覆盖目标文件" />
                                 </ComboBox>
                             </StackPanel>
-                            <ToggleSwitch Header="自定义类别单独成文件夹"
-                                          OnContent="单独" OffContent="不"
-                                          IsOn="{x:Bind ViewModel.SplitCustomCategory, Mode=TwoWay}"
-                                          ToolTipService.ToolTip="勾选后：素材在该自定义维度下有值（如 记录=卓越）就放进「卓越」文件夹，没值的仍按上面的维度分类" />
-                            <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.SplitCustomDimensionVisibility, Mode=OneWay}">
-                                <TextBlock Text="自定义维度名（如 记录）" Style="{ThemeResource AppMicroTextStyle}"
-                                           Foreground="{ThemeResource TextTertiaryBrush}" />
-                                <TextBox Width="180" Text="{x:Bind ViewModel.CustomDimension, Mode=TwoWay}"
-                                         PlaceholderText="记录 / 项目 / 客户" />
-                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <ToggleSwitch Header="排除部分素材并生成独立文件夹"
+                                          OnContent="启用" OffContent="关闭"
+                                          IsOn="{x:Bind ViewModel.ExcludeFolderEnabled, Mode=TwoWay}"
+                                          ToolTipService.ToolTip="开启后：所选文件夹（含子目录）里的素材不参与上面的分类，直接放进以该文件夹名命名的独立文件夹" />
                             <ToggleSwitch Header="删除空的原文件夹"
                                           OnContent="删" OffContent="留"
                                           IsOn="{x:Bind ViewModel.DeleteEmptySourceFolders, Mode=TwoWay}"
                                           ToolTipService.ToolTip="转移完成后，源文件夹如果已经完全空了就删掉；里面还有任何文件（包括没整理的媒体）就保留" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.PlaceNameOptionsVisibility, Mode=OneWay}">
+                            <TextBlock Text="以「拍摄地点」命名时，文件夹名称包含：" Style="{ThemeResource AppMicroTextStyle}"
+                                       Foreground="{ThemeResource TextTertiaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <ToggleSwitch Header="国家" OnContent="显示" OffContent="隐藏"
+                                              IsOn="{x:Bind ViewModel.ShowCountryInPlaceName, Mode=TwoWay}" />
+                                <ToggleSwitch Header="省份" OnContent="显示" OffContent="隐藏"
+                                              IsOn="{x:Bind ViewModel.ShowProvinceInPlaceName, Mode=TwoWay}" />
+                                <ToggleSwitch Header="地区" OnContent="显示" OffContent="隐藏"
+                                              IsOn="{x:Bind ViewModel.ShowCityInPlaceName, Mode=TwoWay}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.ExcludedFolderVisibility, Mode=OneWay}">
+                            <TextBlock Text="要排除的文件夹（含子目录；其中的素材会单独放进以其文件夹名命名的独立文件夹）"
+                                       Style="{ThemeResource AppMicroTextStyle}"
+                                       Foreground="{ThemeResource TextTertiaryBrush}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Width="560" IsReadOnly="True"
+                                         Text="{x:Bind ViewModel.ExcludedFolderPath, Mode=OneWay}"
+                                         PlaceholderText="请选择文件夹…" />
+                                <Button Grid.Column="1" Content="选择文件夹…" Click="PickExcludedFolder_Click"
+                                        Style="{ThemeResource AppSubtleButtonStyle}" />
+                            </Grid>
                         </StackPanel>
 
                         <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.LocalOptionsVisibility, Mode=OneWay}">

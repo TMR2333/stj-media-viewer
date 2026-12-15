@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
+using StjMediaViewer.Core.Models;
 #pragma warning disable MVVMTK0045 // 本应用未启用 AOT；[ObservableProperty] 字段写法在 WinUI 3 下等价且更易读
 
 
@@ -120,16 +121,177 @@ public sealed partial class FilterGroupViewModel : ObservableObject
     /// <summary>选择变化（谁变了都算）；LibraryViewModel 订阅后统一防抖刷新。</summary>
     public event EventHandler? SelectionChanged;
 
-    public IEnumerable<string> SelectedIds => Options.Where(o => o.IsSelected).Select(o => o.Id);
+    public IEnumerable<string> SelectedIds => IsPlaceGroup ? Options.Where(o => o.IsSelected).Select(o => o.Id) : Options.Where(o => o.IsSelected).Select(o => o.Id);
 
-    public bool HasSelection => Options.Any(o => o.IsSelected);
+    // ---------------- 拍摄地点分级筛选（国家 → 省份 → 城市，逐级下钻） ----------------
+    private int _placeLevel;
+    private string? _placeCountry;
+    private string? _placeProvince;
+    private string? _placeCity;
+    private List<PlaceFacetRow> _placeFacets = new();
+
+    public bool IsPlaceGroup => Kind == FilterGroupKind.City;
+    public string? PlaceCountry => _placeCountry;
+    public string? PlaceProvince => _placeProvince;
+    public string? PlaceCity => _placeCity;
+    public Visibility PlaceHeaderVisibility => IsPlaceGroup ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility PlaceBackVisibility => IsPlaceGroup && _placeLevel > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public string PlaceCrumbText
+    {
+        get
+        {
+            if (!IsPlaceGroup) return "";
+            if (_placeLevel == 0) return "先选择国家 / 地区（大分类）";
+            var country = PlaceDisplay(_placeCountry);
+            if (_placeLevel == 1) return $"{country} › 再选择省份";
+            return $"{country} / {PlaceDisplay(_placeProvince)} › 再选择地区";
+        }
+    }
+
+    private static string PlaceDisplay(string? id) => id is null ? "" : id == "__unset__" ? "未分类" : id;
+
+    private bool PlaceHasSelection => !string.IsNullOrEmpty(_placeCountry) || !string.IsNullOrEmpty(_placeProvince) || !string.IsNullOrEmpty(_placeCity);
+
+    public bool HasSelection => IsPlaceGroup ? PlaceHasSelection : Options.Any(o => o.IsSelected);
+
+    /// <summary>当前有效筛选的文字描述（拍摄地点为完整路径）。</summary>
+    public string SelectionText
+    {
+        get
+        {
+            if (IsPlaceGroup)
+            {
+                var parts = new[] { _placeCountry, _placeProvince, _placeCity }
+                    .Where(v => !string.IsNullOrEmpty(v)).Select(v => PlaceDisplay(v));
+                return string.Join(" / ", parts);
+            }
+            return string.Join(" / ", Options.Where(o => o.IsSelected).Select(o => o.Display));
+        }
+    }
+
+    /// <summary>由分面数据刷新拍摄地点选项：按当前已选的上级范围生成下一级列表。</summary>
+    internal void SetPlaceFacets(IReadOnlyList<PlaceFacetRow> rows)
+    {
+        if (!IsPlaceGroup) return;
+        _placeFacets = rows.ToList();
+        RebuildPlaceOptions();
+    }
+
+    private void RebuildPlaceOptions()
+    {
+        if (!IsPlaceGroup) return;
+        IEnumerable<(string Id, string Display, int Count)> items;
+        if (_placeLevel == 0)
+        {
+            items = _placeFacets.GroupBy(r => r.Country ?? "", StringComparer.OrdinalIgnoreCase)
+                .Select(g => (g.Key.Length == 0 ? "__unset__" : g.Key, g.Key.Length == 0 ? "未分类" : g.Key, g.Sum(r => r.Count)));
+        }
+        else if (_placeLevel == 1)
+        {
+            var country = _placeCountry == "__unset__" ? "" : _placeCountry ?? "";
+            items = _placeFacets.Where(r => string.Equals(r.Country ?? "", country, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(r => r.Province ?? "", StringComparer.OrdinalIgnoreCase)
+                .Select(g => (g.Key.Length == 0 ? "__unset__" : g.Key, g.Key.Length == 0 ? "未分类" : g.Key, g.Sum(r => r.Count)));
+        }
+        else
+        {
+            var country = _placeCountry == "__unset__" ? "" : _placeCountry ?? "";
+            var province = _placeProvince == "__unset__" ? "" : _placeProvince ?? "";
+            items = _placeFacets.Where(r => string.Equals(r.Country ?? "", country, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(r.Province ?? "", province, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(r => r.City ?? "", StringComparer.OrdinalIgnoreCase)
+                .Select(g => (g.Key.Length == 0 ? "__unset__" : g.Key, g.Key.Length == 0 ? "未分类" : g.Key, g.Sum(r => r.Count)));
+        }
+
+        var selected = _placeLevel switch { 0 => _placeCountry, 1 => _placeProvince, _ => _placeCity };
+        var ordered = items.Where(x => x.Count > 0).OrderByDescending(x => x.Count).ThenBy(x => x.Display, StringComparer.Ordinal).ToList();
+        Options.Clear();
+        foreach (var (id, display, count) in ordered)
+        {
+            var opt = new FilterOptionViewModel(this, id, display, count);
+            if (string.Equals(id, selected, StringComparison.OrdinalIgnoreCase)) opt.SetSelectedSilently(true);
+            Options.Add(opt);
+        }
+        UpdateSummary();
+        OnPropertyChanged(nameof(GroupVisibility));
+        OnPropertyChanged(nameof(PlaceCrumbText));
+        OnPropertyChanged(nameof(PlaceBackVisibility));
+        OnPropertyChanged(nameof(PlaceHeaderVisibility));
+    }
+
+    /// <summary>拍摄地点选项点击：选国家后进入省份，选省份后进入城市，选城市即完成筛选；再点已选项可取消。</summary>
+    internal void ActivatePlaceOption(FilterOptionViewModel option)
+    {
+        if (!IsPlaceGroup) return;
+        if (_placeLevel == 0)
+        {
+            if (string.Equals(_placeCountry, option.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _placeCountry = null; _placeProvince = null; _placeCity = null; _placeLevel = 0;
+            }
+            else
+            {
+                _placeCountry = option.Id; _placeProvince = null; _placeCity = null; _placeLevel = 1;
+            }
+        }
+        else if (_placeLevel == 1)
+        {
+            if (string.Equals(_placeProvince, option.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _placeProvince = null; _placeCity = null; _placeLevel = 1;
+            }
+            else
+            {
+                _placeProvince = option.Id; _placeCity = null; _placeLevel = 2;
+            }
+        }
+        else
+        {
+            _placeCity = string.Equals(_placeCity, option.Id, StringComparison.OrdinalIgnoreCase) ? null : option.Id;
+        }
+        RebuildPlaceOptions();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>拍摄地点返回上一级（城市 → 省份 → 国家）。</summary>
+    public void PlaceGoUp()
+    {
+        if (!IsPlaceGroup || _placeLevel == 0) return;
+        if (_placeLevel == 2)
+        {
+            _placeProvince = null; _placeCity = null; _placeLevel = 1;
+        }
+        else
+        {
+            _placeCountry = null; _placeProvince = null; _placeCity = null; _placeLevel = 0;
+        }
+        RebuildPlaceOptions();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>恢复拍摄地点选择（标签页/视图状态切换用）。</summary>
+    internal void SetPlaceSelection(string? country, string? province, string? city)
+    {
+        if (!IsPlaceGroup) return;
+        _placeCountry = string.IsNullOrEmpty(country) ? null : country;
+        _placeProvince = string.IsNullOrEmpty(province) ? null : province;
+        _placeCity = string.IsNullOrEmpty(city) ? null : city;
+        _placeLevel = !string.IsNullOrEmpty(city) ? 2 : !string.IsNullOrEmpty(province) ? 2 : !string.IsNullOrEmpty(country) ? 1 : 0;
+        RebuildPlaceOptions();
+    }
 
     public void Clear()
     {
         _suppress = true;
         foreach (var o in Options) o.SetSelectedSilently(false);
         _suppress = false;
-        UpdateSummary();
+        if (IsPlaceGroup)
+        {
+            _placeCountry = null; _placeProvince = null; _placeCity = null; _placeLevel = 0;
+            RebuildPlaceOptions();
+        }
+        else UpdateSummary();
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -152,6 +314,13 @@ public sealed partial class FilterGroupViewModel : ObservableObject
 
     private void UpdateSummary()
     {
+        if (IsPlaceGroup)
+        {
+            var last = !string.IsNullOrEmpty(_placeCity) ? _placeCity : !string.IsNullOrEmpty(_placeProvince) ? _placeProvince : _placeCountry;
+            Summary = string.IsNullOrEmpty(last) ? "" : PlaceDisplay(last);
+            SummaryVisibility = string.IsNullOrEmpty(Summary) ? Visibility.Collapsed : Visibility.Visible;
+            return;
+        }
         int n = Options.Count(o => o.IsSelected);
         Summary = n > 0 ? $"已选 {n}" : "";
         SummaryVisibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -184,7 +353,12 @@ public sealed partial class FilterGroupViewModel : ObservableObject
         _suppress = true;
         foreach (var o in Options) o.SetSelectedSilently(false);
         _suppress = false;
-        UpdateSummary();
+        if (IsPlaceGroup)
+        {
+            _placeCountry = null; _placeProvince = null; _placeCity = null; _placeLevel = 0;
+            RebuildPlaceOptions();
+        }
+        else UpdateSummary();
     }
 
     /// <summary>只刷新计数，不动选项结构（保持滚动位置与选中状态）。</summary>

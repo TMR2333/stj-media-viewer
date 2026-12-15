@@ -107,11 +107,19 @@ public sealed class OrganizeOptions
     public string? CustomDimensionName { get; set; }
 
     /// <summary>
-    /// 自定义类别「单独成文件夹」：勾了这项、并且素材在这个维度下有值时，
-    /// 直接放进以该值命名的文件夹（如 记录 = 卓越 → `卓越/`），不再套用一级/二级/三级；
-    /// 没有值的素材仍按原来的维度分类。
+    /// 排除部分素材并生成独立文件夹：选中一个源目录后，该目录（含子目录）下的素材
+    /// 不再套用一级/二级/三级分类，而是直接放进以该目录名命名的独立文件夹。
     /// </summary>
-    public bool SplitCustomCategoryIntoFolders { get; set; }
+    public string? ExcludeFolderPath { get; set; }
+
+    /// <summary>「拍摄地点」文件夹名称里是否显示国家（默认显示）。</summary>
+    public bool IncludeCountryInPlaceName { get; set; } = true;
+
+    /// <summary>「拍摄地点」文件夹名称里是否显示省份（默认显示）。</summary>
+    public bool IncludeProvinceInPlaceName { get; set; } = true;
+
+    /// <summary>「拍摄地点」文件夹名称里是否显示地区 / 城市（默认显示）。</summary>
+    public bool IncludeCityInPlaceName { get; set; } = true;
 
     /// <summary>目标根目录；为空 = 每个文件仍留在它自己媒体库的根目录下。</summary>
     public string? RootPath { get; set; }

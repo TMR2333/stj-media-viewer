@@ -356,7 +356,9 @@ internal sealed class FallbackAssetStore : IAssetStore
                 return inAny || (withUnset && inNone);
             });
         }
-        if (q.Cities.Count > 0) src = src.Where(a => a.City is not null && q.Cities.Contains(a.City));
+        if (q.Countries.Count > 0) src = src.Where(a => MatchPlace(a.Country, q.Countries));
+        if (q.Provinces.Count > 0) src = src.Where(a => MatchPlace(a.Province, q.Provinces));
+        if (q.Cities.Count > 0) src = src.Where(a => MatchPlace(a.City, q.Cities));
         if (q.Themes.Count > 0) src = src.Where(a => a.Theme is not null && q.Themes.Contains(a.Theme));
         if (q.Tones.Count > 0) src = src.Where(a => a.Tone is not null && q.Tones.Contains(a.Tone));
         if (q.Keywords.Count > 0) src = src.Where(a => q.Keywords.Any(k => a.Keywords.Contains(k, StringComparer.OrdinalIgnoreCase)));
@@ -403,6 +405,17 @@ internal sealed class FallbackAssetStore : IAssetStore
 
     public Task<int> CountAsync(AssetQuery query, CancellationToken ct = default) => Task.FromResult(Apply(query).Count());
 
+    private static bool MatchPlace(string? value, List<string> selected)
+    {
+        var v = value ?? "";
+        foreach (var s in selected)
+        {
+            if (s == "__unset__" ? v.Length == 0 : string.Equals(v, s, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
     public Task<FacetCounts> GetFacetsAsync(AssetQuery query, CancellationToken ct = default)
     {
         var all = _assets.ToList();
@@ -421,6 +434,7 @@ internal sealed class FallbackAssetStore : IAssetStore
             ByMergeGroup = _mergeMembers.ToDictionary(kv => kv.Key, kv => kv.Value.Count, StringComparer.Ordinal),
             CollectionUnsetCount = _assets.Count(a => !_collectionAssets.Any(kv => kv.Value.Contains(a.Id))),
             ByCity = all.Where(a => a.City is not null).GroupBy(a => a.City!).ToDictionary(g => g.Key, g => g.Count()),
+            ByPlace = all.GroupBy(a => (a.Country ?? "", a.Province ?? "", a.City ?? "")).Select(g => new PlaceFacetRow(g.Key.Item1, g.Key.Item2, g.Key.Item3, g.Count())).ToList(),
             ByTheme = all.Where(a => a.Theme is not null).GroupBy(a => a.Theme!).ToDictionary(g => g.Key, g => g.Count()),
             ByTone = all.Where(a => a.Tone is not null).GroupBy(a => a.Tone!).ToDictionary(g => g.Key, g => g.Count()),
             ByYear = all.Where(a => a.CapturedAt.HasValue).GroupBy(a => a.CapturedAt!.Value.Year.ToString()).ToDictionary(g => g.Key, g => g.Count()),

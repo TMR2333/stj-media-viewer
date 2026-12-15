@@ -400,8 +400,10 @@ public sealed partial class LibraryPage : Page
             });
         }
 
-        // 截图用：STJ_DEMO_FILTER_CITY=1 展开"拍摄地点"分组（看「未分类」选项）
-        if (Environment.GetEnvironmentVariable("STJ_DEMO_FILTER_CITY") == "1")
+        // 截图用：STJ_DEMO_FILTER_CITY=1 展开"拍摄地点"分组（看国家层级）；
+        // STJ_DEMO_PLACE_STEP=1/2 依次自动点选第一个国家 / 第一个省份，验证逐级下钻。
+        var demoPlaceStep = Environment.GetEnvironmentVariable("STJ_DEMO_PLACE_STEP");
+        if (Environment.GetEnvironmentVariable("STJ_DEMO_FILTER_CITY") == "1" || !string.IsNullOrEmpty(demoPlaceStep))
         {
             _ = Task.Run(async () =>
             {
@@ -417,6 +419,15 @@ public sealed partial class LibraryPage : Page
                         {
                             var sv = FindDescendant<ScrollViewer>(FilterHost);
                             sv?.ChangeView(null, sv.ScrollableHeight, null, true);
+                            if (!string.IsNullOrEmpty(demoPlaceStep))
+                            {
+                                for (int step = 0; step < (demoPlaceStep == "2" ? 2 : 1); step++)
+                                {
+                                    var opt = ViewModel.CityGroup.Options.FirstOrDefault(o => o.Id != "__unset__") ?? ViewModel.CityGroup.Options.FirstOrDefault();
+                                    if (opt is not null) ViewModel.CityGroup.ActivatePlaceOption(opt);
+                                }
+                                Core.Util.Log.Info($"[demo-place] country={ViewModel.CityGroup.PlaceCountry} province={ViewModel.CityGroup.PlaceProvince} city={ViewModel.CityGroup.PlaceCity} levelOptions={string.Join(",", ViewModel.CityGroup.Options.Select(o => o.Id + ":" + o.Count))}");
+                            }
                         });
                     });
                 });
@@ -1374,7 +1385,8 @@ public sealed partial class LibraryPage : Page
             groups[pair.Key] = set;
         }
         return new LibraryViewModel.LibraryViewState(groups, source.Scope, source.OnlyRaw, source.OnlyLog,
-            source.OnlyColored, source.OnlyUncolored, source.SearchText);
+            source.OnlyColored, source.OnlyUncolored, source.SearchText,
+            source.PlaceCountry, source.PlaceProvince, source.PlaceCity);
     }
 
     private static void AddOptionToState(LibraryViewModel.LibraryViewState state, FilterGroupKind kind, string id)
@@ -1940,7 +1952,18 @@ public sealed partial class LibraryPage : Page
     {
         if (sender is not FrameworkElement { DataContext: FilterOptionViewModel option }) return;
         if (!option.IsEnabled) return;
+        if (option.Owner.Kind == FilterGroupKind.City)
+        {
+            option.Owner.ActivatePlaceOption(option);
+            return;
+        }
         option.IsSelected = !option.IsSelected;
+    }
+
+    private void PlaceBack_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is FilterGroupViewModel group && group.Kind == FilterGroupKind.City)
+            group.PlaceGoUp();
     }
 
     // ==================================================================================

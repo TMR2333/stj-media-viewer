@@ -1093,6 +1093,18 @@
                                             </Grid>
                                         </Expander.Header>
 
+                                        <StackPanel>
+                                        <!-- 拍摄地点：国家 → 省份 → 地区 逐级下钻 -->
+                                        <StackPanel Visibility="{x:Bind PlaceHeaderVisibility, Mode=OneWay}" Spacing="4" Margin="6,0,6,6">
+                                            <Button Content="← 返回上一级"
+                                                    Click="PlaceBack_Click"
+                                                    Visibility="{x:Bind PlaceBackVisibility, Mode=OneWay}"
+                                                    Style="{ThemeResource AppSubtleButtonStyle}"
+                                                    Padding="6,2" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{x:Bind PlaceCrumbText, Mode=OneWay}"
+                                                       Style="{ThemeResource AppMicroTextStyle}"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
                                         <!--
                                             负边距抵消 Expander 内容区的内边距：让行（含选中色块）宽度逼近卡片边缘，
                                             只保留 4px 呼吸位，这样色块和卡片这张"大圆角矩形"才是同一条边。
@@ -1143,6 +1155,7 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
+                                        </StackPanel>
                                     </Expander>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

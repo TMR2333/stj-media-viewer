@@ -90,16 +90,18 @@ public static partial class Program
         var unknownPath = OrganizerService.CategoryPathFor(unknownAi, new OrganizeOptions { Primary = OrganizeDimension.AiCategory });
         Check("AI 整理：没分析的归未分析", unknownPath == "未分析/未分类影调", unknownPath);
 
-        // 自定义类别单独成文件夹：有值的进「卓越」，没值的照常按 年/月
+        // 排除部分素材并生成独立文件夹：所选目录（含子目录）里的进独立文件夹，其余照常按 年/月
+        var excludedRoot = Path.Combine(tempLib, "卓越");
+        Directory.CreateDirectory(excludedRoot);
         var special = new MediaAsset
         {
-            Id = "split-1", LibraryId = lib.Id, FullPath = assets[0].FullPath, FileName = assets[0].FileName,
+            Id = "split-1", LibraryId = lib.Id, FullPath = Path.Combine(excludedRoot, "精选", "a.jpg"), FileName = "a.jpg",
             Kind = MediaKind.Image, FormatCode = "JPG",
             CapturedAt = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.FromHours(8)),
         };
         var normal = new MediaAsset
         {
-            Id = "split-2", LibraryId = lib.Id, FullPath = assets[0].FullPath, FileName = assets[0].FileName,
+            Id = "split-2", LibraryId = lib.Id, FullPath = Path.Combine(tempLib, "normal", "b.jpg"), FileName = "b.jpg",
             Kind = MediaKind.Image, FormatCode = "JPG",
             CapturedAt = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.FromHours(8)),
         };
@@ -107,14 +109,36 @@ public static partial class Program
         {
             Primary = OrganizeDimension.Year,
             Secondary = OrganizeDimension.Month,
-            SplitCustomCategoryIntoFolders = true,
-            CustomDimensionName = "记录",
-            CustomValuesByAssetId = new Dictionary<string, string> { ["split-1"] = "卓越" },
+            ExcludeFolderPath = excludedRoot,
         };
         var splitPath = OrganizerService.ResolveCategoryPath(special, splitOptions);
         var normalPath = OrganizerService.ResolveCategoryPath(normal, splitOptions);
-        Check("整理：自定义类别单独成文件夹", splitPath == "卓越", splitPath);
-        Check("整理：没自定义值的照常三级分类", normalPath == "2026/11", normalPath);
+        Check("整理：排除目录下的素材进独立文件夹", splitPath == "卓越", splitPath);
+        Check("整理：排除目录外的素材照常按 年/月 分类", normalPath == "2026/11", normalPath);
+
+        // 拍摄地点命名：可分别开关 国家 / 省份 / 地区
+        var placeAsset = new MediaAsset
+        {
+            Id = "place-1", LibraryId = lib.Id, FullPath = normal.FullPath, FileName = "b.jpg",
+            Kind = MediaKind.Image, FormatCode = "JPG", Country = "中国", Province = "河北", City = "石家庄",
+        };
+        var placeAll = OrganizerService.CategoryPathFor(placeAsset, new OrganizeOptions { Primary = OrganizeDimension.City });
+        var placeShort = OrganizerService.CategoryPathFor(placeAsset, new OrganizeOptions
+        {
+            Primary = OrganizeDimension.City,
+            IncludeCountryInPlaceName = false,
+            IncludeProvinceInPlaceName = false,
+        });
+        var placeNone = OrganizerService.CategoryPathFor(placeAsset, new OrganizeOptions
+        {
+            Primary = OrganizeDimension.City,
+            IncludeCountryInPlaceName = false,
+            IncludeProvinceInPlaceName = false,
+            IncludeCityInPlaceName = false,
+        });
+        Check("整理：拍摄地点默认显示 国家_省份_地区", placeAll == "中国_河北_石家庄", placeAll);
+        Check("整理：拍摄地点可隐藏国家与省份", placeShort == "石家庄", placeShort);
+        Check("整理：拍摄地点三层全隐藏时为未标注地点", placeNone == "未标注地点", placeNone);
 
         // 清理失效记录：磁盘上已不存在的素材应从索引里删掉
         var ghostFile = Path.Combine(tempLib, "ghost-file.jpg");

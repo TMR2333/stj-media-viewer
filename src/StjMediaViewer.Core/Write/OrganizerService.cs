@@ -47,7 +47,7 @@ public sealed class OrganizerService
     // =================================================================================
 
     /// <summary>按维度算出一个素材该进的文件夹名。</summary>
-    public static string CategoryFor(MediaAsset asset, OrganizeDimension dimension, string? customValue = null, string? geoValue = null, IReadOnlyDictionary<string, string>? deviceAliases = null)
+    public static string CategoryFor(MediaAsset asset, OrganizeDimension dimension, string? customValue = null, string? geoValue = null, IReadOnlyDictionary<string, string>? deviceAliases = null, OrganizeOptions? options = null)
     {
         var captured = asset.CapturedAt ?? asset.FileModified;
         return dimension switch
@@ -58,7 +58,7 @@ public sealed class OrganizerService
             OrganizeDimension.YearMonth => captured.ToString("yyyy-MM", CultureInfo.InvariantCulture),
             OrganizeDimension.Month => captured.ToString("MM", CultureInfo.InvariantCulture),
             OrganizeDimension.Day => captured.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            OrganizeDimension.City => PlaceSegment(asset),
+            OrganizeDimension.City => PlaceSegment(asset, options),
             OrganizeDimension.Country => Blank(asset.Country) ? "未标注国家" : asset.Country!,
             OrganizeDimension.Theme => Blank(asset.Theme) ? "未分类" : Vocabularies.ThemeDisplay(asset.Theme!, "zh-CN"),
             OrganizeDimension.Tone => Blank(asset.Tone) ? "未分类" : Vocabularies.ToneDisplay(asset.Tone!, "zh-CN"),
@@ -99,7 +99,7 @@ public sealed class OrganizerService
         void Add(OrganizeDimension? dimension)
         {
             if (dimension is not { } d || !used.Add(d)) return;
-            parts.Add(CategoryFor(asset, d, customValue, geoValue, options.DeviceAliases));
+            parts.Add(CategoryFor(asset, d, customValue, geoValue, options.DeviceAliases, options));
         }
 
         Add(options.Primary);
@@ -118,8 +118,9 @@ public sealed class OrganizerService
     }
 
     /// <summary>
-    /// 最终目录：如果开了「自定义类别单独成文件夹」且这条素材在该维度下有值，
-    /// 就直接用这个值当文件夹（不叠加一级/二级/三级）；否则走正常维度组合。
+    /// 最终目录：如果开启了「排除部分素材并生成独立文件夹」，且素材位于所选目录
+    /// （含子目录）下，就直接用该目录名当独立文件夹（不叠加一级/二级/三级）；
+    /// 其余素材走正常维度组合。
     /// </summary>
     public static string ResolveCategoryPath(
         MediaAsset asset,
@@ -127,24 +128,35 @@ public sealed class OrganizerService
         string? customValue = null,
         string? geoValue = null)
     {
-        if (options.SplitCustomCategoryIntoFolders &&
-            !string.IsNullOrWhiteSpace(options.CustomDimensionName) &&
-            options.CustomValuesByAssetId is not null &&
-            options.CustomValuesByAssetId.TryGetValue(asset.Id, out var splitValue) &&
-            !string.IsNullOrWhiteSpace(splitValue))
-        {
-            return SanitizeFolder(splitValue!.Trim());
-        }
+        if (TryGetExcludedFolderName(asset, options, out var folderName))
+            return SanitizeFolder(folderName);
         return CategoryPathFor(asset, options, customValue, geoValue);
     }
 
-    /// <summary>地点统一成「国家_省份_城市」形式（缺级跳过）。</summary>
-    private static string PlaceSegment(MediaAsset asset)
+    /// <summary>素材是否位于「排除目录」下；是则给出独立文件夹名（取所选目录的文件夹名）。</summary>
+    private static bool TryGetExcludedFolderName(MediaAsset asset, OrganizeOptions options, out string folderName)
     {
-        var parts = new[] { asset.Country, asset.Province, asset.City }
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => p!.Trim())
-            .ToList();
+        folderName = "";
+        if (string.IsNullOrWhiteSpace(options.ExcludeFolderPath) || string.IsNullOrWhiteSpace(asset.FullPath))
+            return false;
+        if (!PathUtil.IsUnder(asset.FullPath, options.ExcludeFolderPath!))
+            return false;
+        var normalized = PathUtil.Normalize(options.ExcludeFolderPath!);
+        var leaf = Path.GetFileName(normalized);
+        folderName = string.IsNullOrWhiteSpace(leaf) ? "独立文件夹" : leaf;
+        return true;
+    }
+
+    /// <summary>地点统一成「国家_省份_城市」形式（按设置跳过不需要的层级，全会关闭时为「未标注地点」）。</summary>
+    private static string PlaceSegment(MediaAsset asset, OrganizeOptions? options)
+    {
+        var parts = new List<string>();
+        if (options?.IncludeCountryInPlaceName != false && !string.IsNullOrWhiteSpace(asset.Country))
+            parts.Add(asset.Country!.Trim());
+        if (options?.IncludeProvinceInPlaceName != false && !string.IsNullOrWhiteSpace(asset.Province))
+            parts.Add(asset.Province!.Trim());
+        if (options?.IncludeCityInPlaceName != false && !string.IsNullOrWhiteSpace(asset.City))
+            parts.Add(asset.City!.Trim());
         return parts.Count == 0 ? "未标注地点" : string.Join("_", parts);
     }
 
