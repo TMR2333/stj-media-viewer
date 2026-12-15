@@ -26,17 +26,20 @@ public sealed partial class OrganizePage : Page
             if (Environment.GetEnvironmentVariable("STJ_DEMO_SPLIT_ORGANIZE") == "1")
             {
                 await Task.Delay(1200);
-                ViewModel.ExcludeFolderEnabled = true;
-                var root = ViewModel.RootPath ?? "";
-                if (!string.IsNullOrWhiteSpace(root))
+                ViewModel.ExcludeCategoryEnabled = true;
+                var customIndex = ViewModel.ExcludeDimensionChoices.IndexOf("自定义类别");
+                if (customIndex >= 0)
                 {
-                    var firstSub = System.IO.Directory.EnumerateDirectories(root).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
-                    ViewModel.ExcludedFolderPath = firstSub ?? root;
+                    ViewModel.SelectedExcludeDimensionIndex = customIndex;
+                    ViewModel.ExcludeCustomDimension = "记录";
+                    await Task.Delay(900);
                 }
+                if (ViewModel.ExcludeValueOptions.Count > 0 && !ViewModel.ExcludeValueOptions.Any(o => o.IsSelected))
+                    ViewModel.ExcludeValueOptions[0].IsSelected = true;
                 ViewModel.SelectedPrimaryIndex = ViewModel.DimensionChoices.IndexOf("拍摄年份");
                 ViewModel.SelectedSecondaryIndex = ViewModel.SecondaryChoices.IndexOf("拍摄月份");
                 await ViewModel.PreviewCommand.ExecuteAsync(null);
-                Core.Util.Log.Info($"[split-organize] status={ViewModel.Status} | summary={ViewModel.Summary} | rows={ViewModel.PreviewRows.Count} | excluded={ViewModel.ExcludedFolderPath}");
+                Core.Util.Log.Info($"[split-organize] status={ViewModel.Status} | summary={ViewModel.Summary} | rows={ViewModel.PreviewRows.Count} | excluded={ViewModel.ExcludeValuesSummary}");
                 foreach (var row in ViewModel.PreviewRows.Take(4))
                     Core.Util.Log.Info($"[split-organize] target={row.Target}");
             }
@@ -91,31 +94,6 @@ public sealed partial class OrganizePage : Page
         };
         if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
         await ViewModel.RepairXmpCommand.ExecuteAsync(null);
-    }
-
-    private async void PickExcludedFolder_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var picker = new Windows.Storage.Pickers.FolderPicker
-            {
-                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.PicturesLibrary,
-            };
-            picker.FileTypeFilter.Add("*");
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow!);
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-            var folder = await picker.PickSingleFolderAsync();
-            if (folder is not null)
-            {
-                ViewModel.ExcludedFolderPath = folder.Path;
-                Core.Util.Log.Info($"[organize] exclude folder = {folder.Path}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Core.Util.Log.Warn("选择排除文件夹失败", ex);
-            AppEvents.SetError("选择文件夹失败：" + ex.Message);
-        }
     }
 
     private async void Execute_Click(object sender, RoutedEventArgs e) => await ViewModel.ExecuteCommand.ExecuteAsync(null);

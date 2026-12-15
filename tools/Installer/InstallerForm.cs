@@ -761,22 +761,37 @@ internal sealed class InstallerForm : Form
         }
     }
 
+    private bool _browsingFolder;
+    private long _folderDialogClosedTick;
+
     private void BrowseForFolder()
     {
-        using var dialog = new FolderBrowserDialog
+        // 防止同一次点击/双击的重复 MouseUp 或弹窗关闭后的余波再次触发，导致连续弹出两次目录选择。
+        if (_browsingFolder) return;
+        if (Environment.TickCount64 - _folderDialogClosedTick < 600) return;
+        _browsingFolder = true;
+        try
         {
-            Description = "选择安装位置（程序会装进这个目录下的「STJ Media Viewer」子目录）",
-            UseDescriptionForTitle = true,
-            SelectedPath = Directory.Exists(SelectedDirectory)
-                ? SelectedDirectory
-                : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            ShowNewFolderButton = true,
-        };
+            using var dialog = new FolderBrowserDialog
+            {
+                Description = "选择安装位置（程序会装进这个目录下的「STJ Media Viewer」子目录）",
+                UseDescriptionForTitle = true,
+                SelectedPath = Directory.Exists(SelectedDirectory)
+                    ? SelectedDirectory
+                    : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                ShowNewFolderButton = true,
+            };
 
-        if (dialog.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(dialog.SelectedPath))
+            if (dialog.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(dialog.SelectedPath))
+            {
+                // 选的是"上级目录"：自动补上自己的目录名，不把文件直接堆在用户选的目录里
+                _pathField.Box.Text = NormalizeInstallDirectory(dialog.SelectedPath);
+            }
+        }
+        finally
         {
-            // 选的是"上级目录"：自动补上自己的目录名，不把文件直接堆在用户选的目录里
-            _pathField.Box.Text = NormalizeInstallDirectory(dialog.SelectedPath);
+            _folderDialogClosedTick = Environment.TickCount64;
+            _browsingFolder = false;
         }
     }
 

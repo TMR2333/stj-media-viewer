@@ -90,31 +90,43 @@ public static partial class Program
         var unknownPath = OrganizerService.CategoryPathFor(unknownAi, new OrganizeOptions { Primary = OrganizeDimension.AiCategory });
         Check("AI 整理：没分析的归未分析", unknownPath == "未分析/未分类影调", unknownPath);
 
-        // 排除部分素材并生成独立文件夹：所选目录（含子目录）里的进独立文件夹，其余照常按 年/月
-        var excludedRoot = Path.Combine(tempLib, "卓越");
-        Directory.CreateDirectory(excludedRoot);
+        // 排除部分素材并生成独立文件夹：选中的具体分类各自进独立文件夹，其余照常按 年/月
         var special = new MediaAsset
         {
-            Id = "split-1", LibraryId = lib.Id, FullPath = Path.Combine(excludedRoot, "精选", "a.jpg"), FileName = "a.jpg",
-            Kind = MediaKind.Image, FormatCode = "JPG",
+            Id = "split-1", LibraryId = lib.Id, FullPath = Path.Combine(tempLib, "special", "a.jpg"), FileName = "a.jpg",
+            Kind = MediaKind.Image, FormatCode = "JPG", Country = "中国",
             CapturedAt = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.FromHours(8)),
         };
         var normal = new MediaAsset
         {
             Id = "split-2", LibraryId = lib.Id, FullPath = Path.Combine(tempLib, "normal", "b.jpg"), FileName = "b.jpg",
-            Kind = MediaKind.Image, FormatCode = "JPG",
+            Kind = MediaKind.Image, FormatCode = "JPG", Country = "日本",
             CapturedAt = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.FromHours(8)),
         };
         var splitOptions = new OrganizeOptions
         {
             Primary = OrganizeDimension.Year,
             Secondary = OrganizeDimension.Month,
-            ExcludeFolderPath = excludedRoot,
+            ExcludeDimension = OrganizeDimension.Country,
+            ExcludedCategoryValues = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "中国" },
         };
         var splitPath = OrganizerService.ResolveCategoryPath(special, splitOptions);
         var normalPath = OrganizerService.ResolveCategoryPath(normal, splitOptions);
-        Check("整理：排除目录下的素材进独立文件夹", splitPath == "卓越", splitPath);
-        Check("整理：排除目录外的素材照常按 年/月 分类", normalPath == "2026/11", normalPath);
+        Check("整理：选中的排除分类进独立文件夹", splitPath == "中国", splitPath);
+        Check("整理：未选中排除分类的素材照常按 年/月 分类", normalPath == "2026/11", normalPath);
+        var customSplitOptions = new OrganizeOptions
+        {
+            Primary = OrganizeDimension.Year,
+            Secondary = OrganizeDimension.Month,
+            ExcludeDimension = OrganizeDimension.CustomCategory,
+            ExcludeCustomDimensionName = "记录",
+            ExcludedCategoryValues = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "卓越" },
+            ExcludeCustomValuesByAssetId = new Dictionary<string, string> { ["split-1"] = "卓越", ["split-2"] = "植物园" },
+        };
+        Check("整理：自定义类别按勾选的具体值进独立文件夹",
+              OrganizerService.ResolveCategoryPath(special, customSplitOptions) == "卓越");
+        Check("整理：自定义类别未勾选的值不排除",
+              OrganizerService.ResolveCategoryPath(normal, customSplitOptions) == "2026/11");
 
         // 拍摄地点命名：可分别开关 国家 / 省份 / 地区
         var placeAsset = new MediaAsset

@@ -118,8 +118,8 @@ public sealed class OrganizerService
     }
 
     /// <summary>
-    /// 最终目录：如果开启了「排除部分素材并生成独立文件夹」，且素材位于所选目录
-    /// （含子目录）下，就直接用该目录名当独立文件夹（不叠加一级/二级/三级）；
+    /// 最终目录：如果开启了「排除部分素材并生成独立文件夹」，且素材在所选分类维度下的值
+    /// 属于用户勾选的排除分类，就直接用该分类值当独立文件夹（不叠加一级/二级/三级）；
     /// 其余素材走正常维度组合。
     /// </summary>
     public static string ResolveCategoryPath(
@@ -128,22 +128,33 @@ public sealed class OrganizerService
         string? customValue = null,
         string? geoValue = null)
     {
-        if (TryGetExcludedFolderName(asset, options, out var folderName))
+        if (TryGetExcludedCategoryFolderName(asset, options, geoValue, out var folderName))
             return SanitizeFolder(folderName);
         return CategoryPathFor(asset, options, customValue, geoValue);
     }
 
-    /// <summary>素材是否位于「排除目录」下；是则给出独立文件夹名（取所选目录的文件夹名）。</summary>
-    private static bool TryGetExcludedFolderName(MediaAsset asset, OrganizeOptions options, out string folderName)
+    /// <summary>素材在「排除维度」下的分类值是否在用户勾选的排除列表里；是则给出独立文件夹名（分类值）。</summary>
+    private static bool TryGetExcludedCategoryFolderName(MediaAsset asset, OrganizeOptions options, string? geoValue, out string folderName)
     {
         folderName = "";
-        if (string.IsNullOrWhiteSpace(options.ExcludeFolderPath) || string.IsNullOrWhiteSpace(asset.FullPath))
+        if (options.ExcludeDimension is not { } dimension || options.ExcludedCategoryValues.Count == 0)
             return false;
-        if (!PathUtil.IsUnder(asset.FullPath, options.ExcludeFolderPath!))
+        string? rawValue = null;
+        if (dimension == OrganizeDimension.CustomCategory)
+        {
+            if (options.ExcludeCustomValuesByAssetId is not null)
+                options.ExcludeCustomValuesByAssetId.TryGetValue(asset.Id, out rawValue);
+            if (Blank(rawValue)) return false;
+        }
+        else
+        {
+            rawValue = CategoryFor(asset, dimension, null, geoValue, options.DeviceAliases, options);
+            if (Blank(rawValue)) return false;
+        }
+        var value = rawValue!.Trim();
+        if (!options.ExcludedCategoryValues.Any(v => string.Equals(v.Trim(), value, StringComparison.OrdinalIgnoreCase)))
             return false;
-        var normalized = PathUtil.Normalize(options.ExcludeFolderPath!);
-        var leaf = Path.GetFileName(normalized);
-        folderName = string.IsNullOrWhiteSpace(leaf) ? "独立文件夹" : leaf;
+        folderName = value;
         return true;
     }
 

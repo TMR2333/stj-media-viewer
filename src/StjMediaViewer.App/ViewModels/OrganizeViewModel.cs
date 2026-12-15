@@ -19,6 +19,28 @@ public sealed record OrganizePreviewRow(
 
 public sealed record OrganizeSourceOption(string Title, string Id, string Detail, bool IsCloud);
 
+/// <summary>整理页「排除部分素材」里可勾选的一个具体分类。</summary>
+public sealed partial class ExcludeValueOption : ObservableObject
+{
+    private readonly Action _onChanged;
+    public string Value { get; }
+    public string Display { get; }
+    public int Count { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public ExcludeValueOption(string value, int count, bool isSelected, Action onChanged)
+    {
+        Value = value;
+        Count = count;
+        Display = $"{value}（{count}）";
+        _onChanged = onChanged;
+        _isSelected = isSelected;
+    }
+
+    partial void OnIsSelectedChanged(bool value) => _onChanged();
+}
+
 /// <summary>整理页：按设备/年份/城市等分类，把磁盘上（或云端）的文件真正移动进对应文件夹。</summary>
 public sealed partial class OrganizeViewModel : ObservableObject
 {
@@ -29,6 +51,8 @@ public sealed partial class OrganizeViewModel : ObservableObject
     public ObservableCollection<string> SecondaryChoices { get; } = new();
     public ObservableCollection<string> TertiaryChoices { get; } = new();
     public ObservableCollection<OrganizePreviewRow> PreviewRows { get; } = new();
+    public ObservableCollection<string> ExcludeDimensionChoices { get; } = new();
+    public ObservableCollection<ExcludeValueOption> ExcludeValueOptions { get; } = new();
 
     private OrganizePlan? _localPlan;
     private CloudOrganizePlan? _cloudPlan;
@@ -44,6 +68,8 @@ public sealed partial class OrganizeViewModel : ObservableObject
             DimensionChoices.Add(label);
             SecondaryChoices.Add(label);
             TertiaryChoices.Add(label);
+            if (dimension != OrganizeDimension.GeoArea)
+                ExcludeDimensionChoices.Add(label);
         }
 
         SelectedPrimaryIndex = 1;   // 默认「拍摄设备」
@@ -76,6 +102,7 @@ public sealed partial class OrganizeViewModel : ObservableObject
         if (!option.IsCloud) RootPath = option.Detail;
         PreviewRows.Clear();
         ClearPlans();
+        if (ExcludeCategoryEnabled) _ = ReloadExcludeValuesAsync();
     }
 
     // ---------------- 分类规则 ----------------
@@ -228,24 +255,141 @@ public sealed partial class OrganizeViewModel : ObservableObject
     /// <summary>转移后删除已经空了的原文件夹（只删完全空的，且必须在媒体库根内）。</summary>
     [ObservableProperty] private bool _deleteEmptySourceFolders = true;
 
-    /// <summary>排除部分素材并生成独立文件夹：所选目录（含子目录）下的素材进独立文件夹，其余照常按维度分。</summary>
-    [ObservableProperty] private bool _excludeFolderEnabled;
-    [ObservableProperty] private string _excludedFolderPath = "";
+    /// <summary>排除部分素材并生成独立文件夹：选中分类维度下的具体分类值各自进独立文件夹，其余照常按维度分。</summary>
+    [ObservableProperty] private bool _excludeCategoryEnabled;
+    [ObservableProperty] private int _selectedExcludeDimensionIndex;
+    [ObservableProperty] private string _excludeCustomDimension = "";
+    [ObservableProperty] private string _excludeValuesSummary = "";
 
-    public Visibility ExcludedFolderVisibility =>
-        ExcludeFolderEnabled ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ExcludeOptionsVisibility =>
+        ExcludeCategoryEnabled ? Visibility.Visible : Visibility.Collapsed;
 
-    partial void OnExcludeFolderEnabledChanged(bool value)
+    public Visibility ExcludeCustomDimensionVisibility =>
+        ExcludeDimensionAt(SelectedExcludeDimensionIndex) == OrganizeDimension.CustomCategory
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    private static OrganizeDimension ExcludeDimensionAt(int index)
     {
-        OnPropertyChanged(nameof(ExcludedFolderVisibility));
-        ClearPlans();
-        Status = "";
+        var list = OrganizeDimensions.All.Where(d => d != OrganizeDimension.GeoArea).ToList();
+        return index >= 0 && index < list.Count ? list[index] : OrganizeDimension.Device;
     }
 
-    partial void OnExcludedFolderPathChanged(string value)
+    private int _excludeValuesVersion;
+
+    partial void OnExcludeCategoryEnabledChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ExcludeOptionsVisibility));
+        ClearPlans();
+        Status = "";
+        if (value) _ = ReloadExcludeValuesAsync();
+        else
+        {
+            _excludeValuesVersion++;
+            ExcludeValueOptions.Clear();
+            ExcludeValuesSummary = "";
+        }
+    }
+
+    partial void OnSelectedExcludeDimensionIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(ExcludeCustomDimensionVisibility));
+        ClearPlans();
+        Status = "";
+        _ = ReloadExcludeValuesAsync();
+    }
+
+    partial void OnExcludeCustomDimensionChanged(string value)
     {
         ClearPlans();
         Status = "";
+        _ = ReloadExcludeValuesAsync();
+    }
+
+    private void OnExcludeValueToggled()
+    {
+        ClearPlans();
+        Status = "";
+        UpdateExcludeValuesSummary();
+    }
+
+    private void UpdateExcludeValuesSummary()
+    {
+        var selected = ExcludeValueOptions.Where(o => o.IsSelected).Select(o => o.Value).ToList();
+        ExcludeValuesSummary = selected.Count == 0
+            ? "还没有勾选要排除的具体分类"
+            : "已选排除分类：" + string.Join(" / ", selected);
+    }
+
+    private async Task ReloadExcludeValuesAsync()
+    {
+        if (!ExcludeCategoryEnabled) return;
+        var version = ++_excludeValuesVersion;
+        try
+        {
+            var dimension = ExcludeDimensionAt(SelectedExcludeDimensionIndex);
+            var customName = dimension == OrganizeDimension.CustomCategory ? ExcludeCustomDimension.Trim() : null;
+            if (dimension == OrganizeDimension.CustomCategory && string.IsNullOrWhiteSpace(customName))
+            {
+                ExcludeValueOptions.Clear();
+                UpdateExcludeValuesSummary();
+                return;
+            }
+
+            var source = SelectedSourceIndex >= 0 && SelectedSourceIndex < Sources.Count ? Sources[SelectedSourceIndex] : null;
+            var query = new AssetQuery { Limit = 0 };
+            if (source is not null && !IsCloudSource && !string.IsNullOrEmpty(source.Id)) query.LibraryId = source.Id;
+            var assets = await AppServices.Store.QueryAsync(query);
+
+            IReadOnlyDictionary<string, string>? customValues = null;
+            if (dimension == OrganizeDimension.CustomCategory && customName is not null)
+                customValues = await AppServices.Store.GetCustomFieldsBulkAsync(customName, assets.Select(a => a.Id));
+            if (version != _excludeValuesVersion) return;
+
+            var keepSelected = new HashSet<string>(
+                ExcludeValueOptions.Where(o => o.IsSelected).Select(o => o.Value), StringComparer.OrdinalIgnoreCase);
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var categoryOptions = new OrganizeOptions
+            {
+                DeviceAliases = AppServices.Settings.Current.DeviceAliases,
+                IncludeCountryInPlaceName = ShowCountryInPlaceName,
+                IncludeProvinceInPlaceName = ShowProvinceInPlaceName,
+                IncludeCityInPlaceName = ShowCityInPlaceName,
+            };
+            foreach (var asset in assets)
+            {
+                string? value = null;
+                if (dimension == OrganizeDimension.CustomCategory)
+                {
+                    if (customValues is not null && customValues.TryGetValue(asset.Id, out var raw)) value = raw;
+                }
+                else
+                {
+                    value = OrganizerService.CategoryFor(asset, dimension, null, null,
+                        categoryOptions.DeviceAliases, categoryOptions);
+                }
+                if (string.IsNullOrWhiteSpace(value)) continue;
+                var trimmed = value.Trim();
+                counts[trimmed] = counts.TryGetValue(trimmed, out var n) ? n + 1 : 1;
+            }
+
+            ExcludeValueOptions.Clear();
+            foreach (var pair in counts.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                if (string.Equals(pair.Key, "未分类", StringComparison.Ordinal) ||
+                    string.Equals(pair.Key, "未标注品牌", StringComparison.Ordinal) ||
+                    string.Equals(pair.Key, "未标注国家", StringComparison.Ordinal) ||
+                    string.Equals(pair.Key, "未标注地点", StringComparison.Ordinal) ||
+                    string.Equals(pair.Key, "未分析", StringComparison.Ordinal))
+                    continue;
+                ExcludeValueOptions.Add(new ExcludeValueOption(pair.Key, pair.Value, keepSelected.Contains(pair.Key), OnExcludeValueToggled));
+            }
+            UpdateExcludeValuesSummary();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("加载可排除分类失败", ex);
+        }
     }
 
     // ---------------- 计划 ----------------
@@ -258,8 +402,14 @@ public sealed partial class OrganizeViewModel : ObservableObject
         RootPath = IsCloudSource ? null : (string.IsNullOrWhiteSpace(RootPath) ? null : RootPath.Trim()),
         GeoRadiusMeters = GeoRadiusMeters > 0 ? GeoRadiusMeters : 500,
         DeleteEmptySourceFolders = DeleteEmptySourceFolders,
-        ExcludeFolderPath = ExcludeFolderEnabled && !string.IsNullOrWhiteSpace(ExcludedFolderPath)
-            ? ExcludedFolderPath.Trim() : null,
+        ExcludeDimension = ExcludeCategoryEnabled ? ExcludeDimensionAt(SelectedExcludeDimensionIndex) : null,
+        ExcludeCustomDimensionName = ExcludeCategoryEnabled &&
+            ExcludeDimensionAt(SelectedExcludeDimensionIndex) == OrganizeDimension.CustomCategory &&
+            !string.IsNullOrWhiteSpace(ExcludeCustomDimension)
+                ? ExcludeCustomDimension.Trim() : null,
+        ExcludedCategoryValues = ExcludeCategoryEnabled
+            ? new HashSet<string>(ExcludeValueOptions.Where(o => o.IsSelected).Select(o => o.Value), StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
         IncludeCountryInPlaceName = ShowCountryInPlaceName,
         IncludeProvinceInPlaceName = ShowProvinceInPlaceName,
         IncludeCityInPlaceName = ShowCityInPlaceName,
@@ -311,15 +461,24 @@ public sealed partial class OrganizeViewModel : ObservableObject
                 Status = "选了「自定义类别」但没填维度名（例如：项目 / 客户 / 场地）";
                 return;
             }
-            if (ExcludeFolderEnabled && string.IsNullOrWhiteSpace(ExcludedFolderPath))
+            if (ExcludeCategoryEnabled)
             {
-                Status = "已开启「排除部分素材并生成独立文件夹」，请先选择要排除的文件夹";
-                return;
-            }
-            if (ExcludeFolderEnabled && !Directory.Exists(ExcludedFolderPath))
-            {
-                Status = "要排除的文件夹不存在，请重新选择";
-                return;
+                var excludeDim = ExcludeDimensionAt(SelectedExcludeDimensionIndex);
+                if (excludeDim == OrganizeDimension.CustomCategory && string.IsNullOrWhiteSpace(ExcludeCustomDimension))
+                {
+                    Status = "已开启「排除部分素材并生成独立文件夹」，选了「自定义类别」但没填维度名（例如：记录）";
+                    return;
+                }
+                if (!ExcludeValueOptions.Any(o => o.IsSelected))
+                {
+                    await ReloadExcludeValuesAsync();
+                    if (!ExcludeValueOptions.Any(o => o.IsSelected))
+                    {
+                        Status = "已开启「排除部分素材并生成独立文件夹」，请先勾选要排除的具体分类";
+                        return;
+                    }
+                    options = BuildOptions();
+                }
             }
 
             if (IsCloudSource)
@@ -359,6 +518,9 @@ public sealed partial class OrganizeViewModel : ObservableObject
                 options.CustomDimensionName, assets.Select(a => a.Id));
             options.CustomValuesByAssetId = values;
         }
+        if (options.ExcludeDimension == OrganizeDimension.CustomCategory && options.ExcludeCustomDimensionName is not null)
+            options.ExcludeCustomValuesByAssetId = await AppServices.Store.GetCustomFieldsBulkAsync(
+                options.ExcludeCustomDimensionName, assets.Select(a => a.Id));
 
         var plan = _organizer.BuildLocalPlan(assets, rootMap, options);
         _localPlan = plan;
@@ -393,6 +555,9 @@ public sealed partial class OrganizeViewModel : ObservableObject
                 options.CustomDimensionName, catalog.Select(a => a.Id));
             options.CustomValuesByAssetId = values;
         }
+        if (options.ExcludeDimension == OrganizeDimension.CustomCategory && options.ExcludeCustomDimensionName is not null)
+            options.ExcludeCustomValuesByAssetId = await AppServices.Store.GetCustomFieldsBulkAsync(
+                options.ExcludeCustomDimensionName, catalog.Select(a => a.Id));
 
         Status = "正在列出云端文件…";
         var plan = await _organizer.BuildCloudPlanAsync(target, catalog, options);

@@ -107,10 +107,20 @@ public sealed class OrganizeOptions
     public string? CustomDimensionName { get; set; }
 
     /// <summary>
-    /// 排除部分素材并生成独立文件夹：选中一个源目录后，该目录（含子目录）下的素材
-    /// 不再套用一级/二级/三级分类，而是直接放进以该目录名命名的独立文件夹。
+    /// 排除部分素材并生成独立文件夹：选一个分类维度（如 自定义类别 / 设备 / 年份），
+    /// 再勾选要排除的具体分类值；命中的素材不再套用一级/二级/三级分类，
+    /// 而是各自放进以该分类值命名的独立文件夹。
     /// </summary>
-    public string? ExcludeFolderPath { get; set; }
+    public OrganizeDimension? ExcludeDimension { get; set; }
+
+    /// <summary>排除维度为「自定义类别」时使用的维度名（例如：记录）。</summary>
+    public string? ExcludeCustomDimensionName { get; set; }
+
+    /// <summary>要排除的具体分类值（忽略大小写）。为空 = 不排除。</summary>
+    public HashSet<string> ExcludedCategoryValues { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>本地/云端整理时：素材 id → 排除维度（自定义类别）下的值。</summary>
+    public IReadOnlyDictionary<string, string>? ExcludeCustomValuesByAssetId { get; set; }
 
     /// <summary>「拍摄地点」文件夹名称里是否显示国家（默认显示）。</summary>
     public bool IncludeCountryInPlaceName { get; set; } = true;
