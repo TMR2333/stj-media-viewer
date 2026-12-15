@@ -226,6 +226,36 @@ public static partial class Program
               !Directory.Exists(cleanSrc) && cleanResult.DeletedFolders >= 1 && cleanResult.Failed == 0,
               $"plan={cleanPlan.FileCount} moved={cleanResult.Moved} deleted={cleanResult.DeletedFolders} exists={Directory.Exists(cleanSrc)}");
 
+        // RAW+JPEG 同名共用一份边车：计划只能登记一次，执行不能因重复搬运报失败，两份索引都要指向新边车
+        var sharedSrc = Path.Combine(tempLib, "shared-src");
+        Directory.CreateDirectory(sharedSrc);
+        var sharedJpg = Path.Combine(sharedSrc, "SHARED_0001.JPG");
+        var sharedRaw = Path.Combine(sharedSrc, "SHARED_0001.ARW");
+        var sharedXmp = Path.Combine(sharedSrc, "SHARED_0001.xmp");
+        File.Copy(sourceFiles[0], sharedJpg, overwrite: true);
+        File.Copy(sharedJpg, sharedRaw, overwrite: true);
+        File.WriteAllText(sharedXmp, "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"></x:xmpmeta>");
+        var sharedA = NewAsset("shared-1", lib.Id, sharedJpg, "SHARED_0001.JPG");
+        var sharedB = NewAsset("shared-2", lib.Id, sharedRaw, "SHARED_0001.ARW");
+        sharedA.Sidecars.Add(sharedXmp);
+        sharedB.Sidecars.Add(sharedXmp);
+        await s.Store.UpsertManyAsync(new[] { sharedA, sharedB });
+        sharedA = (await s.Store.GetByIdsAsync(new[] { sharedA.Id })).FirstOrDefault() ?? sharedA;
+        sharedB = (await s.Store.GetByIdsAsync(new[] { sharedB.Id })).FirstOrDefault() ?? sharedB;
+        var sharedOptions = new OrganizeOptions { Primary = OrganizeDimension.Kind };
+        var sharedPlan = organizer.BuildLocalPlan(new[] { sharedA, sharedB }, rootMap, sharedOptions);
+        var sharedSidecarEntries = sharedPlan.Entries.Count(e => e.IsSidecar &&
+            string.Equals(e.SourcePath, sharedXmp, StringComparison.OrdinalIgnoreCase));
+        Check("整理：RAW+JPEG 共用边车只登记一次", sharedSidecarEntries == 1, $"{sharedSidecarEntries} 条");
+        var sharedResult = await organizer.ExecuteLocalAsync(sharedPlan, s.Store, sharedOptions);
+        Check("整理：共用边车执行无重复搬运失败", sharedResult.Failed == 0, sharedResult.Summary);
+        var sharedUpdated = await s.Store.GetByIdsAsync(new[] { "shared-1", "shared-2" });
+        var sharedTargetXmp = Path.Combine(tempLib, "图片", "SHARED_0001.xmp");
+        Check("整理：共用边车同步写入两份素材索引",
+              sharedUpdated.Count == 2 && sharedUpdated.All(a =>
+                  a.Sidecars.Any(p => string.Equals(Path.GetFullPath(p), Path.GetFullPath(sharedTargetXmp), StringComparison.OrdinalIgnoreCase))),
+              string.Join(" | ", sharedUpdated.Select(a => $"{a.FileName}:{string.Join(",", a.Sidecars)}")));
+
 
         // ---------------- 云端整理（LocalFolder 适配器当"云盘"） ----------------
         var cloudRoot = Path.Combine(tempData, "organize-cloud");

@@ -203,6 +203,9 @@ public sealed class OrganizerService
     {
         var plan = new OrganizePlan();
         var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // 同一份边车可能被多个素材同时发现（如 RAW+JPEG 同名共用 DSC001.xmp），
+        // 计划里只能出现一次，否则后一个执行时会因源文件已被搬走而报错。
+        var plannedSidecarSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // 「细分位置」：先按 GPS 把范围内的照片聚成一个片区，再当文件夹名用
         var geoFolders = NeedsGeo(options)
@@ -269,6 +272,8 @@ public sealed class OrganizerService
             foreach (var sidecar in DiscoverSidecars(asset))
             {
                 if (!File.Exists(sidecar)) continue;
+                // 同一份边车只允许被计划搬运一次（RAW+JPEG 同名配对常共用一份 xmp/acr）
+                if (!plannedSidecarSources.Add(sidecar)) continue;
                 if (string.Equals(Path.GetDirectoryName(sidecar), targetDir, StringComparison.OrdinalIgnoreCase)) continue;
 
                 // 边车必须跟着"主文件最终改名后的名字"走，否则主文件被重命名成 "xxx (1).ARW" 时，
@@ -343,6 +348,44 @@ public sealed class OrganizerService
             Add(Path.Combine(dir, stem + suffix));
         }
 
+        return found;
+    }
+
+    private static bool SameFullPath(string a, string b)
+    {
+        try
+        {
+            return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>找出主文件所在目录里真实存在、按命名规则属于它的边车（整理后回写索引用）。</summary>
+    private static List<string> SidecarsNextTo(string fullPath)
+    {
+        var found = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            if (!seen.Add(path)) return;
+            try { if (File.Exists(path)) found.Add(path); } catch { }
+        }
+
+        var dir = Path.GetDirectoryName(fullPath);
+        var fileName = Path.GetFileName(fullPath);
+        var stem = Path.GetFileNameWithoutExtension(fullPath);
+        if (string.IsNullOrWhiteSpace(dir)) return found;
+
+        string[] sidecarSuffixes = { ".xmp", ".XMP", ".acr", ".ACR", ".dop", ".pp3", ".xmp.bak" };
+        foreach (var suffix in sidecarSuffixes)
+        {
+            Add(Path.Combine(dir, fileName + suffix));
+            Add(Path.Combine(dir, stem + suffix));
+        }
         return found;
     }
 
@@ -512,6 +555,13 @@ public sealed class OrganizerService
                 continue;
             }
 
+            // 计划生成后源文件被同名素材/其他程序先搬走（或本就是重复登记）时跳过，不算失败
+            if (!File.Exists(entry.SourcePath))
+            {
+                result.Skipped++;
+                continue;
+            }
+
             try
             {
                 var targetDir = Path.GetDirectoryName(entry.TargetPath);
@@ -570,8 +620,18 @@ public sealed class OrganizerService
                 {
                     plan.AssetRoots.TryGetValue(assetId, out var assetRoot);
                     var relative = RelativeToLibrary(moved.Path, !string.IsNullOrWhiteSpace(options.RootPath) ? options.RootPath : assetRoot);
+                    // 除了本次跟随主文件移动的边车，也把目标目录里实际存在的同名边车写回索引；
+                    // RAW+JPEG 共用边车时，第二个素材也能拿到新路径而不是残留旧路径。
+                    var sidecars = new List<string>(moved.Sidecars);
+                    if (options.IncludeSidecars)
+                    {
+                        foreach (var sidecar in SidecarsNextTo(moved.Path))
+                            if (!sidecars.Any(existing => SameFullPath(existing, sidecar)))
+                                sidecars.Add(sidecar);
+                    }
+                    IReadOnlyList<string>? sidecarsForIndex = options.IncludeSidecars || sidecars.Count > 0 ? sidecars : null;
                     await store.UpdateAssetPathAsync(assetId, moved.Path, relative,
-                        moved.Sidecars.Count > 0 ? moved.Sidecars : null, ct).ConfigureAwait(false);
+                        sidecarsForIndex, ct).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
