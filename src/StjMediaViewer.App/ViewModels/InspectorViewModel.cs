@@ -571,7 +571,7 @@ public sealed partial class InspectorViewModel : ObservableObject
         try
         {
             var place = latitude is { } la && longitude is { } lo
-                ? AppServices.Geocoder?.Reverse(la, lo)
+                ? await AppServices.ResolvePlaceAsync(la, lo)
                 : null;
             var patch = new BatchEditPatch
             {

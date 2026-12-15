@@ -857,6 +857,9 @@
                                 <MenuFlyoutItem Style="{StaticResource LibraryMenuItemStyle}" Text="批量填写" Click="BatchEdit_Click">
                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
+                                <MenuFlyoutItem Style="{StaticResource LibraryMenuItemStyle}" Text="分享所选素材网址（含 XMP）" Click="ShareUrls_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72D;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                             </MenuFlyout>
                         </DropDownButton.Flyout>
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -898,6 +901,14 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE70F;" FontSize="16" />
                             <TextBlock Text="批量填写" Style="{ThemeResource AppBodyTextStyle}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{ThemeResource AppToolbarButtonStyle}"
+                            Click="ShareUrls_Click"
+                            ToolTipService.ToolTip="为选中的部分素材生成浏览器下载网址（含同名 XMP 边车）">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE72D;" FontSize="16" />
+                            <TextBlock Text="分享网址" Style="{ThemeResource AppBodyTextStyle}" />
                         </StackPanel>
                     </Button>
                     <ToggleButton x:Name="InspectorToggle"

@@ -285,6 +285,18 @@ Windows 与 macOS 之间搬运**界面偏好 + 图片编辑成果 + 合集结构
 - 从云端下载回来的素材自动记录来源云同步目标名（`assets.origin`）。
 - 筛选面板出现「云同步来源」分组：按某个云盘筛选，或选「本地文件」只看本地素材。
 
+### 2.14 LocalSend 远程导入与素材网址分享
+
+- 导入页「远程导入（LocalSend）」：同一局域网内用 LocalSend 发送照片 / 视频，本机自动接收；接收后按导入页设置的子目录模板、复制/边车开关与核验选项进入素材库或临时素材库。
+- 自签名 HTTPS（证书指纹固定）+ UDP 组播发现（`224.0.0.167:53317`），默认端口 `53317`；可在设置 → LocalSend 远程导入中修改自定义用户名、端口、PIN 与接收目的地。
+- 素材库选中部分素材后，通过工具条 / 右键「分享所选素材网址（含 XMP）」生成浏览器下载页；下载图片时同时提供同名 XMP 边车（不存在时自动生成）。
+
+### 2.15 Quick Look 代理预览与批量生成
+
+- Quick Look（空格）播放视频时：已有缓存代理直接播放；系统解码器不支持时自动用 ffmpeg 生成 720p H.264 代理并切换。
+- 设置 → 视频预览代理：先把素材库里的高规格视频扫描出来（HEVC / ProRes / DNxHR / RAW、10-bit、Log / HDR、分辨率阈值可调），再一键批量生成、取消或打开代理目录。
+- 素材双击默认改为用系统默认应用打开；可在「设置 → 外观 → 素材双击打开」切回内置预览；Quick Look（空格）、卡片预览按钮与画廊双击缩放保持不变。
+
 ### 删了 / 移动了软件或素材文件夹后，预览图不显示
 
 索引库里存的是**绝对路径**。如果导入过素材库之后把那个文件夹删掉、移动或改名（包括把便携版整个文件夹挪走），
@@ -615,7 +627,7 @@ ffmpeg 是可选的：把 `ffmpeg.exe` 放到 `tools/ffmpeg/bin/`（或 PATH）�
 | 产物 | 大小 | 说明 |
 | --- | --- | --- |
 | `STJMediaViewer-Setup.exe` | ≈143 MB | **安装包**，带图形界面：可**自定义安装目录**、可选创建桌面快捷方式；装到用户目录，不需要管理员权限 |
-| `STJMediaViewer-1.84.0-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
+| `STJMediaViewer-1.88.0-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
 
 > 旧的 `*-portable-win-x64.zip` 已废弃：压缩包里的 exe 直接双击容易踩「没解压就在压缩包里运行 / SmartScreen 拦截」，
 > 现在改成**单文件便携 exe**，双击即用。
@@ -653,8 +665,8 @@ STJMediaViewer-Setup.exe                      交互式安装（选目录）
 STJMediaViewer-Setup.exe /S                   静默安装到默认目录
 STJMediaViewer-Setup.exe /S /D=D:\Apps\STJ  静默安装到指定目录
 STJMediaViewer-Setup.exe /uninstall           卸载（/S 静默；/D= 指定安装目录）
-STJMediaViewer-1.84.0-portable.exe            便携版：解压 + 启动
-STJMediaViewer-1.84.0-portable.exe /D=D:\STJ 便携版解压到指定目录
+STJMediaViewer-1.88.0-portable.exe            便携版：解压 + 启动
+STJMediaViewer-1.88.0-portable.exe /D=D:\STJ 便携版解压到指定目录
 ```
 
 **卸载**：Windows 设置 → 应用 → 已安装的应用（或 `Setup.exe /uninstall`）。
@@ -685,14 +697,14 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 
 ## 3.5 下载（四端统一发行版）
 
-四端安装包现在收录在**同一个发行版**里：[`v1.87.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.87.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.87.0>。
+四端安装包现在收录在**同一个发行版**里：[`v1.88.0` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.88.0)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.88.0>。
 
 | 平台 | 文件 | 版本 | 安装说明 |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | `STJMediaViewer-1.84.0-Setup.exe` / `-portable.exe` | 1.84.0 | 安装包，或免安装 portable（二者同一份二进制） |
-| macOS 14+（Universal） | `STJMediaViewer-1.84.0-macos-arm64-x86_64.dmg` | 1.84.0 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
+| Windows 10/11 x64 | `STJMediaViewer-1.88.0-Setup.exe` / `-portable.exe` | 1.88.0 | 安装包，或免安装 portable（二者同一份二进制） |
+| macOS 14+（Universal） | `STJMediaViewer-1.88.0-macos-arm64-x86_64.dmg` | 1.88.0 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
 | iPadOS / iOS 17+ | `STJMobile-0.3.1-unsigned.ipa` | 0.3.1 | 未签名 IPA，用 Sideloadly / AltStore / Xcode 自签安装 |
-| Android 8.0+ | `STJMediaViewer-Android-0.6.2.apk` | 0.6.2 | 允许安装未知来源后安装 |
+| Android 8.0+ | `STJMediaViewer-Android-0.7.0.apk` | 0.7.0 | 允许安装未知来源后安装 |
 
 macOS/iPadOS 源码在主仓库 `macos` 分支；历史版本仍保留各自的独立发行版（`v1.74.0-macos`、`v0.3.1-ios` 等），最新版以统一发行版为准。详细说明与校验见 [`docs/DOWNLOADS.md`](docs/DOWNLOADS.md)。
 

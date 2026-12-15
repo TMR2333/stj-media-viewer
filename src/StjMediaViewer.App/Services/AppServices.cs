@@ -79,6 +79,12 @@ public static class AppServices
     /// <summary>缩略图缓存自动清理服务。</summary>
     public static CacheMaintenanceService CacheMaintenance { get; private set; } = null!;
 
+    /// <summary>LocalSend 远程导入 / 素材网址分享服务。</summary>
+    public static LocalSendService LocalSend { get; } = new();
+
+    /// <summary>高规格视频扫描与预览代理批量生成服务。</summary>
+    public static VideoProxyBatchService VideoProxyBatch { get; } = new();
+
     /// <summary>密码加解密（DPAPI）：UI 只碰明文，落盘一律密文。</summary>
     public static class Secrets
     {
@@ -168,6 +174,36 @@ public static class AppServices
     }
     public static string LibraryDatabasePath => Path.Combine(Settings.AppDataDirectory, "catalog.db");
 
+    /// <summary>
+    /// 经纬度 → 地点：配置了高德 Web 服务 key 时优先走高德逆地理编码，失败或未配置时回退离线城市库。
+    /// 批量填写/检视面板/地图选点都走这里，保证「地点分类」口径一致。
+    /// </summary>
+    public static async Task<GeoPlace?> ResolvePlaceAsync(double latitude, double longitude, CancellationToken ct = default)
+    {
+        try
+        {
+            var key = Settings.UnprotectSecret(Settings.Current.ProtectedMapApiKey);
+            var envKey = Environment.GetEnvironmentVariable("STJ_MAP_API_KEY");
+            if (!string.IsNullOrWhiteSpace(key) || !string.IsNullOrWhiteSpace(envKey))
+            {
+                using var amap = new StjMediaViewer.Core.Geo.AmapReverseGeocode(key);
+                var place = await amap.ReverseAsync(latitude, longitude, ct).ConfigureAwait(false);
+                if (place is not null) return place;
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            Log.Warn("[geo] 高德逆地理失败，回退离线城市库", ex);
+        }
+        try { return Geocoder?.Reverse(latitude, longitude); }
+        catch (Exception ex)
+        {
+            Log.Warn("[geo] 离线逆地理失败", ex);
+            return null;
+        }
+    }
+
     public static async Task InitializeAsync()
     {
         Settings = new JsonSettingsService();
@@ -206,6 +242,7 @@ public static class AppServices
         IsReady = true;
         ServicesReplaced?.Invoke(null, EventArgs.Empty);
         Ready?.Invoke(null, EventArgs.Empty);
+        _ = LocalSend.StartIfEnabledAsync();
         Log.Info($"服务初始化完成（demo={IsDemoMode}, ffmpeg={Ffmpeg.IsAvailable}, geocoder={Geocoder.IsReady}）");
     }
 

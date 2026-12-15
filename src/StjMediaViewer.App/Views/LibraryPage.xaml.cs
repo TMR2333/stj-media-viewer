@@ -2273,7 +2273,110 @@ public sealed partial class LibraryPage : Page
             OpenMergeGroupCard(group);
             return;
         }
+        if (TryOpenWithSystemDefault(item.Asset)) return;
         OpenPreview(item);
+    }
+
+    /// <summary>
+    /// 素材双击打开：设置 DoubleClickOpenMode=system（默认）时交给系统默认应用，
+    /// builtin 时仍走内置预览层。Quick Look / 空格 / 卡片预览按钮不受影响。
+    /// </summary>
+    internal static bool TryOpenWithSystemDefault(MediaAsset asset)
+    {
+        if (!string.Equals(AppServices.Settings.Current.DoubleClickOpenMode, "system", StringComparison.OrdinalIgnoreCase))
+            return false;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = asset.FullPath,
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("用系统默认应用打开失败", ex);
+            AppEvents.SetError("用系统默认应用打开失败：" + ex.Message);
+        }
+        return true;
+    }
+
+    private async void ShareUrls_Click(object sender, RoutedEventArgs e)
+    {
+        var assets = ViewModel.SelectedItems.Select(i => i.Asset).ToList();
+        if (assets.Count == 0)
+        {
+            AppEvents.SetError("请先选择要分享的素材");
+            return;
+        }
+        var share = await AppServices.LocalSend.StartShareAsync(assets);
+        if (share is null) return;
+        if (share.Port <= 0)
+        {
+            AppEvents.SetError("启动分享失败：" + (share.LastError ?? "端口不可用"));
+            return;
+        }
+
+        var url = share.PageUrl;
+        var count = share.Entries.Count;
+        var xmpCount = share.Entries.Count(x => x.FileName.EndsWith(".xmp", StringComparison.OrdinalIgnoreCase));
+        var urlBox = new TextBox { Text = url, IsReadOnly = true, TextWrapping = TextWrapping.Wrap };
+        var info = new TextBlock
+        {
+            Text = $"共 {count} 个文件（其中 XMP 边车 {xmpCount} 个）。同一局域网内用浏览器打开上面的网址即可下载；关闭应用或点「停止分享」后失效。",
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.8,
+            FontSize = 12,
+        };
+        var stopButton = new Button { Content = "停止分享" };
+        var content = new StackPanel { Spacing = 10, MinWidth = 420 };
+        content.Children.Add(urlBox);
+        content.Children.Add(info);
+        content.Children.Add(stopButton);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "素材分享网址",
+            Content = content,
+            PrimaryButtonText = "复制链接",
+            SecondaryButtonText = "在浏览器打开",
+            CloseButtonText = "关闭",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        dialog.SecondaryButtonClick += (_, args) =>
+        {
+            args.Cancel = true;
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = url,
+                    UseShellExecute = true,
+                });
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("打开分享网址失败", ex);
+            }
+        };
+        stopButton.Click += (_, _) =>
+        {
+            AppServices.LocalSend.StopShare();
+            dialog.Hide();
+            AppEvents.SetStatus("已停止分享");
+        };
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+        {
+            try
+            {
+                var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                package.SetText(url);
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+                AppEvents.SetStatus("分享网址已复制到剪贴板");
+            }
+            catch (Exception ex) { Log.Warn("复制分享网址失败", ex); }
+        }
     }
 
     /// <summary>打开合并组：切到"合并组"筛选，只显示组内成员（此时不折叠，可逐张操作）。</summary>

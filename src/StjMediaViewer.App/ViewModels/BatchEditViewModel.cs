@@ -235,6 +235,24 @@ public sealed partial class BatchEditViewModel : ObservableObject
             return 0;
         }
 
+        // 填了经纬度就必须顺带判定地点（国家/省份/城市）：优先高德逆地理，未配 key 回退离线城市库；
+        // 否则素材只有坐标没有 city，筛选栏/拍摄地点会一直显示「未分类」。
+        GeoPlace? resolvedPlace = null;
+        if (patch.Latitude is { } inputLat && patch.Longitude is { } inputLon)
+        {
+            BusyText = "正在根据经纬度判定地点…";
+            resolvedPlace = await AppServices.ResolvePlaceAsync(inputLat, inputLon);
+            if (resolvedPlace is not null)
+            {
+                if (!UseLocation || string.IsNullOrWhiteSpace(patch.Country))
+                    patch.Country = resolvedPlace.Country ?? "";
+                if (!UseLocation || string.IsNullOrWhiteSpace(patch.Province))
+                    patch.Province = resolvedPlace.Province ?? "";
+                if (!UseLocation || string.IsNullOrWhiteSpace(patch.City))
+                    patch.City = resolvedPlace.City ?? "";
+            }
+        }
+
         IsBusy = true;
         BusyText = $"写入 {targets.Count} 条素材…";
         try
@@ -263,6 +281,25 @@ public sealed partial class BatchEditViewModel : ObservableObject
                 if (patch.Title is not null) asset.Title = patch.Title.Length == 0 ? null : patch.Title;
                 if (patch.Caption is not null) asset.Caption = patch.Caption.Length == 0 ? null : patch.Caption;
                 AppServices.Thumbs.Invalidate(asset.Id);
+            }
+
+            // 地图分组（GeoStore）同步写入，否则地图/地点视图仍认为这些素材没有位置
+            if (patch.Latitude is { } newLat && patch.Longitude is { } newLon)
+            {
+                try
+                {
+                    using var geo = new StjMediaViewer.Core.Geo.GeoStore(AppServices.LibraryDatabasePath);
+                    await geo.InitializeAsync();
+                    var geoPath = StjMediaViewer.Core.Geo.GeoPath.FromSegments(
+                        resolvedPlace?.Country, resolvedPlace?.Province, resolvedPlace?.City, resolvedPlace?.District);
+                    var source = resolvedPlace?.Source == "amap" ? "amap" : "manual";
+                    foreach (var asset in targets)
+                        await geo.SetAssetGeoAsync(asset.Id, geoPath, newLat, newLon, source);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("[batch] 写入地图分组失败", ex);
+                }
             }
 
             foreach (var item in Items) item.Refresh();
