@@ -18,6 +18,7 @@ using StjMediaViewer.Core.Settings;
 using StjMediaViewer.Core.Util;
 using StjMediaViewer.Core.Write;
 using Microsoft.UI.Xaml;
+using StjMediaViewer.App.ViewModels;
 
 namespace StjMediaViewer.App.Services;
 
@@ -186,7 +187,7 @@ public static class AppServices
             var envKey = Environment.GetEnvironmentVariable("STJ_MAP_API_KEY");
             if (!string.IsNullOrWhiteSpace(key) || !string.IsNullOrWhiteSpace(envKey))
             {
-                using var amap = new StjMediaViewer.Core.Geo.AmapReverseGeocode(key);
+                using var amap = new StjMediaViewer.Core.Geo.AmapReverseGeocode(string.IsNullOrWhiteSpace(key) ? envKey : key);
                 var place = await amap.ReverseAsync(latitude, longitude, ct).ConfigureAwait(false);
                 if (place is not null) return place;
             }
@@ -201,6 +202,88 @@ public static class AppServices
         {
             Log.Warn("[geo] 离线逆地理失败", ex);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// 启动时补齐历史数据的缺失地点：已有经纬度但国家/省/市为空的素材，按坐标分组逆地理（高德优先、离线城市库回退），
+    /// 写回素材库与地图分组（GeoStore），并刷新素材库界面。
+    /// </summary>
+    public static async Task<int> BackfillMissingPlacesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            if (IsDemoMode || Store is null) return 0;
+            var assets = await Store.QueryAsync(new AssetQuery { Limit = 1_000_000 }, ct).ConfigureAwait(false);
+            var targets = assets.Where(a => a.Latitude is not null && a.Longitude is not null &&
+                (string.IsNullOrWhiteSpace(a.City) || string.IsNullOrWhiteSpace(a.Province) || string.IsNullOrWhiteSpace(a.Country))).ToList();
+            if (targets.Count == 0) return 0;
+
+            var groups = targets
+                .GroupBy(a => (
+                    Math.Round(a.Latitude!.Value, 3),
+                    Math.Round(a.Longitude!.Value, 3)))
+                .ToList();
+            var updated = 0;
+            using var geo = new GeoStore(LibraryDatabasePath);
+            await geo.InitializeAsync().ConfigureAwait(false);
+
+            foreach (var group in groups)
+            {
+                ct.ThrowIfCancellationRequested();
+                var first = group.First();
+                var place = await ResolvePlaceAsync(first.Latitude!.Value, first.Longitude!.Value, ct).ConfigureAwait(false);
+                if (place is null) continue;
+
+                foreach (var asset in group)
+                {
+                    var patch = new BatchEditPatch
+                    {
+                        Country = string.IsNullOrWhiteSpace(asset.Country) && !string.IsNullOrWhiteSpace(place.Country) ? place.Country : null,
+                        Province = string.IsNullOrWhiteSpace(asset.Province) && !string.IsNullOrWhiteSpace(place.Province) ? place.Province : null,
+                        City = string.IsNullOrWhiteSpace(asset.City) && !string.IsNullOrWhiteSpace(place.City) ? place.City : null,
+                    };
+                    if (!patch.HasChanges) continue;
+                    var affected = await Store.ApplyBatchEditAsync(new[] { asset.Id }, patch, ct).ConfigureAwait(false);
+                    if (affected <= 0) continue;
+                    updated++;
+
+                    try
+                    {
+                        var country = string.IsNullOrWhiteSpace(asset.Country) ? place.Country : asset.Country;
+                        var province = string.IsNullOrWhiteSpace(asset.Province) ? place.Province : asset.Province;
+                        var city = string.IsNullOrWhiteSpace(asset.City) ? place.City : asset.City;
+                        var geoPath = GeoPath.FromSegments(country, province, city, place.District);
+                        var source = place.Source == "amap" ? "amap" : "offline";
+                        await geo.SetAssetGeoAsync(asset.Id, geoPath, asset.Latitude!.Value, asset.Longitude!.Value, source).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("[geo] 补齐地图分组失败", ex);
+                    }
+                }
+            }
+
+            if (updated > 0)
+            {
+                Log.Info($"[geo] 启动补齐缺失地点 {updated} 条（共 {targets.Count} 条缺地点素材，{groups.Count} 组坐标）");
+                var queue = App.MainWindow?.DispatcherQueue;
+                if (queue is null || queue.HasThreadAccess)
+                {
+                    AppEvents.RaiseLibraryContentChanged();
+                }
+                else
+                {
+                    queue.TryEnqueue(() => AppEvents.RaiseLibraryContentChanged());
+                }
+            }
+            return updated;
+        }
+        catch (OperationCanceledException) { return 0; }
+        catch (Exception ex)
+        {
+            Log.Warn("[geo] 启动补齐缺失地点失败", ex);
+            return 0;
         }
     }
 

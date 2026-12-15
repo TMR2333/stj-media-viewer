@@ -207,6 +207,9 @@ public partial class App : Application
             // 后台清理"索引里有、磁盘上已经没了"的记录（比如在别的软件里移动/删除过文件）。
             // 库根目录当前不可访问时会整库跳过，避免移动硬盘没插就误删。
             _ = Task.Run(PurgeMissingAssetsAsync);
+
+            // 后台补齐历史经纬度缺失地点（含升级前只写坐标、未写城市的素材）。
+            _ = Task.Run(() => AppServices.BackfillMissingPlacesAsync());
         }
         catch (Exception ex)
         {
