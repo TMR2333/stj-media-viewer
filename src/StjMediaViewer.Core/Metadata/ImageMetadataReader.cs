@@ -7,6 +7,7 @@ using MetadataExtractor.Formats.Iptc;
 using MetadataExtractor.Formats.Jpeg;
 using MetadataExtractor.Formats.Png;
 using MetadataExtractor.Formats.WebP;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 using MeReader = MetadataExtractor.ImageMetadataReader;
@@ -293,11 +294,11 @@ public static class ImageMetadataReader
         m.Copyright ??= MetaUtil.CleanText(TryString(dir, IptcDirectory.TagCopyrightNotice), 512);
         if (m.City is null && MetaUtil.CleanText(TryString(dir, IptcDirectory.TagCity), 128) is { } iptcCity)
         {
-            m.City = iptcCity;
+            m.City = PlaceNormalizer.NormalizeCity(iptcCity) ?? iptcCity;
             m.CitySource ??= "iptc";    // 文件元数据来源（IPTC IIM）
         }
-        m.Province ??= MetaUtil.CleanText(TryString(dir, IptcDirectory.TagProvinceOrState), 128);
-        m.Country ??= MetaUtil.CleanText(TryString(dir, IptcDirectory.TagCountryOrPrimaryLocationName), 128);
+        m.Province ??= PlaceNormalizer.NormalizeProvince(MetaUtil.CleanText(TryString(dir, IptcDirectory.TagProvinceOrState), 128));
+        m.Country ??= PlaceNormalizer.NormalizeCountry(MetaUtil.CleanText(TryString(dir, IptcDirectory.TagCountryOrPrimaryLocationName), 128));
         try
         {
             var keywords = iptc.GetKeywords();

@@ -20,6 +20,11 @@ public sealed class SidecarDiscovery
     public string? DevelopEngine { get; set; }
     /// <summary>XMP 里显式写了 crs:HasSettings=false（"未改过"）。</summary>
     public bool ExplicitlyUnprocessed { get; set; }
+    /// <summary>
+    /// JPEG 旁边存在同名 RAW 时，同名边车属于这一组 RAW+JPEG：只取其中的文本/地点等共享信息，
+    /// 不把 RAW 的后期状态（HasSettings/DevelopEngine/未后期标记）带给 JPEG。
+    /// </summary>
+    public bool SuppressDevelopState { get; set; }
     public List<string> Warnings { get; } = new();
 }
 
@@ -54,14 +59,19 @@ public static class SidecarScanner
             var stem = Path.GetFileNameWithoutExtension(mediaPath);
             var self = Path.GetFullPath(mediaPath);
 
-            // RAW+JPEG 同名时，.xmp/.dop/.cos 属于 RAW（相机 JPEG 只是预览），
-            // 不能把 RAW 的后期设置挂到 JPEG 上，否则 JPEG 会被误判为"已后期/已评分"。
+            // RAW+JPEG 同名时，同名 .xmp 是这一组共用的边车（本应用写 XMP 也是两份文件共用同一边车）：
+            // JPEG 读取其中的地点/评分/关键词等文本信息，保证与 RAW 分类一致；
+            // 但不认领 .dop/.cos 等后期边车，也不把 RAW 的后期状态挂到 JPEG 上。
+            var pairedRaw = false;
             if (kind == MediaKind.Image && flavor == ImageFlavor.Jpeg && rawFormat == RawFormat.None)
             {
                 foreach (var rawExt in RawExtensions)
                 {
                     if (File.Exists(Path.Combine(dir, stem + rawExt)))
-                        return result;   // 交给 RAW 文件去认领边车
+                    {
+                        pairedRaw = true;
+                        break;
+                    }
                 }
             }
 
@@ -108,6 +118,7 @@ public static class SidecarScanner
                             !lowerName.EndsWith(".xmp.bak", StringComparison.Ordinal) &&
                             !lowerName.EndsWith(".xmp.xmp", StringComparison.Ordinal);
                 var isDevelopSidecar = DevelopSidecarExtensions.Contains(ext);
+                if (pairedRaw && isDevelopSidecar) continue;
 
                 if (isXmp || isDevelopSidecar || MediaTypeCatalog.IsSidecar(path))
                 {
@@ -148,17 +159,20 @@ public static class SidecarScanner
                     bestXmpPath = path;
                     bestXmp = xmp;
 
-                    if (xmp.HasDevelopSettings == true || xmp.ProcessVersion is not null)
+                    if (!pairedRaw)
                     {
-                        hasDevelopEdits = true;
-                        developEngine = PreferEngine(developEngine, SidecarEngineFromXmp(xmp));
+                        if (xmp.HasDevelopSettings == true || xmp.ProcessVersion is not null)
+                        {
+                            hasDevelopEdits = true;
+                            developEngine = PreferEngine(developEngine, SidecarEngineFromXmp(xmp));
+                        }
+                        else if (xmp.HasDevelopSettings == false)
+                        {
+                            explicitlyUnprocessed = true;
+                        }
+                        if (xmp.HasCrsSection)
+                            developEngine = PreferEngine(developEngine, SidecarEngineFromXmp(xmp) ?? "Adobe Lightroom");
                     }
-                    else if (xmp.HasDevelopSettings == false)
-                    {
-                        explicitlyUnprocessed = true;
-                    }
-                    if (xmp.HasCrsSection)
-                        developEngine = PreferEngine(developEngine, SidecarEngineFromXmp(xmp) ?? "Adobe Lightroom");
                     continue;
                 }
 
@@ -179,6 +193,7 @@ public static class SidecarScanner
             result.PrimarySidecarPath = bestXmpPath ?? firstDevelopSidecar;
             result.HasDevelopEdits = hasDevelopEdits;
             result.ExplicitlyUnprocessed = explicitlyUnprocessed;
+            result.SuppressDevelopState = pairedRaw;
             result.DevelopEngine = developEngine;
             if (result.DevelopEngine is null && hasDevelopEdits)
                 result.DevelopEngine = "Adobe Lightroom";

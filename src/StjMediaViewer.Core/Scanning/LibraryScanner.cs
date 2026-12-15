@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using StjMediaViewer.Core.Abstractions;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Import;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
@@ -528,6 +529,7 @@ public sealed class LibraryScanner : ILibraryScanner
             Log.Warn($"[scan] metadata failed {cand.FileName}: {ex.Message}");
         }
         md.ApplyTo(asset);
+        PlaceNormalizer.Normalize(asset);
 
         if (asset.Kind == MediaKind.Unknown) asset.Kind = cand.Kind;
         if (string.IsNullOrEmpty(asset.FormatCode)) asset.FormatCode = cand.Format;
@@ -557,6 +559,7 @@ public sealed class LibraryScanner : ILibraryScanner
                     var place = _geocoder.Reverse(asset.Latitude.Value, asset.Longitude.Value);
                     if (place is not null)
                     {
+                        place = PlaceNormalizer.NormalizePlace(place);
                         asset.Country ??= place.Country;
                         asset.Province ??= place.Province;
                         if (cityWasEmpty)
@@ -565,6 +568,7 @@ public sealed class LibraryScanner : ILibraryScanner
                             if (!string.IsNullOrWhiteSpace(asset.City))
                                 asset.CitySource ??= place.Source;
                         }
+                        PlaceNormalizer.Normalize(asset);
                     }
                 }
             }

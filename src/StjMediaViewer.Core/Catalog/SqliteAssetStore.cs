@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using StjMediaViewer.Core.Abstractions;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 
@@ -358,12 +359,13 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
                 }
                 if (patch.Latitude is { } lat) Set("latitude", lat);
                 if (patch.Longitude is { } lon) Set("longitude", lon);
-                if (patch.Country is not null) Set("country", NullIfEmpty(patch.Country));
-                if (patch.Province is not null) Set("province", NullIfEmpty(patch.Province));
+                if (patch.Country is not null) Set("country", PlaceNormalizer.NormalizeCountry(patch.Country));
+                if (patch.Province is not null) Set("province", PlaceNormalizer.NormalizeProvince(patch.Province));
                 if (patch.City is not null)
                 {
-                    Set("city", NullIfEmpty(patch.City));
-                    Set("city_source", patch.City.Length == 0 ? null : "manual");
+                    var normalizedCity = PlaceNormalizer.NormalizeCity(patch.City);
+                    Set("city", normalizedCity);
+                    Set("city_source", normalizedCity is null ? null : "manual");
                 }
                 if (patch.CameraMake is not null) Set("camera_make", NullIfEmpty(patch.CameraMake));
                 if (patch.DeviceKey is not null) Set("device_key", NullIfEmpty(patch.DeviceKey));

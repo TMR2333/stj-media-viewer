@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
 using StjMediaViewer.App.Services;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 
@@ -164,9 +165,9 @@ public sealed partial class BatchEditViewModel : ObservableObject
         }
         if (UseLocation)
         {
-            patch.Country = CountryText.Trim();
-            patch.Province = ProvinceText.Trim();
-            patch.City = CityText.Trim();
+            patch.Country = PlaceNormalizer.NormalizeCountry(CountryText) ?? "";
+            patch.Province = PlaceNormalizer.NormalizeProvince(ProvinceText) ?? "";
+            patch.City = PlaceNormalizer.NormalizeCity(CityText) ?? "";
         }
         if (UseDevice)
         {
