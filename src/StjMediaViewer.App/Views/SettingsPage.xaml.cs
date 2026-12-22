@@ -703,7 +703,8 @@ public sealed partial class SettingsPage : Page
         var exchange = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_EXCHANGE") == "1";
         var localSend = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_LS") == "1";
         var proxy = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_PROXY") == "1";
-        if (!cache && !devices && !luts && !split && !exchange && !localSend && !proxy) return;
+        var license = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_LICENSE") == "1";
+        if (!cache && !devices && !luts && !split && !exchange && !localSend && !proxy && !license) return;
 
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -714,9 +715,22 @@ public sealed partial class SettingsPage : Page
                 scroll.ChangeView(null, scroll.ScrollableHeight, null);
                 return;
             }
+            if (license)
+            {
+                var aboutCard = _settingsSections.OfType<Controls.SectionCard>()
+                    .FirstOrDefault(c => c.Header?.Contains("关于") == true);
+                if (aboutCard is not null)
+                {
+                    ScrollToCard(aboutCard);
+                    await Task.Delay(900);
+                    scroll.ChangeView(null, scroll.ScrollableHeight, null);
+                    return;
+                }
+            }
 
             // 设备名称卡片：按"设备"标题找到它在滚动内容里的位置
-            var targetText = localSend ? "LocalSend 远程导入"
+            var targetText = license ? "许可证与分发"
+                : localSend ? "LocalSend 远程导入"
                 : proxy ? "视频预览代理"
                 : exchange ? "设置与图片数据迁移"
                 : split ? "照片 / 视频分成两个库" : luts ? "设备 ↔ LUT 绑定" : "设备名称";

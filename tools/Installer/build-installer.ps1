@@ -7,7 +7,7 @@
 
 param(
     [switch]$SkipAppPublish,
-    [string]$Version = "1.88.6"
+    [string]$Version = "1.88.7"
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +30,8 @@ Write-Host "[2/5] clean publish output"
 Remove-Item (Join-Path $publishDir "StjMediaViewer.exe.WebView2") -Recurse -Force -ErrorAction SilentlyContinue
 Get-ChildItem $publishDir -Filter *.pdb -File | Remove-Item -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $publishDir "createdump.exe") -Force -ErrorAction SilentlyContinue
+Copy-Item "LICENSE" (Join-Path $publishDir "LICENSE") -Force
+Copy-Item "THIRD-PARTY-NOTICES.md" (Join-Path $publishDir "THIRD-PARTY-NOTICES.md") -Force
 
 Write-Host "[3/5] build payload.zip"
 $payload = "tools\Installer\payload.zip"
