@@ -345,7 +345,7 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 | iPadOS / iOS 17+ | `STJMobile-0.3.1-unsigned.ipa` | 0.3.1 | 未签名 IPA，用 Sideloadly / AltStore / Xcode 自签安装 |
 | Android 8.0+ | `STJMediaViewer-Android-0.7.0.apk` | 0.7.0 | 允许安装未知来源后安装 |
 
-## 6. 已知限制
+## 10. 已知限制
 
 - 暂未深度解析：AVI / MXF / BRAW / R3D / CRM / INSV / MPEG-TS（只给扩展名 + warning）；PSB 不做图层解析
 - 真实相机 HEIC 的 EXIF/XMP 若在 `iloc` 引用的 item 里，走特征扫描兜底（限 64MB）
@@ -357,7 +357,7 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 - AI 队列的"暂停"是取消当前批次并保留进度，不是协程级暂停
 - 没有 GPU 加速的图片渲染（WIC 解码 + XAML 虚拟化），10 万级库需要分库或增量加载策略## 8. Android 伴生版
 
-## 7. 开源致谢
+## 11. 开源致谢
 
 | 项目 | 用途 | 许可 |
 |---|---|---|
@@ -371,4 +371,5 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 
 > 界面字体使用系统内置的 Segoe UI Variable / Segoe Fluent Icons，不额外分发第三方字体
 
+## 12. 相关协议与分发许可
 本项目遵循 **GPL-3.0** 许可证。
