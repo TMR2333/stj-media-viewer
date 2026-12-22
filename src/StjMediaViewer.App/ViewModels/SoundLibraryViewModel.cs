@@ -51,30 +51,54 @@ public sealed partial class SoundLibraryViewModel : ObservableObject
         OnPropertyChanged(nameof(EmptyVisibility));
     }
 
+    private CancellationTokenSource? _scanCts;
+    private int _loadVersion;
+
     public async Task LoadAsync()
     {
+        var version = ++_loadVersion;
+        _scanCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _scanCts = cts;
         IsBusy = true;
         Status = "正在扫描音效…";
         try
         {
             var folders = AppServices.Settings.Current.SoundLibraryFolders;
             FoldersText = folders.Count == 0 ? "还没有添加文件夹" : string.Join(" · ", folders);
-            var items = await SoundService.ScanAsync(folders);
+            Sounds.Clear();
+            var progress = new Progress<SoundItem>(item =>
+            {
+                if (version != _loadVersion || cts.IsCancellationRequested) return;
+                Sounds.Add(new SoundRow(item));
+                Status = $"正在扫描音效… 已加载 {Sounds.Count} 个";
+            });
+            var items = await SoundService.ScanAsync(folders, cts.Token, progress);
+            if (version != _loadVersion) return;
             Sounds.Clear();
             foreach (var item in items) Sounds.Add(new SoundRow(item));
             Status = items.Count == 0
                 ? (folders.Count == 0 ? "添加一个音效文件夹开始。" : "这些文件夹里没有找到音频文件。")
                 : $"共 {items.Count} 个音效" + (SoundService.FfmpegPath is null ? "（未找到 ffmpeg，无法生成波形/时长）" : "");
         }
+        catch (OperationCanceledException)
+        {
+            if (version == _loadVersion) Status = "扫描已取消。";
+        }
         catch (Exception ex)
         {
-            Status = "扫描音效失败：" + ex.Message;
+            if (version == _loadVersion) Status = "扫描音效失败：" + ex.Message;
             Log.Warn("扫描音效失败", ex);
         }
         finally
         {
-            IsBusy = false;
-            OnPropertyChanged(nameof(EmptyVisibility));
+            if (version == _loadVersion)
+            {
+                IsBusy = false;
+                _scanCts = null;
+                OnPropertyChanged(nameof(EmptyVisibility));
+            }
+            cts.Dispose();
         }
     }
 
@@ -89,6 +113,10 @@ public sealed partial class SoundLibraryViewModel : ObservableObject
 
     public void RemoveAllFolders()
     {
+        _loadVersion++;
+        _scanCts?.Cancel();
+        _scanCts = null;
+        IsBusy = false;
         AppServices.Settings.Current.SoundLibraryFolders.Clear();
         _ = AppServices.Settings.SaveAsync();
         Sounds.Clear();

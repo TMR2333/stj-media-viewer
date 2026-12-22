@@ -18,6 +18,10 @@ public sealed class AssetQuery
     public List<string> Devices { get; set; } = new();
     public List<string> Cities { get; set; } = new();
 
+    /// <summary>拍摄地点分级筛选：国家 / 省份（城市继续用 <see cref="Cities"/>）。</summary>
+    public List<string> Countries { get; set; } = new();
+    public List<string> Provinces { get; set; } = new();
+
     /// <summary>来源文件夹（相对媒体库根目录的第一级目录名）。</summary>
     /// <summary>画面搜索等场景的直接 id 白名单（空 = 不限制）。</summary>
     public List<string> Ids { get; set; } = new();
@@ -75,6 +79,7 @@ public sealed class AssetQuery
 
     public bool HasAnyFacetFilter =>
         Kinds.Count > 0 || Formats.Count > 0 || Devices.Count > 0 || Cities.Count > 0 ||
+        Countries.Count > 0 || Provinces.Count > 0 ||
         Themes.Count > 0 || Tones.Count > 0 || Keywords.Count > 0 || ColorLabels.Count > 0 ||
         RawFormats.Count > 0 || IsRaw.HasValue || IsLog.HasValue || HasGps.HasValue ||
         IsPick.HasValue || PostProcess.HasValue || MinRating.HasValue || MaxRating.HasValue ||
@@ -93,6 +98,9 @@ public static class AssetSortKeys
     public const string Quality = "quality";
 }
 
+/// <summary>拍摄地点分面的一行（空字符串表示该级未填写）。</summary>
+public sealed record PlaceFacetRow(string Country, string Province, string City, int Count);
+
 /// <summary>侧面筛选面板用的分面计数。</summary>
 public sealed class FacetCounts
 {
@@ -100,6 +108,9 @@ public sealed class FacetCounts
     public Dictionary<string, int> ByFormat { get; set; } = new();
     public Dictionary<string, int> ByDevice { get; set; } = new();
     public Dictionary<string, int> ByCity { get; set; } = new();
+
+    /// <summary>拍摄地点三级分面（国家/省份/城市三元组 → 计数），供侧栏分级筛选使用。</summary>
+    public List<PlaceFacetRow> ByPlace { get; set; } = new();
 
     /// <summary>来源文件夹分面：第一级目录名 → 素材数。</summary>
     public Dictionary<string, int> ByFolder { get; set; } = new(StringComparer.OrdinalIgnoreCase);

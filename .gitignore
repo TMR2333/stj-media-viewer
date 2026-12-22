@@ -22,3 +22,9 @@ shots/
 
 # 本机隔离验证数据（含素材库副本）
 .vstest/
+
+# MkDocs 生成的 wiki 站点
+wiki-site/
+
+# 软件文档目录不再同步上传
+docs/

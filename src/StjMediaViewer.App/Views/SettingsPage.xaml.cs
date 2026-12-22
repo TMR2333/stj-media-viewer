@@ -34,6 +34,8 @@ public sealed partial class SettingsPage : Page
 
     public SettingsViewModel ViewModel => SettingsViewModel.Shared;
 
+    public Services.VideoProxyBatchService Proxy => AppServices.VideoProxyBatch;
+
     private readonly System.Collections.Generic.List<Microsoft.UI.Xaml.Controls.Control> _settingsSections = new();
 
     private void BuildSettingsNav()
@@ -204,6 +206,11 @@ public sealed partial class SettingsPage : Page
                 "main" => 3,
                 _ => 0,
             };
+            DoubleClickOpenBox.SelectedIndex =
+                string.Equals(AppServices.Settings.Current.DoubleClickOpenMode, "builtin", StringComparison.OrdinalIgnoreCase)
+                    ? 1 : 0;
+            LoadProxyUi();
+            LoadLocalSendUi();
         }
         finally
         {
@@ -325,6 +332,101 @@ public sealed partial class SettingsPage : Page
             "main" => "拖拽：只带主文件",
             _ => "拖拽：RAW + JPEG 一起",
         });
+    }
+
+    private async void DoubleClickOpen_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        if (DoubleClickOpenBox.SelectedItem is not ComboBoxItem { Tag: string mode }) return;
+        AppServices.Settings.Current.DoubleClickOpenMode = string.Equals(mode, "builtin", StringComparison.OrdinalIgnoreCase)
+            ? "builtin" : "system";
+        await SaveQuietAsync();
+        AppEvents.SetStatus(AppServices.Settings.Current.DoubleClickOpenMode == "system"
+            ? "素材双击已改为：系统默认应用打开"
+            : "素材双击已改为：内置预览");
+    }
+
+    private void LoadProxyUi()
+    {
+        var s = AppServices.Settings.Current.VideoProxy;
+        QuickLookProxySwitch.IsOn = s.AutoUseInQuickLook;
+        ProxyWidthBox.Value = s.HighSpecMinWidth;
+    }
+
+    private void LoadLocalSendUi()
+    {
+        var s = AppServices.Settings.Current.LocalSend;
+        LocalSendEnabledSwitch.IsOn = s.Enabled;
+        LocalSendAliasBox.Text = s.Alias ?? "";
+        LocalSendPortBox.Value = s.Port;
+        LocalSendPinBox.Text = s.Pin ?? "";
+        LocalSendTempSwitch.IsOn = s.ReceiveToTempLibrary;
+        LocalSendXmpSwitch.IsOn = s.ShareIncludeXmp;
+        LocalSendStatusText.Text = AppServices.LocalSend.StatusText;
+    }
+
+    private async Task SaveQuietAsync()
+    {
+        try { await AppServices.Settings.SaveAsync(); }
+        catch (Exception ex) { Log.Warn("保存设置失败", ex); }
+    }
+
+    private async void QuickLookProxy_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        AppServices.Settings.Current.VideoProxy.AutoUseInQuickLook = QuickLookProxySwitch.IsOn;
+        await SaveQuietAsync();
+    }
+
+    private async void ProxyWidth_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_suppressUiEvents || double.IsNaN(args.NewValue)) return;
+        AppServices.Settings.Current.VideoProxy.HighSpecMinWidth = (int)Math.Clamp(Math.Round(args.NewValue), 0, 16384);
+        await SaveQuietAsync();
+    }
+
+    private async void ScanProxy_Click(object sender, RoutedEventArgs e) => await Proxy.ScanAsync();
+
+    private async void BuildProxy_Click(object sender, RoutedEventArgs e) => await Proxy.BuildAsync();
+
+    private void CancelProxy_Click(object sender, RoutedEventArgs e) => Proxy.Cancel();
+
+    private void OpenProxyFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppServices.VideoProxy.ProxyDirectory);
+            OpenFolder(AppServices.VideoProxy.ProxyDirectory);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("打开代理目录失败", ex);
+            AppEvents.SetError("无法打开代理目录");
+        }
+    }
+
+    private async void SaveLocalSend_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var s = AppServices.Settings.Current.LocalSend;
+            s.Enabled = LocalSendEnabledSwitch.IsOn;
+            s.Alias = string.IsNullOrWhiteSpace(LocalSendAliasBox.Text) ? null : LocalSendAliasBox.Text.Trim();
+            s.Port = double.IsNaN(LocalSendPortBox.Value) ? 53317
+                : (int)Math.Clamp(Math.Round(LocalSendPortBox.Value), 1024, 65535);
+            s.Pin = string.IsNullOrWhiteSpace(LocalSendPinBox.Text) ? null : LocalSendPinBox.Text.Trim();
+            s.ReceiveToTempLibrary = LocalSendTempSwitch.IsOn;
+            s.ShareIncludeXmp = LocalSendXmpSwitch.IsOn;
+            await AppServices.Settings.SaveAsync();
+            await AppServices.LocalSend.RestartAsync();
+            LocalSendStatusText.Text = AppServices.LocalSend.StatusText;
+            AppEvents.SetStatus("LocalSend 设置已保存并应用");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("保存 LocalSend 设置失败", ex);
+            LocalSendStatusText.Text = "保存失败：" + ex.Message;
+        }
     }
 
     private async void ThemeMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -599,7 +701,9 @@ public sealed partial class SettingsPage : Page
         var luts = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_LUT") == "1";
         var split = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_SPLIT") == "1";
         var exchange = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_EXCHANGE") == "1";
-        if (!cache && !devices && !luts && !split && !exchange) return;
+        var localSend = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_LS") == "1";
+        var proxy = Environment.GetEnvironmentVariable("STJ_DEMO_SETTINGS_PROXY") == "1";
+        if (!cache && !devices && !luts && !split && !exchange && !localSend && !proxy) return;
 
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -612,7 +716,9 @@ public sealed partial class SettingsPage : Page
             }
 
             // 设备名称卡片：按"设备"标题找到它在滚动内容里的位置
-            var targetText = exchange ? "设置与图片数据迁移"
+            var targetText = localSend ? "LocalSend 远程导入"
+                : proxy ? "视频预览代理"
+                : exchange ? "设置与图片数据迁移"
                 : split ? "照片 / 视频分成两个库" : luts ? "设备 ↔ LUT 绑定" : "设备名称";
             if (FindTextBlock(this, targetText) is { } heading && scroll.Content is UIElement content)
             {

@@ -47,7 +47,7 @@ public sealed class OrganizerService
     // =================================================================================
 
     /// <summary>按维度算出一个素材该进的文件夹名。</summary>
-    public static string CategoryFor(MediaAsset asset, OrganizeDimension dimension, string? customValue = null, string? geoValue = null, IReadOnlyDictionary<string, string>? deviceAliases = null)
+    public static string CategoryFor(MediaAsset asset, OrganizeDimension dimension, string? customValue = null, string? geoValue = null, IReadOnlyDictionary<string, string>? deviceAliases = null, OrganizeOptions? options = null)
     {
         var captured = asset.CapturedAt ?? asset.FileModified;
         return dimension switch
@@ -58,7 +58,7 @@ public sealed class OrganizerService
             OrganizeDimension.YearMonth => captured.ToString("yyyy-MM", CultureInfo.InvariantCulture),
             OrganizeDimension.Month => captured.ToString("MM", CultureInfo.InvariantCulture),
             OrganizeDimension.Day => captured.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            OrganizeDimension.City => PlaceSegment(asset),
+            OrganizeDimension.City => PlaceSegment(asset, options),
             OrganizeDimension.Country => Blank(asset.Country) ? "未标注国家" : asset.Country!,
             OrganizeDimension.Theme => Blank(asset.Theme) ? "未分类" : Vocabularies.ThemeDisplay(asset.Theme!, "zh-CN"),
             OrganizeDimension.Tone => Blank(asset.Tone) ? "未分类" : Vocabularies.ToneDisplay(asset.Tone!, "zh-CN"),
@@ -99,7 +99,7 @@ public sealed class OrganizerService
         void Add(OrganizeDimension? dimension)
         {
             if (dimension is not { } d || !used.Add(d)) return;
-            parts.Add(CategoryFor(asset, d, customValue, geoValue, options.DeviceAliases));
+            parts.Add(CategoryFor(asset, d, customValue, geoValue, options.DeviceAliases, options));
         }
 
         Add(options.Primary);
@@ -118,8 +118,9 @@ public sealed class OrganizerService
     }
 
     /// <summary>
-    /// 最终目录：如果开了「自定义类别单独成文件夹」且这条素材在该维度下有值，
-    /// 就直接用这个值当文件夹（不叠加一级/二级/三级）；否则走正常维度组合。
+    /// 最终目录：如果开启了「排除部分素材并生成独立文件夹」，且素材在所选分类维度下的值
+    /// 属于用户勾选的排除分类，就直接用该分类值当独立文件夹（不叠加一级/二级/三级）；
+    /// 其余素材走正常维度组合。
     /// </summary>
     public static string ResolveCategoryPath(
         MediaAsset asset,
@@ -127,24 +128,46 @@ public sealed class OrganizerService
         string? customValue = null,
         string? geoValue = null)
     {
-        if (options.SplitCustomCategoryIntoFolders &&
-            !string.IsNullOrWhiteSpace(options.CustomDimensionName) &&
-            options.CustomValuesByAssetId is not null &&
-            options.CustomValuesByAssetId.TryGetValue(asset.Id, out var splitValue) &&
-            !string.IsNullOrWhiteSpace(splitValue))
-        {
-            return SanitizeFolder(splitValue!.Trim());
-        }
+        if (TryGetExcludedCategoryFolderName(asset, options, geoValue, out var folderName))
+            return SanitizeFolder(folderName);
         return CategoryPathFor(asset, options, customValue, geoValue);
     }
 
-    /// <summary>地点统一成「国家_省份_城市」形式（缺级跳过）。</summary>
-    private static string PlaceSegment(MediaAsset asset)
+    /// <summary>素材在「排除维度」下的分类值是否在用户勾选的排除列表里；是则给出独立文件夹名（分类值）。</summary>
+    private static bool TryGetExcludedCategoryFolderName(MediaAsset asset, OrganizeOptions options, string? geoValue, out string folderName)
     {
-        var parts = new[] { asset.Country, asset.Province, asset.City }
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => p!.Trim())
-            .ToList();
+        folderName = "";
+        if (options.ExcludeDimension is not { } dimension || options.ExcludedCategoryValues.Count == 0)
+            return false;
+        string? rawValue = null;
+        if (dimension == OrganizeDimension.CustomCategory)
+        {
+            if (options.ExcludeCustomValuesByAssetId is not null)
+                options.ExcludeCustomValuesByAssetId.TryGetValue(asset.Id, out rawValue);
+            if (Blank(rawValue)) return false;
+        }
+        else
+        {
+            rawValue = CategoryFor(asset, dimension, null, geoValue, options.DeviceAliases, options);
+            if (Blank(rawValue)) return false;
+        }
+        var value = rawValue!.Trim();
+        if (!options.ExcludedCategoryValues.Any(v => string.Equals(v.Trim(), value, StringComparison.OrdinalIgnoreCase)))
+            return false;
+        folderName = value;
+        return true;
+    }
+
+    /// <summary>地点统一成「国家_省份_城市」形式（按设置跳过不需要的层级，全会关闭时为「未标注地点」）。</summary>
+    private static string PlaceSegment(MediaAsset asset, OrganizeOptions? options)
+    {
+        var parts = new List<string>();
+        if (options?.IncludeCountryInPlaceName != false && !string.IsNullOrWhiteSpace(asset.Country))
+            parts.Add(asset.Country!.Trim());
+        if (options?.IncludeProvinceInPlaceName != false && !string.IsNullOrWhiteSpace(asset.Province))
+            parts.Add(asset.Province!.Trim());
+        if (options?.IncludeCityInPlaceName != false && !string.IsNullOrWhiteSpace(asset.City))
+            parts.Add(asset.City!.Trim());
         return parts.Count == 0 ? "未标注地点" : string.Join("_", parts);
     }
 
@@ -180,6 +203,9 @@ public sealed class OrganizerService
     {
         var plan = new OrganizePlan();
         var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // 同一份边车可能被多个素材同时发现（如 RAW+JPEG 同名共用 DSC001.xmp），
+        // 计划里只能出现一次，否则后一个执行时会因源文件已被搬走而报错。
+        var plannedSidecarSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // 「细分位置」：先按 GPS 把范围内的照片聚成一个片区，再当文件夹名用
         var geoFolders = NeedsGeo(options)
@@ -246,6 +272,8 @@ public sealed class OrganizerService
             foreach (var sidecar in DiscoverSidecars(asset))
             {
                 if (!File.Exists(sidecar)) continue;
+                // 同一份边车只允许被计划搬运一次（RAW+JPEG 同名配对常共用一份 xmp/acr）
+                if (!plannedSidecarSources.Add(sidecar)) continue;
                 if (string.Equals(Path.GetDirectoryName(sidecar), targetDir, StringComparison.OrdinalIgnoreCase)) continue;
 
                 // 边车必须跟着"主文件最终改名后的名字"走，否则主文件被重命名成 "xxx (1).ARW" 时，
@@ -320,6 +348,44 @@ public sealed class OrganizerService
             Add(Path.Combine(dir, stem + suffix));
         }
 
+        return found;
+    }
+
+    private static bool SameFullPath(string a, string b)
+    {
+        try
+        {
+            return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>找出主文件所在目录里真实存在、按命名规则属于它的边车（整理后回写索引用）。</summary>
+    private static List<string> SidecarsNextTo(string fullPath)
+    {
+        var found = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            if (!seen.Add(path)) return;
+            try { if (File.Exists(path)) found.Add(path); } catch { }
+        }
+
+        var dir = Path.GetDirectoryName(fullPath);
+        var fileName = Path.GetFileName(fullPath);
+        var stem = Path.GetFileNameWithoutExtension(fullPath);
+        if (string.IsNullOrWhiteSpace(dir)) return found;
+
+        string[] sidecarSuffixes = { ".xmp", ".XMP", ".acr", ".ACR", ".dop", ".pp3", ".xmp.bak" };
+        foreach (var suffix in sidecarSuffixes)
+        {
+            Add(Path.Combine(dir, fileName + suffix));
+            Add(Path.Combine(dir, stem + suffix));
+        }
         return found;
     }
 
@@ -489,6 +555,13 @@ public sealed class OrganizerService
                 continue;
             }
 
+            // 计划生成后源文件被同名素材/其他程序先搬走（或本就是重复登记）时跳过，不算失败
+            if (!File.Exists(entry.SourcePath))
+            {
+                result.Skipped++;
+                continue;
+            }
+
             try
             {
                 var targetDir = Path.GetDirectoryName(entry.TargetPath);
@@ -547,8 +620,18 @@ public sealed class OrganizerService
                 {
                     plan.AssetRoots.TryGetValue(assetId, out var assetRoot);
                     var relative = RelativeToLibrary(moved.Path, !string.IsNullOrWhiteSpace(options.RootPath) ? options.RootPath : assetRoot);
+                    // 除了本次跟随主文件移动的边车，也把目标目录里实际存在的同名边车写回索引；
+                    // RAW+JPEG 共用边车时，第二个素材也能拿到新路径而不是残留旧路径。
+                    var sidecars = new List<string>(moved.Sidecars);
+                    if (options.IncludeSidecars)
+                    {
+                        foreach (var sidecar in SidecarsNextTo(moved.Path))
+                            if (!sidecars.Any(existing => SameFullPath(existing, sidecar)))
+                                sidecars.Add(sidecar);
+                    }
+                    IReadOnlyList<string>? sidecarsForIndex = options.IncludeSidecars || sidecars.Count > 0 ? sidecars : null;
                     await store.UpdateAssetPathAsync(assetId, moved.Path, relative,
-                        moved.Sidecars.Count > 0 ? moved.Sidecars : null, ct).ConfigureAwait(false);
+                        sidecarsForIndex, ct).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {

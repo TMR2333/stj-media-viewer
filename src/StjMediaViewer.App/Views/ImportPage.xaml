@@ -495,6 +495,57 @@
 
             </Grid>
 
+            <!-- ================= 远程导入（LocalSend） ================= -->
+            <uic:SectionCard Header="远程导入（LocalSend）"
+                             Subtitle="同一局域网内用 LocalSend 发送照片 / 视频，接收后按上方导入设置自动入库（含临时素材库）"
+                             Glyph="&#xE896;">
+                <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE895;" FontSize="{ThemeResource AppFontBodySize}"
+                                  Foreground="{ThemeResource AccentBrush}" />
+                        <TextBlock Text="{x:Bind LocalSend.StatusText, Mode=OneWay}"
+                                   Style="{ThemeResource AppBodyTextStyle}" />
+                        <ProgressRing Width="18" Height="18"
+                                      IsActive="{x:Bind LocalSend.IsRunning, Mode=OneWay}"
+                                      Visibility="{x:Bind LocalSend.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                      Foreground="{ThemeResource AccentBrush}" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind LocalSend.AddressText, Mode=OneWay}"
+                               Style="{ThemeResource AppCaptionTextStyle}"
+                               TextWrapping="Wrap"
+                               Visibility="{x:Bind LocalSend.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{x:Bind LocalSend.AliasText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Visibility="{x:Bind LocalSend.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{x:Bind LocalSend.PinText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               Visibility="{x:Bind LocalSend.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{x:Bind LocalSend.ReceivedText, Mode=OneWay}"
+                               Style="{ThemeResource AppCaptionTextStyle}"
+                               Foreground="{ThemeResource TextSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind LocalSend.PeerText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}"
+                               TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}" Click="RestartLocalSend_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE72C;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="启动 / 重启接收" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}" Click="StopLocalSend_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE71A;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="停止" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Text="在手机或电脑的 LocalSend 里选择本机设备（或手动输入上方地址）；设置 → LocalSend 可改用户名、端口、PIN 与接收目的地。"
+                               Style="{ThemeResource AppMicroTextStyle}" TextWrapping="Wrap" />
+                </StackPanel>
+            </uic:SectionCard>
+
             <!-- ================= ④ 执行进度 ================= -->
             <uic:SectionCard Header="导入进度"
                              Subtitle="复制 → 核验 → 登记，逐组推进"

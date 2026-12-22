@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using StjMediaViewer.App.Services;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 #pragma warning disable MVVMTK0045 // 本应用未启用 AOT；[ObservableProperty] 字段写法在 WinUI 3 下等价且更易读
@@ -571,7 +572,7 @@ public sealed partial class InspectorViewModel : ObservableObject
         try
         {
             var place = latitude is { } la && longitude is { } lo
-                ? AppServices.Geocoder?.Reverse(la, lo)
+                ? await AppServices.ResolvePlaceAsync(la, lo)
                 : null;
             var patch = new BatchEditPatch
             {
@@ -613,7 +614,7 @@ public sealed partial class InspectorViewModel : ObservableObject
     public void SetCity(string? city)
     {
         if (CurrentAsset is null) return;
-        var value = string.IsNullOrWhiteSpace(city) ? null : city!.Trim();
+        var value = string.IsNullOrWhiteSpace(city) ? null : PlaceNormalizer.NormalizeCity(city) ?? city!.Trim();
         if (ApplyToMultiSelection(new BatchEditPatch { City = value ?? "" },
                                   a => { a.City = value; a.CitySource = value is null ? null : "manual"; a.Provenance[ClassDimension.City] = FieldProvenance.Of(ClassSource.Manual); }))
             return;

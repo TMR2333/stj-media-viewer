@@ -98,9 +98,12 @@ public sealed class MetadataService : IMetadataService
                 if (!metadata.Sidecars.Contains(sidecar, StringComparer.OrdinalIgnoreCase))
                     metadata.Sidecars.Add(sidecar);
             metadata.XmpPath ??= sidecars.PrimarySidecarPath;
-            XmpApplier.ApplySidecar(sidecars.SidecarXmp, metadata);
-            if (sidecars.HasDevelopEdits) metadata.HasDevelopEdits = true;
-            if (sidecars.DevelopEngine is not null) metadata.DevelopEngine = sidecars.DevelopEngine;
+            if (sidecars.SuppressDevelopState)
+                XmpApplier.ApplySidecarText(sidecars.SidecarXmp, metadata);
+            else
+                XmpApplier.ApplySidecar(sidecars.SidecarXmp, metadata);
+            if (!sidecars.SuppressDevelopState && sidecars.HasDevelopEdits) metadata.HasDevelopEdits = true;
+            if (!sidecars.SuppressDevelopState && sidecars.DevelopEngine is not null) metadata.DevelopEngine = sidecars.DevelopEngine;
 
             // ---------- 4) 设备 / 镜头归一化 ----------
             NormalizeDevice(metadata, fullPath);

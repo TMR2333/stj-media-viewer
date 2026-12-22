@@ -293,7 +293,10 @@ public sealed partial class LibraryViewModel : ObservableObject
         bool OnlyLog,
         bool OnlyColored,
         bool OnlyUncolored,
-        string SearchText);
+        string SearchText,
+        string? PlaceCountry = null,
+        string? PlaceProvince = null,
+        string? PlaceCity = null);
 
     /// <summary>可比较的字符串集合（快照用）。</summary>
     public sealed class HashableStringSet : HashSet<string>
@@ -321,7 +324,8 @@ public sealed partial class LibraryViewModel : ObservableObject
             groups[group.Kind] = new HashableStringSet(group.SelectedIds);
         return new LibraryViewState(
             groups, Scope, OnlyRaw, OnlyLog, OnlyColored, OnlyUncolored,
-            ShellViewModel.Shared.SearchText ?? "");
+            ShellViewModel.Shared.SearchText ?? "",
+            CityGroup.PlaceCountry, CityGroup.PlaceProvince, CityGroup.PlaceCity);
     }
 
     /// <summary>只把筛选选择恢复成快照（不触发刷新，用于刷新竞态后的二次校正）。</summary>
@@ -333,6 +337,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             foreach (var option in group.Options)
                 option.SetSelectedSilently(ids.Contains(option.Id));
         }
+        CityGroup.SetPlaceSelection(state.PlaceCountry, state.PlaceProvince, state.PlaceCity);
     }
 
     /// <summary>应用一个视图状态快照（标签页切换用）。</summary>
@@ -351,6 +356,7 @@ public sealed partial class LibraryViewModel : ObservableObject
                 foreach (var option in group.Options)
                     if (ids.Contains(option.Id)) option.SetSelectedSilently(true);
             }
+            CityGroup.SetPlaceSelection(state.PlaceCountry, state.PlaceProvince, state.PlaceCity);
             OnlyRaw = state.OnlyRaw;
             OnlyLog = state.OnlyLog;
             OnlyColored = state.OnlyColored;
@@ -393,6 +399,7 @@ public sealed partial class LibraryViewModel : ObservableObject
                 foreach (var option in group.Options)
                     if (ids.Contains(option.Id)) option.SetSelectedSilently(true);
             }
+            CityGroup.SetPlaceSelection(state.PlaceCountry, state.PlaceProvince, state.PlaceCity);
 
             OnlyRaw = state.OnlyRaw;
             OnlyLog = state.OnlyLog;
@@ -977,7 +984,9 @@ public sealed partial class LibraryViewModel : ObservableObject
         foreach (var id in FrequentDeviceGroup.SelectedIds) q.Devices.Add(id);
         foreach (var id in CollectionGroup.SelectedIds) q.Collections.Add(id);
         foreach (var id in MergeGroupGroup.SelectedIds) q.MergeGroups.Add(id);
-        foreach (var id in CityGroup.SelectedIds) q.Cities.Add(id);
+        if (CityGroup.PlaceCountry is { } placeCountry) q.Countries.Add(placeCountry);
+        if (CityGroup.PlaceProvince is { } placeProvince) q.Provinces.Add(placeProvince);
+        if (CityGroup.PlaceCity is { } placeCity) q.Cities.Add(placeCity);
 
         // 「来自 xx 云同步」：__unset__ = 本地文件（没有来源标记）
         foreach (var id in OriginGroup.SelectedIds) q.Origins.Add(id);
@@ -1292,8 +1301,11 @@ public sealed partial class LibraryViewModel : ObservableObject
             var frequent = DeviceNames.Frequent(facets.ByDevice);
             SyncOptions(FrequentDeviceGroup, frequent.ToDictionary(kv => kv.Key, kv => kv.Value),
                 key => AppServices.DeviceAlias(key));
-            SyncOptions(CityGroup, facets.ByCity, static key => key,
-                unsetCount: facets.CityUnsetCount, unsetDisplay: "未分类");
+            if (facets.ByPlace.Count > 0)
+                CityGroup.SetPlaceFacets(facets.ByPlace);
+            else
+                SyncOptions(CityGroup, facets.ByCity, static key => key,
+                    unsetCount: facets.CityUnsetCount, unsetDisplay: "未分类");
             SyncOptions(FolderGroup, facets.ByFolder, static key => key, descendingKeys: false);
             SyncOptions(YearGroup, facets.ByYear, static key => key, descendingKeys: true);
             SyncOptions(ThemeGroup, facets.ByTheme, key => Vocabularies.ThemeDisplay(key, "zh-CN"),
@@ -1448,7 +1460,7 @@ public sealed partial class LibraryViewModel : ObservableObject
     {
         var parts = new List<string>();
         foreach (var g in Groups)
-            if (g.HasSelection) parts.Add($"{g.Title}: {string.Join(" / ", g.Options.Where(o => o.IsSelected).Select(o => o.Display))}");
+            if (g.HasSelection) parts.Add($"{g.Title}: {g.SelectionText}");
         if (OnlyRaw) parts.Add("只看 RAW");
         if (OnlyLog) parts.Add("只看 Log");
         if (OnlyUncolored) parts.Add("只看未调色");

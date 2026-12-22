@@ -96,6 +96,7 @@ public sealed partial class TimelinePage : Page
     private void Wall_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         if (Wall.SelectedItem is not AssetCardItem item) return;
+        if (LibraryPage.TryOpenWithSystemDefault(item.Asset)) return;
         var list = ViewModel.Items.Select(i => i.Asset).ToList();
         var index = ViewModel.Items.IndexOf(item);
         ShellPage.Current?.ShowPreview(list, Math.Max(0, index));

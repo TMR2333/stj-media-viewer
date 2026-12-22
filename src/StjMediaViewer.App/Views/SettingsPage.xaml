@@ -414,6 +414,16 @@
                                    Text="云母 / 亚克力需要 Win11；系统不支持时自动降级为纯色"
                                    Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center" />
                     </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Text="素材双击打开" Style="{StaticResource FieldLabelStyle}" MinWidth="104" />
+                        <ComboBox x:Name="DoubleClickOpenBox" MinWidth="180" SelectionChanged="DoubleClickOpen_SelectionChanged">
+                            <ComboBoxItem Content="系统默认应用" Tag="system" />
+                            <ComboBoxItem Content="内置预览" Tag="builtin" />
+                        </ComboBox>
+                        <TextBlock Text="Quick Look（空格）与卡片预览按钮不受影响"
+                                   Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </StackPanel>
             </uic:SectionCard>
 
@@ -948,6 +958,79 @@
                                    Foreground="{ThemeResource TextTertiaryBrush}"
                                    TextWrapping="Wrap"
                                    Text="预热只生成缩略图，不改素材；第二次打开或滚回已预热区间都是 0ms 命中。" />
+                    </StackPanel>
+                </StackPanel>
+            </uic:SectionCard>
+
+            <!-- ==================================================================
+                 视频预览代理
+                 ================================================================== -->
+            <uic:SectionCard Header="视频预览代理" Subtitle="Quick Look 与预览页可用 ffmpeg 生成 720p H.264 代理；先扫描高规格视频，再批量生成" Glyph="&#xE714;">
+                <StackPanel Spacing="12">
+                    <ToggleSwitch x:Name="QuickLookProxySwitch"
+                                  Header="Quick Look 自动使用预览代理（有已缓存代理直接播放，解码失败时自动生成）"
+                                  Toggled="QuickLookProxy_Toggled" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="高规格判定最小宽度（像素，0=只按编码/位深判断）"
+                                   Style="{ThemeResource AppMicroTextStyle}" VerticalAlignment="Center" />
+                        <NumberBox x:Name="ProxyWidthBox" Minimum="0" Maximum="16384" SmallChange="1"
+                                   Width="140" ValueChanged="ProxyWidth_ValueChanged" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}" Click="ScanProxy_Click"
+                                IsEnabled="{x:Bind Proxy.CanScan, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE721;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="扫描素材库高规格视频" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}" Click="BuildProxy_Click"
+                                IsEnabled="{x:Bind Proxy.CanBuild, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE768;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="批量生成预览代理" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}" Click="CancelProxy_Click">
+                            <TextBlock Text="取消" Style="{ThemeResource AppCaptionTextStyle}" />
+                        </Button>
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}" Click="OpenProxyFolder_Click">
+                            <TextBlock Text="打开代理目录" Style="{ThemeResource AppCaptionTextStyle}" />
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind Proxy.StatusText, Mode=OneWay}"
+                               Style="{ThemeResource AppCaptionTextStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Proxy.SummaryText, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}" TextWrapping="Wrap" />
+                    <ProgressBar Value="{x:Bind Proxy.Percent, Mode=OneWay}" Maximum="100" Height="4" />
+                    <TextBlock Text="{x:Bind Proxy.CurrentFile, Mode=OneWay}"
+                               Style="{ThemeResource AppMicroTextStyle}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </uic:SectionCard>
+
+            <!-- ==================================================================
+                 LocalSend 远程导入 / 分享设置
+                 ================================================================== -->
+            <uic:SectionCard Header="LocalSend 远程导入" Subtitle="局域网接收照片/视频并自动入库；也用于把选中素材的浏览器下载网址（含 XMP）分享出去" Glyph="&#xE896;">
+                <StackPanel Spacing="12">
+                    <ToggleSwitch x:Name="LocalSendEnabledSwitch" Header="随应用启动远程导入接收" />
+                    <TextBox x:Name="LocalSendAliasBox" Header="自定义用户名（留空使用系统用户名）"
+                             PlaceholderText="例如：客厅电脑" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <NumberBox x:Name="LocalSendPortBox" Header="接收端口" Minimum="1024" Maximum="65535" SmallChange="1" Width="180" />
+                        <TextBox x:Name="LocalSendPinBox" Header="可选 PIN（留空表示不需 PIN）" Width="240" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="LocalSendTempSwitch" Header="接收后放入临时素材库（与导入页「导入到临时素材库」等效）" />
+                    <ToggleSwitch x:Name="LocalSendXmpSwitch" Header="分享素材网址时附带 / 生成同名 XMP 边车" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{ThemeResource AppToolbarButtonStyle}" Click="SaveLocalSend_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE74E;" FontSize="{ThemeResource AppFontCaptionSize}" />
+                                <TextBlock Text="保存并应用" Style="{ThemeResource AppCaptionTextStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="LocalSendStatusText" Style="{ThemeResource AppMicroTextStyle}"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </StackPanel>
             </uic:SectionCard>

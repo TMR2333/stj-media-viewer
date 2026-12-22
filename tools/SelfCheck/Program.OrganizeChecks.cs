@@ -90,31 +90,67 @@ public static partial class Program
         var unknownPath = OrganizerService.CategoryPathFor(unknownAi, new OrganizeOptions { Primary = OrganizeDimension.AiCategory });
         Check("AI 整理：没分析的归未分析", unknownPath == "未分析/未分类影调", unknownPath);
 
-        // 自定义类别单独成文件夹：有值的进「卓越」，没值的照常按 年/月
+        // 排除部分素材并生成独立文件夹：选中的具体分类各自进独立文件夹，其余照常按 年/月
         var special = new MediaAsset
         {
-            Id = "split-1", LibraryId = lib.Id, FullPath = assets[0].FullPath, FileName = assets[0].FileName,
-            Kind = MediaKind.Image, FormatCode = "JPG",
+            Id = "split-1", LibraryId = lib.Id, FullPath = Path.Combine(tempLib, "special", "a.jpg"), FileName = "a.jpg",
+            Kind = MediaKind.Image, FormatCode = "JPG", Country = "中国",
             CapturedAt = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.FromHours(8)),
         };
         var normal = new MediaAsset
         {
-            Id = "split-2", LibraryId = lib.Id, FullPath = assets[0].FullPath, FileName = assets[0].FileName,
-            Kind = MediaKind.Image, FormatCode = "JPG",
+            Id = "split-2", LibraryId = lib.Id, FullPath = Path.Combine(tempLib, "normal", "b.jpg"), FileName = "b.jpg",
+            Kind = MediaKind.Image, FormatCode = "JPG", Country = "日本",
             CapturedAt = new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.FromHours(8)),
         };
         var splitOptions = new OrganizeOptions
         {
             Primary = OrganizeDimension.Year,
             Secondary = OrganizeDimension.Month,
-            SplitCustomCategoryIntoFolders = true,
-            CustomDimensionName = "记录",
-            CustomValuesByAssetId = new Dictionary<string, string> { ["split-1"] = "卓越" },
+            ExcludeDimension = OrganizeDimension.Country,
+            ExcludedCategoryValues = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "中国" },
         };
         var splitPath = OrganizerService.ResolveCategoryPath(special, splitOptions);
         var normalPath = OrganizerService.ResolveCategoryPath(normal, splitOptions);
-        Check("整理：自定义类别单独成文件夹", splitPath == "卓越", splitPath);
-        Check("整理：没自定义值的照常三级分类", normalPath == "2026/11", normalPath);
+        Check("整理：选中的排除分类进独立文件夹", splitPath == "中国", splitPath);
+        Check("整理：未选中排除分类的素材照常按 年/月 分类", normalPath == "2026/11", normalPath);
+        var customSplitOptions = new OrganizeOptions
+        {
+            Primary = OrganizeDimension.Year,
+            Secondary = OrganizeDimension.Month,
+            ExcludeDimension = OrganizeDimension.CustomCategory,
+            ExcludeCustomDimensionName = "记录",
+            ExcludedCategoryValues = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "卓越" },
+            ExcludeCustomValuesByAssetId = new Dictionary<string, string> { ["split-1"] = "卓越", ["split-2"] = "植物园" },
+        };
+        Check("整理：自定义类别按勾选的具体值进独立文件夹",
+              OrganizerService.ResolveCategoryPath(special, customSplitOptions) == "卓越");
+        Check("整理：自定义类别未勾选的值不排除",
+              OrganizerService.ResolveCategoryPath(normal, customSplitOptions) == "2026/11");
+
+        // 拍摄地点命名：可分别开关 国家 / 省份 / 地区
+        var placeAsset = new MediaAsset
+        {
+            Id = "place-1", LibraryId = lib.Id, FullPath = normal.FullPath, FileName = "b.jpg",
+            Kind = MediaKind.Image, FormatCode = "JPG", Country = "中国", Province = "河北", City = "石家庄",
+        };
+        var placeAll = OrganizerService.CategoryPathFor(placeAsset, new OrganizeOptions { Primary = OrganizeDimension.City });
+        var placeShort = OrganizerService.CategoryPathFor(placeAsset, new OrganizeOptions
+        {
+            Primary = OrganizeDimension.City,
+            IncludeCountryInPlaceName = false,
+            IncludeProvinceInPlaceName = false,
+        });
+        var placeNone = OrganizerService.CategoryPathFor(placeAsset, new OrganizeOptions
+        {
+            Primary = OrganizeDimension.City,
+            IncludeCountryInPlaceName = false,
+            IncludeProvinceInPlaceName = false,
+            IncludeCityInPlaceName = false,
+        });
+        Check("整理：拍摄地点默认显示 国家_省份_地区", placeAll == "中国_河北_石家庄", placeAll);
+        Check("整理：拍摄地点可隐藏国家与省份", placeShort == "石家庄", placeShort);
+        Check("整理：拍摄地点三层全隐藏时为未标注地点", placeNone == "未标注地点", placeNone);
 
         // 清理失效记录：磁盘上已不存在的素材应从索引里删掉
         var ghostFile = Path.Combine(tempLib, "ghost-file.jpg");
@@ -189,6 +225,36 @@ public static partial class Program
         Check("整理：搬空后的源文件夹被删除",
               !Directory.Exists(cleanSrc) && cleanResult.DeletedFolders >= 1 && cleanResult.Failed == 0,
               $"plan={cleanPlan.FileCount} moved={cleanResult.Moved} deleted={cleanResult.DeletedFolders} exists={Directory.Exists(cleanSrc)}");
+
+        // RAW+JPEG 同名共用一份边车：计划只能登记一次，执行不能因重复搬运报失败，两份索引都要指向新边车
+        var sharedSrc = Path.Combine(tempLib, "shared-src");
+        Directory.CreateDirectory(sharedSrc);
+        var sharedJpg = Path.Combine(sharedSrc, "SHARED_0001.JPG");
+        var sharedRaw = Path.Combine(sharedSrc, "SHARED_0001.ARW");
+        var sharedXmp = Path.Combine(sharedSrc, "SHARED_0001.xmp");
+        File.Copy(sourceFiles[0], sharedJpg, overwrite: true);
+        File.Copy(sharedJpg, sharedRaw, overwrite: true);
+        File.WriteAllText(sharedXmp, "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"></x:xmpmeta>");
+        var sharedA = NewAsset("shared-1", lib.Id, sharedJpg, "SHARED_0001.JPG");
+        var sharedB = NewAsset("shared-2", lib.Id, sharedRaw, "SHARED_0001.ARW");
+        sharedA.Sidecars.Add(sharedXmp);
+        sharedB.Sidecars.Add(sharedXmp);
+        await s.Store.UpsertManyAsync(new[] { sharedA, sharedB });
+        sharedA = (await s.Store.GetByIdsAsync(new[] { sharedA.Id })).FirstOrDefault() ?? sharedA;
+        sharedB = (await s.Store.GetByIdsAsync(new[] { sharedB.Id })).FirstOrDefault() ?? sharedB;
+        var sharedOptions = new OrganizeOptions { Primary = OrganizeDimension.Kind };
+        var sharedPlan = organizer.BuildLocalPlan(new[] { sharedA, sharedB }, rootMap, sharedOptions);
+        var sharedSidecarEntries = sharedPlan.Entries.Count(e => e.IsSidecar &&
+            string.Equals(e.SourcePath, sharedXmp, StringComparison.OrdinalIgnoreCase));
+        Check("整理：RAW+JPEG 共用边车只登记一次", sharedSidecarEntries == 1, $"{sharedSidecarEntries} 条");
+        var sharedResult = await organizer.ExecuteLocalAsync(sharedPlan, s.Store, sharedOptions);
+        Check("整理：共用边车执行无重复搬运失败", sharedResult.Failed == 0, sharedResult.Summary);
+        var sharedUpdated = await s.Store.GetByIdsAsync(new[] { "shared-1", "shared-2" });
+        var sharedTargetXmp = Path.Combine(tempLib, "图片", "SHARED_0001.xmp");
+        Check("整理：共用边车同步写入两份素材索引",
+              sharedUpdated.Count == 2 && sharedUpdated.All(a =>
+                  a.Sidecars.Any(p => string.Equals(Path.GetFullPath(p), Path.GetFullPath(sharedTargetXmp), StringComparison.OrdinalIgnoreCase))),
+              string.Join(" | ", sharedUpdated.Select(a => $"{a.FileName}:{string.Join(",", a.Sidecars)}")));
 
 
         // ---------------- 云端整理（LocalFolder 适配器当"云盘"） ----------------

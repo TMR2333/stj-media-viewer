@@ -26,6 +26,14 @@ public sealed partial class ImportPage : Page
 
     public ImportViewModel ViewModel => ImportViewModel.Shared;
 
+    public LocalSendService LocalSend => AppServices.LocalSend;
+
+    private async void RestartLocalSend_Click(object sender, RoutedEventArgs e)
+        => await AppServices.LocalSend.RestartAsync();
+
+    private void StopLocalSend_Click(object sender, RoutedEventArgs e)
+        => AppServices.LocalSend.Stop();
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         PageLayout.Fit(PageScroll, PageContent);
@@ -35,6 +43,29 @@ public sealed partial class ImportPage : Page
         if (_loadedOnce) return;
         _loadedOnce = true;
         await ViewModel.InitializeAsync();
+
+        // 截图/验收用：STJ_DEMO_IMPORT_REMOTE=1 滚到 LocalSend 远程导入卡片
+        if (Environment.GetEnvironmentVariable("STJ_DEMO_IMPORT_REMOTE") == "1")
+        {
+            _ = DispatcherQueue.TryEnqueue(async () =>
+            {
+                await Task.Delay(1400);
+                if (FindDescendant<ScrollViewer>(this) is { } scroll)
+                {
+                    foreach (var tb in FindAllTextBlocks(PageContent, "远程导入（LocalSend）"))
+                    {
+                        try
+                        {
+                            var y = tb.TransformToVisual((UIElement)PageScroll.Content)
+                                .TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+                            scroll.ChangeView(null, Math.Max(0, y - 40), null, true);
+                            break;
+                        }
+                        catch { }
+                    }
+                }
+            });
+        }
 
         // 截图/验收用：STJ_DEMO_IMPORT_GEO=1 时把子目录模板切到「按细分位置」
         if (Environment.GetEnvironmentVariable("STJ_DEMO_IMPORT_GEO") == "1")
@@ -65,6 +96,17 @@ public sealed partial class ImportPage : Page
     // ==================================================================================
     //  ① 设备区
     // ==================================================================================
+    private static IEnumerable<TextBlock> FindAllTextBlocks(DependencyObject root, string text)
+    {
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is TextBlock tb && tb.Text == text) yield return tb;
+            foreach (var found in FindAllTextBlocks(child, text)) yield return found;
+        }
+    }
+
     private async void RefreshDevices_Click(object sender, RoutedEventArgs e) => await ViewModel.RefreshDevicesAsync();
 
     private async void RefreshDevices_Action(object? sender, EventArgs e) => await ViewModel.RefreshDevicesAsync();

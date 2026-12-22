@@ -18,6 +18,7 @@ using StjMediaViewer.Core.Settings;
 using StjMediaViewer.Core.Util;
 using StjMediaViewer.Core.Write;
 using Microsoft.UI.Xaml;
+using StjMediaViewer.App.ViewModels;
 
 namespace StjMediaViewer.App.Services;
 
@@ -78,6 +79,12 @@ public static class AppServices
 
     /// <summary>缩略图缓存自动清理服务。</summary>
     public static CacheMaintenanceService CacheMaintenance { get; private set; } = null!;
+
+    /// <summary>LocalSend 远程导入 / 素材网址分享服务。</summary>
+    public static LocalSendService LocalSend { get; } = new();
+
+    /// <summary>高规格视频扫描与预览代理批量生成服务。</summary>
+    public static VideoProxyBatchService VideoProxyBatch { get; } = new();
 
     /// <summary>密码加解密（DPAPI）：UI 只碰明文，落盘一律密文。</summary>
     public static class Secrets
@@ -168,6 +175,243 @@ public static class AppServices
     }
     public static string LibraryDatabasePath => Path.Combine(Settings.AppDataDirectory, "catalog.db");
 
+    /// <summary>
+    /// 经纬度 → 地点：配置了高德 Web 服务 key 时优先走高德逆地理编码，失败或未配置时回退离线城市库。
+    /// 批量填写/检视面板/地图选点都走这里，保证「地点分类」口径一致。
+    /// </summary>
+    public static async Task<GeoPlace?> ResolvePlaceAsync(double latitude, double longitude, CancellationToken ct = default)
+    {
+        try
+        {
+            var key = Settings.UnprotectSecret(Settings.Current.ProtectedMapApiKey);
+            var envKey = Environment.GetEnvironmentVariable("STJ_MAP_API_KEY");
+            if (!string.IsNullOrWhiteSpace(key) || !string.IsNullOrWhiteSpace(envKey))
+            {
+                using var amap = new StjMediaViewer.Core.Geo.AmapReverseGeocode(string.IsNullOrWhiteSpace(key) ? envKey : key);
+                var place = await amap.ReverseAsync(latitude, longitude, ct).ConfigureAwait(false);
+                if (place is not null) return PlaceNormalizer.NormalizePlace(place);
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            Log.Warn("[geo] 高德逆地理失败，回退离线城市库", ex);
+        }
+        try
+        {
+            var offline = Geocoder?.Reverse(latitude, longitude);
+            return offline is null ? null : PlaceNormalizer.NormalizePlace(offline);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("[geo] 离线逆地理失败", ex);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 启动时归一化历史地点并补齐缺失项：
+    /// 1) 同名 XMP 边车（RAW+JPEG 共用的那一份）提供的地点/坐标优先于库内旧值；
+    /// 2) 统一去掉「市/省」等后缀，消掉「上海 / 上海市」这类重复分桶；
+    /// 3) 同城已知省份/国家补齐只有城市名的旧记录；
+    /// 4) 仍有坐标但缺地点的，按坐标分组逆地理（高德优先、离线城市库回退）；
+    /// 5) 写回素材库与地图分组（GeoStore），并刷新素材库界面。
+    /// </summary>
+    public static async Task<int> BackfillMissingPlacesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            if (IsDemoMode || Store is null) return 0;
+            var assets = await Store.QueryAsync(new AssetQuery { Limit = 1_000_000 }, ct).ConfigureAwait(false);
+            if (assets.Count == 0) return 0;
+
+            var desired = new Dictionary<string, PlaceState>(StringComparer.Ordinal);
+            var cityHints = new Dictionary<string, (string? Country, string? Province)>(StringComparer.Ordinal);
+
+            // 1) 边车优先 + 归一化
+            foreach (var asset in assets)
+            {
+                ct.ThrowIfCancellationRequested();
+                var state = new PlaceState
+                {
+                    Country = PlaceNormalizer.NormalizeCountry(asset.Country),
+                    Province = PlaceNormalizer.NormalizeProvince(asset.Province),
+                    City = PlaceNormalizer.NormalizeCity(asset.City),
+                    Latitude = asset.Latitude,
+                    Longitude = asset.Longitude,
+                };
+
+                var sidecarPath = FindXmpSidecar(asset);
+                if (sidecarPath is not null)
+                {
+                    try
+                    {
+                        var xmp = XmpReader.ParseFile(sidecarPath);
+                        if (!xmp.IsEmpty)
+                        {
+                            var sideCountry = PlaceNormalizer.NormalizeCountry(xmp.Country);
+                            var sideProvince = PlaceNormalizer.NormalizeProvince(xmp.Province);
+                            var sideCity = PlaceNormalizer.NormalizeCity(xmp.City);
+                            if (sideCity is not null || sideProvince is not null || sideCountry is not null)
+                            {
+                                state.Country = sideCountry ?? state.Country;
+                                state.Province = sideProvince ?? state.Province;
+                                state.City = sideCity ?? state.City;
+                                state.FromSidecar = true;
+                            }
+                            if (state.Latitude is null && state.Longitude is null &&
+                                xmp.GpsLatitude is { } sideLat && xmp.GpsLongitude is { } sideLon)
+                            {
+                                state.Latitude = sideLat;
+                                state.Longitude = sideLon;
+                                state.FromSidecar = true;
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn($"[geo] 读取边车地点失败：{asset.FileName}", ex);
+                    }
+                }
+
+                if (state.City is "北京" or "上海" or "天津" or "重庆")
+                {
+                    state.Country ??= "中国";
+                    state.Province ??= state.City;
+                }
+
+                desired[asset.Id] = state;
+                if (state.City is not null && (state.Country is not null || state.Province is not null))
+                {
+                    if (!cityHints.TryGetValue(state.City, out var hint) ||
+                        (string.IsNullOrWhiteSpace(hint.Province) && !string.IsNullOrWhiteSpace(state.Province)))
+                    {
+                        cityHints[state.City] = (state.Country, state.Province);
+                    }
+                }
+            }
+
+            // 2) 只有城市名的旧记录，用同城已知的省份/国家补齐
+            foreach (var state in desired.Values)
+            {
+                if (state.City is not null && cityHints.TryGetValue(state.City, out var hint))
+                {
+                    state.Country ??= hint.Country;
+                    state.Province ??= hint.Province;
+                }
+            }
+
+            // 3) 仍有坐标但缺城市的，按坐标分组逆地理
+            var geocodeGroups = desired
+                .Where(kv => kv.Value.City is null && kv.Value.Latitude is not null && kv.Value.Longitude is not null)
+                .GroupBy(kv => (Math.Round(kv.Value.Latitude!.Value, 3), Math.Round(kv.Value.Longitude!.Value, 3)))
+                .ToList();
+            foreach (var group in geocodeGroups)
+            {
+                ct.ThrowIfCancellationRequested();
+                var first = group.First().Value;
+                var place = await ResolvePlaceAsync(first.Latitude!.Value, first.Longitude!.Value, ct).ConfigureAwait(false);
+                if (place is null) continue;
+                foreach (var kv in group)
+                {
+                    var state = kv.Value;
+                    state.Country ??= place.Country;
+                    state.Province ??= place.Province;
+                    state.City ??= place.City;
+                    state.District = place.District;
+                    state.PlaceSource = place.Source == "amap" ? "amap" : "offline";
+                }
+            }
+
+            // 4) 写回有变化的素材
+            var updated = 0;
+            var sidecarSynced = 0;
+            using var geo = new GeoStore(LibraryDatabasePath);
+            await geo.InitializeAsync().ConfigureAwait(false);
+            foreach (var asset in assets)
+            {
+                ct.ThrowIfCancellationRequested();
+                var state = desired[asset.Id];
+                var patch = new BatchEditPatch();
+                if (state.Country != asset.Country) patch.Country = state.Country ?? "";
+                if (state.Province != asset.Province) patch.Province = state.Province ?? "";
+                if (state.City != asset.City) patch.City = state.City ?? "";
+                if (state.Latitude is { } lat && state.Longitude is { } lon &&
+                    (asset.Latitude is null || asset.Longitude is null))
+                {
+                    patch.Latitude = lat;
+                    patch.Longitude = lon;
+                }
+                if (!patch.HasChanges) continue;
+
+                var affected = await Store.ApplyBatchEditAsync(new[] { asset.Id }, patch, ct).ConfigureAwait(false);
+                if (affected <= 0) continue;
+                updated++;
+                if (state.FromSidecar) sidecarSynced++;
+
+                if (state.Latitude is { } geoLat && state.Longitude is { } geoLon)
+                {
+                    try
+                    {
+                        var geoPath = GeoPath.FromSegments(state.Country, state.Province, state.City, state.District);
+                        var source = state.PlaceSource ?? (state.FromSidecar ? "xmp" : "offline");
+                        await geo.SetAssetGeoAsync(asset.Id, geoPath, geoLat, geoLon, source).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("[geo] 补齐地图分组失败", ex);
+                    }
+                }
+            }
+
+            if (updated > 0)
+            {
+                Log.Info($"[geo] 启动地点归一/补齐 {updated} 条（边车同步 {sidecarSynced} 条，坐标反查 {geocodeGroups.Count} 组）");
+                var queue = App.MainWindow?.DispatcherQueue;
+                if (queue is null || queue.HasThreadAccess)
+                {
+                    AppEvents.RaiseLibraryContentChanged();
+                }
+                else
+                {
+                    queue.TryEnqueue(() => AppEvents.RaiseLibraryContentChanged());
+                }
+            }
+            return updated;
+        }
+        catch (OperationCanceledException) { return 0; }
+        catch (Exception ex)
+        {
+            Log.Warn("[geo] 启动补齐缺失地点失败", ex);
+            return 0;
+        }
+    }
+
+    private sealed class PlaceState
+    {
+        public string? Country { get; set; }
+        public string? Province { get; set; }
+        public string? City { get; set; }
+        public string? District { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        public bool FromSidecar { get; set; }
+        public string? PlaceSource { get; set; }
+    }
+
+    private static string? FindXmpSidecar(MediaAsset asset)
+    {
+        var sameStem = Path.ChangeExtension(asset.FullPath, ".xmp");
+        if (File.Exists(sameStem)) return sameStem;
+        foreach (var sidecar in asset.Sidecars)
+        {
+            if (sidecar.EndsWith(".xmp", StringComparison.OrdinalIgnoreCase) && File.Exists(sidecar))
+                return sidecar;
+        }
+        var appended = asset.FullPath + ".xmp";
+        return File.Exists(appended) ? appended : null;
+    }
+
     public static async Task InitializeAsync()
     {
         Settings = new JsonSettingsService();
@@ -206,6 +450,7 @@ public static class AppServices
         IsReady = true;
         ServicesReplaced?.Invoke(null, EventArgs.Empty);
         Ready?.Invoke(null, EventArgs.Empty);
+        _ = LocalSend.StartIfEnabledAsync();
         Log.Info($"服务初始化完成（demo={IsDemoMode}, ffmpeg={Ffmpeg.IsAvailable}, geocoder={Geocoder.IsReady}）");
     }
 

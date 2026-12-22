@@ -6,7 +6,9 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Media.Animation;
+using StjMediaViewer.App.Services;
 using StjMediaViewer.Core.Models;
+using StjMediaViewer.Core.Util;
 using Windows.Graphics;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -36,6 +38,7 @@ public sealed class QuickLookWindow : Window
     private DispatcherTimer? _windowTimer;
     private MediaPlayer? _player;
     private MediaPlayerElement? _video;
+    private int _showVersion;
     private Button? _playButton;
     private FontIcon? _playGlyph;
 
@@ -100,6 +103,7 @@ public sealed class QuickLookWindow : Window
 
     public void Show(MediaAsset asset)
     {
+        _showVersion++;
         _titleText.Text = string.IsNullOrWhiteSpace(asset.Title) ? asset.FileName : asset.Title!;
         _metaText.Text = $"{asset.DisplayDevice} · {asset.CapturedAt:yyyy-MM-dd HH:mm} · {asset.FormatCode}";
         _mediaHost.Children.Clear();
@@ -185,9 +189,63 @@ public sealed class QuickLookWindow : Window
 
     private void ShowVideo(MediaAsset asset)
     {
+        var version = _showVersion;
+        var autoProxy = AppServices.Settings.Current.VideoProxy.AutoUseInQuickLook;
+        var proxy = AppServices.VideoProxy;
+        var sourcePath = asset.FullPath;
+        var usingProxy = false;
+        if (autoProxy && proxy is { IsAvailable: true })
+        {
+            try
+            {
+                var cached = proxy.ProxyPathFor(asset.FullPath);
+                if (File.Exists(cached) && new FileInfo(cached).Length > 4096)
+                {
+                    sourcePath = cached;
+                    usingProxy = true;
+                }
+            }
+            catch { }
+        }
+
+        AttachVideo(sourcePath);
+        if (usingProxy)
+            _metaText.Text += " · 预览代理";
+        if (usingProxy || !autoProxy) return;
+
+        // 先按原文件播放；系统解码器不支持（4:2:2 / 10-bit / HEVC / ProRes…）时当场生成代理再切过去
+        try
+        {
+            if (_video?.MediaPlayer is { } player)
+            {
+                player.MediaFailed += async (_, _) =>
+                {
+                    try
+                    {
+                        if (version != _showVersion || proxy is null || !proxy.IsAvailable) return;
+                        _metaText.Text += " · 正在生成预览代理…";
+                        var proxyPath = await proxy.EnsureProxyAsync(asset.FullPath, null, CancellationToken.None);
+                        if (string.IsNullOrEmpty(proxyPath) || version != _showVersion) return;
+                        AttachVideo(proxyPath);
+                        _metaText.Text = _metaText.Text.Replace(" · 正在生成预览代理…", "") + " · 预览代理";
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn($"[quicklook] 生成预览代理失败：{asset.FileName}", ex);
+                    }
+                };
+            }
+        }
+        catch { }
+    }
+
+    private void AttachVideo(string path)
+    {
+        StopPlayer();
+        _mediaHost.Children.Clear();
         _video = new MediaPlayerElement
         {
-            Source = MediaSource.CreateFromUri(new Uri(asset.FullPath)),
+            Source = MediaSource.CreateFromUri(new Uri(path)),
             AreTransportControlsEnabled = true,
             AutoPlay = true,
             Stretch = Stretch.Uniform,

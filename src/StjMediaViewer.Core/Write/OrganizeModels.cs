@@ -107,11 +107,29 @@ public sealed class OrganizeOptions
     public string? CustomDimensionName { get; set; }
 
     /// <summary>
-    /// 自定义类别「单独成文件夹」：勾了这项、并且素材在这个维度下有值时，
-    /// 直接放进以该值命名的文件夹（如 记录 = 卓越 → `卓越/`），不再套用一级/二级/三级；
-    /// 没有值的素材仍按原来的维度分类。
+    /// 排除部分素材并生成独立文件夹：选一个分类维度（如 自定义类别 / 设备 / 年份），
+    /// 再勾选要排除的具体分类值；命中的素材不再套用一级/二级/三级分类，
+    /// 而是各自放进以该分类值命名的独立文件夹。
     /// </summary>
-    public bool SplitCustomCategoryIntoFolders { get; set; }
+    public OrganizeDimension? ExcludeDimension { get; set; }
+
+    /// <summary>排除维度为「自定义类别」时使用的维度名（例如：记录）。</summary>
+    public string? ExcludeCustomDimensionName { get; set; }
+
+    /// <summary>要排除的具体分类值（忽略大小写）。为空 = 不排除。</summary>
+    public HashSet<string> ExcludedCategoryValues { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>本地/云端整理时：素材 id → 排除维度（自定义类别）下的值。</summary>
+    public IReadOnlyDictionary<string, string>? ExcludeCustomValuesByAssetId { get; set; }
+
+    /// <summary>「拍摄地点」文件夹名称里是否显示国家（默认显示）。</summary>
+    public bool IncludeCountryInPlaceName { get; set; } = true;
+
+    /// <summary>「拍摄地点」文件夹名称里是否显示省份（默认显示）。</summary>
+    public bool IncludeProvinceInPlaceName { get; set; } = true;
+
+    /// <summary>「拍摄地点」文件夹名称里是否显示地区 / 城市（默认显示）。</summary>
+    public bool IncludeCityInPlaceName { get; set; } = true;
 
     /// <summary>目标根目录；为空 = 每个文件仍留在它自己媒体库的根目录下。</summary>
     public string? RootPath { get; set; }

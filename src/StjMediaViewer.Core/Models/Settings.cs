@@ -177,6 +177,41 @@ public sealed class AppSettings
     /// </summary>
     public bool VisualSearchChosen { get; set; }
     public string? LastViewId { get; set; }
+
+    /// <summary>素材双击 / 回车打开方式：system（系统默认应用，默认）| builtin（内置预览层）。</summary>
+    public string DoubleClickOpenMode { get; set; } = "system";
+
+    /// <summary>LocalSend 远程导入与素材网址分享设置。</summary>
+    public LocalSendSettings LocalSend { get; set; } = new();
+
+    /// <summary>视频预览代理设置。</summary>
+    public VideoProxySettings VideoProxy { get; set; } = new();
+}
+
+/// <summary>LocalSend 远程导入 / 分享设置。</summary>
+public sealed class LocalSendSettings
+{
+    /// <summary>是否随应用启动 LocalSend 远程导入接收。</summary>
+    public bool Enabled { get; set; } = true;
+    /// <summary>自定义用户名（本机在局域网里显示的名字）；空 = 系统用户名。</summary>
+    public string? Alias { get; set; }
+    /// <summary>接收端口（默认 53317，协议默认端口）。</summary>
+    public int Port { get; set; } = 53317;
+    /// <summary>可选 PIN；非空时发送端必须在 prepare-upload 里带上相同 PIN。</summary>
+    public string? Pin { get; set; }
+    /// <summary>接收后进入临时素材库（与导入页勾选「导入到临时素材库」等价）。</summary>
+    public bool ReceiveToTempLibrary { get; set; }
+    /// <summary>分享素材网址时同时附带/生成同名 XMP 边车。</summary>
+    public bool ShareIncludeXmp { get; set; } = true;
+}
+
+/// <summary>视频预览代理设置。</summary>
+public sealed class VideoProxySettings
+{
+    /// <summary>Quick Look 播放视频时自动使用已缓存的预览代理。</summary>
+    public bool AutoUseInQuickLook { get; set; } = true;
+    /// <summary>设置页扫描目录里的「高规格」判定阈值：宽度/像素超过此值视为高规格（0=仅按编码/位深判断）。</summary>
+    public int HighSpecMinWidth { get; set; } = 3840;
 }
 
 /// <summary>

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
+using StjMediaViewer.Core.Geo;
 using StjMediaViewer.Core.Models;
 using StjMediaViewer.Core.Util;
 
@@ -184,7 +185,8 @@ public sealed class XmpData
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         var s = text.Trim();
-        s = s.Replace('，', ',').Replace('°', ' ').Replace('\'', ' ').Replace('"', ' ')
+        // XMP 标准写法是「度,分,秒N」（如 31,11.51946N）：逗号是分隔符，不能当小数点吞掉整个数。
+        s = s.Replace('，', ' ').Replace(',', ' ').Replace('°', ' ').Replace('\'', ' ').Replace('"', ' ')
              .Replace('\u2032', ' ').Replace('\u2033', ' ');
 
         var hemisphere = reference?.Trim().ToUpperInvariant() is { Length: > 0 } r
@@ -200,13 +202,13 @@ public sealed class XmpData
             s = trimmed[..^1];
         }
 
-        var matches = Regex.Matches(s, @"[-+]?\d+(?:[.,]\d+)?");
+        var matches = Regex.Matches(s, @"[-+]?\d+(?:\.\d+)?");
         if (matches.Count == 0) return null;
 
         var parts = new double[matches.Count];
         for (var i = 0; i < matches.Count; i++)
         {
-            if (!double.TryParse(matches[i].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out parts[i]))
+            if (!double.TryParse(matches[i].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out parts[i]))
                 return null;
         }
 
@@ -343,7 +345,7 @@ public sealed class XmpData
 
     /// <summary>把本 XMP 包的内容灌进 <see cref="MediaMetadata"/>。技术字段只在目标为空时写；</summary>
     /// <param name="overwriteText">true = 文本/评分/地点等"用户编辑过的软信息"覆盖已有值（边车优先于内嵌）。</param>
-    public void ApplyTo(MediaMetadata m, bool overwriteText = false)
+    public void ApplyTo(MediaMetadata m, bool overwriteText = false, bool applyDevelopState = true)
     {
         if (m is null) return;
 
@@ -365,11 +367,13 @@ public sealed class XmpData
 
         if (City is { } city && (overwriteText || string.IsNullOrEmpty(m.City)))
         {
-            m.City = city;
+            m.City = PlaceNormalizer.NormalizeCity(city) ?? city.Trim();
             m.CitySource = "xmp";       // 文件元数据来源（XMP photoshop:City）
         }
-        if (Province is { } province && (overwriteText || string.IsNullOrEmpty(m.Province))) m.Province = province;
-        if (Country is { } country && (overwriteText || string.IsNullOrEmpty(m.Country))) m.Country = country;
+        if (Province is { } province && (overwriteText || string.IsNullOrEmpty(m.Province)))
+            m.Province = PlaceNormalizer.NormalizeProvince(province) ?? province.Trim();
+        if (Country is { } country && (overwriteText || string.IsNullOrEmpty(m.Country)))
+            m.Country = PlaceNormalizer.NormalizeCountry(country) ?? country.Trim();
 
         if (m.CapturedAt is null && CapturedAt is { } captured)
         {
@@ -396,7 +400,7 @@ public sealed class XmpData
         m.Iso ??= Iso;
         m.ColorTemperatureK ??= TemperatureK;
 
-        if (HasDevelopSettings == true) m.HasDevelopEdits = true;
+        if (applyDevelopState && HasDevelopSettings == true) m.HasDevelopEdits = true;
     }
 
     public override string ToString() => $"XmpData({_props.Count} props)";
@@ -822,6 +826,24 @@ public static class XmpApplier
         {
             xmp.ApplyTo(m, overwriteText: true);
             ApplyDevelopState(xmp, m, embedded: false);
+        }
+        catch (Exception ex)
+        {
+            m.Warnings.Add("边车 XMP 应用失败: " + ex.Message);
+            Log.Warn($"[XmpReader] 边车 XMP 应用失败: {m.SourcePath}", ex);
+        }
+    }
+
+    /// <summary>
+    /// 只应用边车 XMP 的文本信息（地点/评分/关键词等），不带入后期状态。
+    /// 用于 RAW+JPEG 共用同名边车的 JPEG：分类信息统一，但不能把 RAW 的后期设置挂到 JPEG 上。
+    /// </summary>
+    public static void ApplySidecarText(XmpData? xmp, MediaMetadata m)
+    {
+        if (xmp is null || xmp.IsEmpty) return;
+        try
+        {
+            xmp.ApplyTo(m, overwriteText: true, applyDevelopState: false);
         }
         catch (Exception ex)
         {
