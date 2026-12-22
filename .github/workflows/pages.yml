@@ -2,9 +2,12 @@ name: Deploy website
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
     paths:
       - "site/**"
+      - "wiki/**"
+      - "mkdocs.yml"
+      - "requirements.txt"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -25,6 +28,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: mkdocs build -d site/wiki
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
