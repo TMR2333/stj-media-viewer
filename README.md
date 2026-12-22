@@ -373,8 +373,7 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 
 ## 12. 相关协议与分发许可
 
-- 本项目采用 **GPL-3.0-only** 许可证，完整条款见 [LICENSE](LICENSE)。
+- 本项目采用 **GPL-3.0-only** 许可证，完整条款见 [LICENSE](LICENSE)
 - 源代码仓库：[GitCode](https://gitcode.com/TMR2333/stj-media-viewer) · [GitHub](https://github.com/TMR2333/stj-media-viewer)。
-- 第三方组件、字体与数据来源的版权和许可说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
-- 分发安装包或可执行文件时，请同时附带 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`，并确保对应版本的源代码可从上述仓库获取。
-- 本软件按“现状”提供，不附带任何明示或暗示的担保；`STJ Media Viewer` 名称与图标归项目作者所有，修改版分发时不得暗示官方背书。
+- 第三方组件、字体与数据来源的版权和许可说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- 分发安装包或可执行文件时，请同时附带 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`，并确保对应版本的源代码可从上述仓库获取
