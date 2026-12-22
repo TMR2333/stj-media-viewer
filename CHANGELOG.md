@@ -7,6 +7,14 @@
 > <https://gitcode.com/TMR2333/stj-media-viewer/tree/macos>（原独立仓库 `stj-media-viewer-macos`
 > 保留历史发行版）。早期 macOS 条目为历史记录。
 
+## v1.88.7 — 2026-12-22
+
+- 许可证：项目采用 GPL-3.0-only，新增根目录 LICENSE（GNU GPL v3 全文）与 THIRD-PARTY-NOTICES.md（第三方组件、数据与 FFmpeg 声明）。
+
+- 关于 / 设置页：显示 GPL-3.0-only 与许可证、第三方声明、GitHub 仓库链接，并更正 Windows App SDK、ONNX Runtime、SkiaSharp、Svg.Skia 等组件的许可说明。
+
+- 安装包：打包时自动附带 LICENSE 与 THIRD-PARTY-NOTICES.md。
+
 ## v1.88.6 — 2026-12-16
 
 - 音效库：扫描大幅提速——音频扫描结果（时长/波形）本地缓存，未改动的文件再次打开直接命中（约 0.1 秒）；首次扫描并行处理并用单次 ffmpeg 调用同时取时长与波形，WAV 直接读文件头解析时长。

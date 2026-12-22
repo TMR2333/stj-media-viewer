@@ -46,7 +46,7 @@ public sealed partial class AboutPage : Page
 
             BuildText.Text = $"构建 {BuildTimestamp(asm.Location)}";
 
-            CopyrightText.Text = $"© {DateTimeOffset.Now.Year} Stjarna PERSPECTIVE · 本项目按 MIT 许可分发（第三方组件版权归各自作者）";
+            CopyrightText.Text = $"© {DateTimeOffset.Now.Year} Stjarna PERSPECTIVE · 本项目按 GPL-3.0-only 许可分发（第三方组件版权归各自作者）";
         }
         catch (Exception ex)
         {

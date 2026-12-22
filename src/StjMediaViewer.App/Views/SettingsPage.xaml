@@ -1257,9 +1257,20 @@
                         </Button>
                     </StackPanel>
 
+                    <TextBlock Text="许可证与分发" Style="{ThemeResource AppSectionHeaderTextStyle}" />
+                    <TextBlock Style="{ThemeResource AppMicroTextStyle}" TextWrapping="Wrap"
+                               Text="本项目采用 GPL-3.0-only 许可证，详见仓库根目录 LICENSE 与 THIRD-PARTY-NOTICES.md。分发安装包时请同时附带这两个文件，并确保对应版本的源代码可从项目仓库获取。" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <HyperlinkButton Content="GPL-3.0-only 许可证" Padding="0"
+                                         NavigateUri="https://github.com/TMR2333/stj-media-viewer/blob/main/LICENSE" />
+                        <HyperlinkButton Content="第三方许可声明" Padding="0"
+                                         NavigateUri="https://github.com/TMR2333/stj-media-viewer/blob/main/THIRD-PARTY-NOTICES.md" />
+                        <HyperlinkButton Content="GitHub 仓库" Padding="0"
+                                         NavigateUri="https://github.com/TMR2333/stj-media-viewer" />
+                    </StackPanel>
                     <TextBlock Text="开源致谢" Style="{ThemeResource AppSectionHeaderTextStyle}" />
                     <TextBlock Style="{ThemeResource AppMicroTextStyle}" TextWrapping="Wrap"
-                               Text="MetadataExtractor（Apache-2.0）· FFmpeg（LGPL/GPL，按发行版许可）· GeoNames 城市数据（CC BY 4.0）· Microsoft.WindowsAppSDK / WinUI 3（MIT）· CommunityToolkit.Mvvm（MIT）· Microsoft.Data.Sqlite（MIT）。界面遵循微软 Fluent Design 公开规范。" />
+                               Text="MetadataExtractor（Apache-2.0）· FFmpeg（LGPL/GPL，外部可执行，默认不随包分发）· GeoNames 城市数据（CC BY 4.0）· Microsoft.WindowsAppSDK / WinUI 3（Microsoft Software License Terms）· ONNX Runtime / SkiaSharp / Svg.Skia（MIT）· CommunityToolkit.Mvvm（MIT）· Microsoft.Data.Sqlite（MIT）。界面遵循微软 Fluent Design 公开规范。" />
                     <TextBlock Text="素材本身不会被上传；只有你主动点击 AI 分类时，压缩后的预览图才会发送到你配置的模型端点。"
                                Style="{ThemeResource AppMicroTextStyle}" TextWrapping="Wrap" />
                 </StackPanel>

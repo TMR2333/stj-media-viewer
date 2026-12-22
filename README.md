@@ -289,7 +289,7 @@ ffmpeg 是可选的：把 `ffmpeg.exe` 放到 `tools/ffmpeg/bin/`（或 PATH）�
 | 产物 | 大小 | 说明 |
 | --- | --- | --- |
 | `STJMediaViewer-Setup.exe` | ≈143 MB | **安装包**，带图形界面：可**自定义安装目录**、可选创建桌面快捷方式；装到用户目录，不需要管理员权限 |
-| `STJMediaViewer-1.88.6-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
+| `STJMediaViewer-1.88.7-portable.exe` | ≈143 MB | **便携版**：单文件，双击后解压到 `%LOCALAPPDATA%\StjMediaViewerPortable` 并直接启动；不写注册表、不建快捷方式 |
 ![安装完成](shots/setup-done.png)
 
 **权限策略（默认不需要管理员）**：
@@ -306,8 +306,8 @@ STJMediaViewer-Setup.exe                      交互式安装（选目录）
 STJMediaViewer-Setup.exe /S                   静默安装到默认目录
 STJMediaViewer-Setup.exe /S /D=D:\Apps\STJ  静默安装到指定目录
 STJMediaViewer-Setup.exe /uninstall           卸载（/S 静默；/D= 指定安装目录）
-STJMediaViewer-1.88.6-portable.exe            便携版：解压 + 启动
-STJMediaViewer-1.88.6-portable.exe /D=D:\STJ 便携版解压到指定目录
+STJMediaViewer-1.88.7-portable.exe            便携版：解压 + 启动
+STJMediaViewer-1.88.7-portable.exe /D=D:\STJ 便携版解压到指定目录
 ```
 
 **卸载**：Windows 设置 → 应用 → 已安装的应用（或 `Setup.exe /uninstall`）。
@@ -336,12 +336,12 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 
 ## 9. 下载（四端统一发行版）
 
-四端安装包收录在**同一个发行版**里：[`v1.88.6` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.88.6)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.88.6>。
+四端安装包收录在**同一个发行版**里：[`v1.88.7` 全平台下载](https://gitcode.com/TMR2333/stj-media-viewer/releases/tag/v1.88.7)。GitHub 镜像：<https://github.com/TMR2333/stj-media-viewer/releases/tag/v1.88.7>。
 
 | 平台 | 文件 | 版本 | 安装说明 |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | `STJMediaViewer-1.88.6-Setup.exe` / `-portable.exe` | 1.88.6 | 安装包，或免安装 portable（二者同一份二进制） |
-| macOS 14+（Universal） | `STJMediaViewer-1.88.6-macos-arm64-x86_64.dmg` | 1.88.6 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
+| Windows 10/11 x64 | `STJMediaViewer-1.88.7-Setup.exe` / `-portable.exe` | 1.88.7 | 安装包，或免安装 portable（二者同一份二进制） |
+| macOS 14+（Universal） | `STJMediaViewer-1.88.7-macos-arm64-x86_64.dmg` | 1.88.7 | 拖入「应用程序」；ad-hoc 签名，首次右键 → 打开 |
 | iPadOS / iOS 17+ | `STJMobile-0.3.1-unsigned.ipa` | 0.3.1 | 未签名 IPA，用 Sideloadly / AltStore / Xcode 自签安装 |
 | Android 8.0+ | `STJMediaViewer-Android-0.7.0.apk` | 0.7.0 | 允许安装未知来源后安装 |
 
@@ -372,4 +372,9 @@ iPadOS/iOS 版在其 `ios/` 子目录，共用同一套 `STJCore` 数据层。�
 > 界面字体使用系统内置的 Segoe UI Variable / Segoe Fluent Icons，不额外分发第三方字体
 
 ## 12. 相关协议与分发许可
-本项目遵循 **GPL-3.0** 许可证。
+
+- 本项目采用 **GPL-3.0-only** 许可证，完整条款见 [LICENSE](LICENSE)。
+- 源代码仓库：[GitCode](https://gitcode.com/TMR2333/stj-media-viewer) · [GitHub](https://github.com/TMR2333/stj-media-viewer)。
+- 第三方组件、字体与数据来源的版权和许可说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- 分发安装包或可执行文件时，请同时附带 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`，并确保对应版本的源代码可从上述仓库获取。
+- 本软件按“现状”提供，不附带任何明示或暗示的担保；`STJ Media Viewer` 名称与图标归项目作者所有，修改版分发时不得暗示官方背书。
