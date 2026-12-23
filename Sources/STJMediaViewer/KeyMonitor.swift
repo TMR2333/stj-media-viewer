@@ -48,8 +48,10 @@ final class KeyMonitor {
         // 预览浮层打开时：空格 / Esc 关闭，方向键翻页，回车外部打开。
         if model.previewAssetID != nil {
             switch event.keyCode {
-            case 49, 53:
+            case 49:
                 model.requestPreviewClose()
+            case 53:
+                model.forcePreviewClose()
             case 36, 76:
                 model.openSelectionInDefaultApp()
             case 123:

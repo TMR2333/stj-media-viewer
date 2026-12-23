@@ -934,10 +934,22 @@ final class LibraryModel: ObservableObject {
             }
             AppLog.breadcrumb("启动参数侧栏：\(section)")
         }
-        if defaults.bool(forKey: "previewOnLaunch"), let asset = assets.first {
-            previewAssetID = asset.id
-            AppLog.breadcrumb("启动参数预览首张：\(asset.fileName)")
+        if let previewArg = defaults.object(forKey: "previewOnLaunch") {
+            let wantsImage = (previewArg as? String) == "image"
+            let wantsVideo = (previewArg as? String) == "video"
+            let stringArg = (previewArg as? String)?.uppercased()
+            let enabled = (previewArg as? Bool) ?? (stringArg.map { ["YES", "TRUE", "1", "IMAGE", "VIDEO"].contains($0) } ?? false)
+            let asset: Asset? = enabled ? (wantsImage ? assets.first { !$0.isVideo } : (wantsVideo ? assets.first { $0.isVideo } : assets.first)) : nil
+            if let asset {
+                previewAssetID = asset.id
+                AppLog.breadcrumb("启动参数预览首张：\(asset.fileName)")
+            }
         }
+        #if DEBUG
+        if defaults.bool(forKey: "previewStressTest") {
+            runPreviewStressTest()
+        }
+        #endif
         if defaults.bool(forKey: "tabsOnLaunch") {
             installDebugTabs(defaults)
         }
@@ -1562,6 +1574,42 @@ final class LibraryModel: ObservableObject {
         selection = [assets[nextIndex].id]
     }
 
+    #if DEBUG
+    /// 验收钩子：连续快速地「关闭 → 取消关闭 → 关闭中重开 → 翻页 → 关闭 → 重开」，
+    /// 验证预览状态机在任何时刻都不会卡死或残影。
+    private func runPreviewStressTest() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            @MainActor func report(_ tag: String) {
+                let id = self.previewAssetID.map { String($0.prefix(8)) } ?? "nil"
+                AppLog.breadcrumb("预览压力测试 \(tag)：previewID=\(id) closeReq=\(self.previewCloseRequested)")
+            }
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            report("A 初始打开")
+            self.requestPreviewClose()
+            try? await Task.sleep(nanoseconds: 70_000_000)
+            self.requestPreviewClose()
+            report("B 关闭途中取消")
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            report("C 取消后 0.5s（应仍在预览）")
+            self.forcePreviewClose()
+            try? await Task.sleep(nanoseconds: 40_000_000)
+            self.toggleQuickLook()
+            report("D 关闭途中重开")
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            report("E 重开后 0.5s（应仍在预览）")
+            self.stepPreview(by: 1)
+            report("F 翻页")
+            self.forcePreviewClose()
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            report("G 关闭后 0.5s（应为 nil）")
+            self.toggleQuickLook()
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            report("H 再次打开（应仍在预览）")
+        }
+    }
+    #endif
+
     // MARK: 交互动作
 
     /// 自定义预览浮层（替代系统 QuickLook，带缩放/平移动画）。
@@ -1602,6 +1650,7 @@ final class LibraryModel: ObservableObject {
             return
         }
         AppLog.breadcrumb("空格预览：\(asset.fileName)")
+        previewCloseRequested = false
         previewSourceRect = cardFrames[asset.id]
         previewAssetID = asset.id
     }
@@ -1610,13 +1659,24 @@ final class LibraryModel: ObservableObject {
         guard let previewAssetID,
               let index = assets.firstIndex(where: { $0.id == previewAssetID }) else { return }
         let next = min(max(index + offset, 0), max(assets.count - 1, 0))
+        // 关闭动画途中翻页 = 继续浏览，取消关闭请求。
+        previewCloseRequested = false
         if let rect = cardFrames[assets[next].id] { previewSourceRect = rect }
         self.previewAssetID = assets[next].id
     }
 
+    /// 空格 / 关闭按钮：切换关闭请求。关闭动画途中再按一次 = 取消关闭、恢复预览。
     func requestPreviewClose() {
         guard previewAssetID != nil else { return }
-        previewCloseRequested = true
+        previewCloseRequested.toggle()
+    }
+
+    /// Esc / 点击背景：总是请求关闭（关闭途中重复按不恢复）。
+    func forcePreviewClose() {
+        guard previewAssetID != nil else { return }
+        if !previewCloseRequested {
+            previewCloseRequested = true
+        }
     }
 
     func closePreview() {

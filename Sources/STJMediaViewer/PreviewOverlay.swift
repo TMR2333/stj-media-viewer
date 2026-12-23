@@ -5,57 +5,163 @@ import SwiftUI
 /// 空格预览浮层：从素材缩略图位置「长出来」，关闭时缩回缩略图。
 ///
 /// 交互：
-/// - 打开/关闭：从图标位置开始，非线性减速（easeOutQuint）放大/收回；
+/// - 打开/关闭：从缩略图位置开始，非线性减速（easeOutQuint）放大/收回；
 /// - 图片：触控板双指捏合 1–6×、放大后拖动平移、双击 1×/2.2× 切换；
-/// - 视频：交给系统播放器打开，浮层内显示封面；
+/// - 视频：浮层内读取封面帧，播放交给系统播放器；
 /// - ←/→ 切换、空格/Esc 关闭（快捷键由 `KeyMonitor` 转发到 `LibraryModel`）。
+///
+/// 状态机（`Phase`）是显式的，快速连按空格、关闭中途翻页、关闭中途再按空格都按「取消关闭 / 恢复预览」
+/// 处理，不会再出现 `closing` 卡死或残影。
 struct PreviewOverlay: View {
     @EnvironmentObject private var model: LibraryModel
-    let asset: Asset
 
+    private enum Phase { case closed, opening, open, closing }
+
+    @State private var displayed: Asset?
+    @State private var phase: Phase = .closed
+    @State private var expanded = false
     @State private var image: CGImage?
     @State private var loadFailed = false
-    @State private var expanded = false
     @State private var zoom: CGFloat = 1
     @State private var zoomBase: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var offsetBase: CGSize = .zero
     @State private var magnifyMonitor: Any?
-    @State private var closing = false
+    @State private var closeToken = UUID()
+    @State private var loadToken = UUID()
 
     var body: some View {
         GeometryReader { geo in
             let overlayFrame = geo.frame(in: .global)
             let start = startTransform(container: geo.size, overlayFrame: overlayFrame)
             ZStack {
-                Color.black.opacity(expanded ? 0.94 : 0)
+                Color.black
+                    .opacity(expanded ? 1 : 0)
                     .ignoresSafeArea()
-                    .onTapGesture { dismiss() }
+                    .contentShape(Rectangle())
+                    .onTapGesture { requestClose() }
 
-                VStack(spacing: 0) {
-                    header
-                    imageArea
-                    footer
+                if let displayed {
+                    VStack(spacing: 0) {
+                        header(for: displayed)
+                        imageArea(for: displayed)
+                        footer(for: displayed)
+                    }
+                    .scaleEffect(expanded ? 1 : start.scale, anchor: .center)
+                    .offset(expanded ? .zero : start.offset)
+                    .opacity(expanded ? 1 : 0)
+                    .allowsHitTesting(expanded)
                 }
-                .scaleEffect(expanded ? 1 : start.scale, anchor: .center)
-                .offset(expanded ? .zero : start.offset)
-                .opacity(expanded ? 1 : 0.15)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .task(id: asset.id) { await load() }
+        .background(Color.clear)
         .onAppear {
-            closing = false
             installMagnifyMonitor()
-            // 下一帧再展开：首帧先落在缩略图位置上，避免闪一下全屏。
-            DispatchQueue.main.async {
-                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.42)) {
+            presentInitial()
+        }
+        .onDisappear { removeMagnifyMonitor() }
+        .onChange(of: image != nil) { _, loaded in
+            #if DEBUG
+            let rawZoom = UserDefaults.standard.object(forKey: "previewZoomOnLaunch")
+            let preset = (rawZoom as? NSNumber)?.doubleValue ?? (rawZoom as? String).flatMap(Double.init) ?? 0
+            if loaded, zoom <= 1.001, preset > 1.01 {
+                zoom = CGFloat(preset)
+                zoomBase = zoom
+            }
+            #endif
+        }
+        .onChange(of: model.previewAssetID) { _, newValue in
+            handleAssetChange(newValue)
+        }
+        .onChange(of: model.previewCloseRequested) { _, requested in
+            handleCloseToggle(requested)
+        }
+    }
+
+    // MARK: 状态机
+
+    /// 首次出现（启动参数 `-previewOnLaunch` 或第一次打开预览）。
+    private func presentInitial() {
+        guard let asset = model.previewAsset, phase == .closed else { return }
+        displayed = asset
+        phase = .opening
+        expanded = false
+        load(asset)
+        DispatchQueue.main.async {
+            guard phase == .opening || phase == .open else { return }
+            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.4)) {
+                expanded = true
+            }
+            phase = .open
+        }
+    }
+
+    private func handleAssetChange(_ newValue: String?) {
+        if let newValue, let asset = model.previewAsset, asset.id == newValue {
+            switch phase {
+            case .closed:
+                presentInitial()
+            case .opening:
+                displayed = asset
+                load(asset)
+            case .open:
+                displayed = asset
+                load(asset)
+            case .closing:
+                // 关闭动画途中翻页：取消关闭，直接显示新素材。
+                closeToken = UUID()
+                displayed = asset
+                load(asset)
+                phase = .open
+                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.3)) {
                     expanded = true
                 }
             }
+        } else if newValue == nil {
+            // 外部直接把预览清掉（目前只有 closePreview 在关闭动画结束后调）。
+            if displayed != nil, phase == .open || phase == .opening {
+                beginClose()
+            }
         }
-        .onDisappear { removeMagnifyMonitor() }
-        .onChange(of: model.previewCloseRequested) { _, requested in
-            if requested, !closing { dismiss() }
+    }
+
+    private func handleCloseToggle(_ requested: Bool) {
+        if requested {
+            beginClose()
+        } else if phase == .closing {
+            // 关闭动画途中再按空格：取消关闭，恢复预览。
+            closeToken = UUID()
+            phase = .open
+            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.28)) {
+                expanded = true
+            }
+        }
+    }
+
+    private func requestClose() {
+        model.forcePreviewClose()
+    }
+
+    private func beginClose() {
+        guard displayed != nil, phase == .open || phase == .opening else { return }
+        let token = UUID()
+        closeToken = token
+        phase = .closing
+        withAnimation(.timingCurve(0.5, 0, 0.9, 0.3, duration: 0.24)) {
+            expanded = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            guard token == closeToken else { return }
+            let closingID = displayed?.id
+            displayed = nil
+            phase = .closed
+            image = nil
+            if let closingID, model.previewAssetID == closingID {
+                model.closePreview()
+            } else if model.previewAssetID == nil {
+                model.previewCloseRequested = false
+            }
         }
     }
 
@@ -66,7 +172,7 @@ struct PreviewOverlay: View {
         guard let source, source.width > 8, source.height > 8 else {
             return (0.9, .zero)
         }
-        // 浮层覆盖整个窗口；缩略图矩形也是窗口坐标，直接换算成相对中心的偏移。
+        // 浮层与窗口同坐标（都相对窗口左上角）；缩略图矩形与浮层中心直接换算偏移。
         let overlayCenter = CGPoint(x: overlayFrame.midX, y: overlayFrame.midY)
         let scale = min(max(source.width / container.width, 0.06), 0.7)
         let offset = CGSize(width: source.midX - overlayCenter.x,
@@ -74,29 +180,12 @@ struct PreviewOverlay: View {
         return (scale, offset)
     }
 
-    /// 关闭：先缩回缩略图（非线性），动画结束再真正移除浮层。
-    private func dismiss() {
-        guard !closing else { return }
-        // 记下这次要关闭的素材：动画结束前用户如果又打开了别的（或同一张），
-        // 不能把新打开的预览一起关掉，否则快速开关会出现残影 / 预览失效。
-        let closingAssetID = model.previewAssetID
-        closing = true
-        model.previewCloseRequested = false
-        withAnimation(.timingCurve(0.55, 0, 0.85, 0.22, duration: 0.3)) {
-            expanded = false
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            guard model.previewAssetID == closingAssetID else { return }
-            model.closePreview()
-        }
-    }
-
     // MARK: 触控板捏合
 
     private func installMagnifyMonitor() {
         guard magnifyMonitor == nil else { return }
         magnifyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.magnify]) { event in
-            guard model.previewAssetID != nil, !closing else { return event }
+            guard model.previewAssetID != nil, phase == .open || phase == .opening else { return event }
             // 只处理本窗口的事件；事件相位为 beging/changed 时才有真实手势。
             guard event.window === NSApp.keyWindow else { return event }
             let delta = event.magnification
@@ -122,7 +211,7 @@ struct PreviewOverlay: View {
 
     // MARK: 顶栏
 
-    private var header: some View {
+    private func header(for asset: Asset) -> some View {
         HStack(spacing: 12) {
             Image(systemName: asset.isVideo ? "film" : "photo")
                 .font(.title3)
@@ -149,7 +238,7 @@ struct PreviewOverlay: View {
                     .foregroundStyle(.white.opacity(0.6))
             }
             Button {
-                dismiss()
+                requestClose()
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.title2)
@@ -162,20 +251,20 @@ struct PreviewOverlay: View {
         .padding(.vertical, 12)
         .background(.black.opacity(0.36), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, 16)
-        .padding(.top, 14)
+        .padding(.top, 16)
     }
 
-    // MARK: 图片
+    // MARK: 图片 / 视频封面
 
-    private var imageArea: some View {
+    private func imageArea(for asset: Asset) -> some View {
         ZStack {
             if let image {
                 Image(decorative: image, scale: 1)
                     .resizable()
+                    .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
                     .scaleEffect(zoom)
                     .offset(offset)
-                    .shadow(color: .black.opacity(0.6), radius: 22, y: 8)
                     .gesture(
                         DragGesture()
                             .onChanged { value in
@@ -193,12 +282,12 @@ struct PreviewOverlay: View {
                         }
                     }
                     .padding(.horizontal, 40)
-                    .padding(.vertical, 16)
+                    .padding(.vertical, 12)
             } else if loadFailed {
                 VStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle")
+                    Image(systemName: asset.isVideo ? "film" : "exclamationmark.triangle")
                         .font(.largeTitle)
-                    Text("无法加载这个素材")
+                    Text(asset.isVideo ? "无法读取视频封面" : "无法加载这个素材")
                         .font(.headline)
                     Text(asset.path)
                         .font(.caption)
@@ -216,7 +305,7 @@ struct PreviewOverlay: View {
         .clipped()
     }
 
-    private var footer: some View {
+    private func footer(for asset: Asset) -> some View {
         HStack(spacing: 14) {
             if asset.isVideo {
                 Button {
@@ -244,30 +333,36 @@ struct PreviewOverlay: View {
 
     // MARK: 加载
 
-    private func load() async {
+    private func load(_ asset: Asset) {
+        let token = UUID()
+        loadToken = token
         image = nil
         loadFailed = false
         zoom = 1
         zoomBase = 1
         offset = .zero
         offsetBase = .zero
-        guard !asset.isVideo else { return }
-        let url = asset.fileURL
-        let loaded = await Task.detached(priority: .userInitiated) {
-            ImageLoader.previewImage(at: url)
-        }.value
-        guard !Task.isCancelled else { return }
-        if let loaded {
-            image = loaded
-            return
-        }
-        let fallback = await ThumbnailStore.shared.image(for: asset, targetSize: 2_000)
-        guard !Task.isCancelled else { return }
-        if let fallback {
-            image = fallback.image
-        } else {
-            loadFailed = true
-            AppLog.error("预览加载失败：\(asset.fileName)（\(asset.path)）")
+        Task { @MainActor in
+            var loaded: CGImage?
+            if asset.isVideo {
+                // 视频预览显示封面帧；播放交给系统播放器，不再无限转圈。
+                loaded = (await ThumbnailStore.shared.image(for: asset, targetSize: 2_400))?.image
+            } else {
+                let url = asset.fileURL
+                loaded = await Task.detached(priority: .userInitiated) {
+                    ImageLoader.previewImage(at: url, maxPixelSize: 3_000)
+                }.value
+                if loaded == nil {
+                    loaded = (await ThumbnailStore.shared.image(for: asset, targetSize: 2_000))?.image
+                }
+            }
+            guard loadToken == token else { return }
+            if let loaded {
+                image = loaded
+            } else {
+                loadFailed = true
+                AppLog.error("预览加载失败：\(asset.fileName)（\(asset.path)）")
+            }
         }
     }
 }
