@@ -20,9 +20,6 @@ struct DuplicatesView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
-                Button("关闭") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
             }
             .padding(20)
 
@@ -47,6 +44,9 @@ struct DuplicatesView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
+                Button("关闭") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .buttonStyle(.borderedProminent)
             }
             .padding(12)
         }

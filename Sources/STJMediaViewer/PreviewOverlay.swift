@@ -21,6 +21,7 @@ struct PreviewOverlay: View {
     @State private var phase: Phase = .closed
     @State private var expanded = false
     @State private var image: CGImage?
+    @State private var placeholder: CGImage?
     @State private var loadFailed = false
     @State private var zoom: CGFloat = 1
     @State private var zoomBase: CGFloat = 1
@@ -40,6 +41,8 @@ struct PreviewOverlay: View {
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { requestClose() }
+                    // 关闭动画途中（expanded 立即变 false）不再吞点击：下层控件可以马上响应。
+                    .allowsHitTesting(expanded)
 
                 if let displayed {
                     VStack(spacing: 0) {
@@ -83,14 +86,19 @@ struct PreviewOverlay: View {
 
     /// 首次出现（启动参数 `-previewOnLaunch` 或第一次打开预览）。
     private func presentInitial() {
-        guard let asset = model.previewAsset, phase == .closed else { return }
+        guard phase == .closed else { return }
+        guard let asset = model.previewAsset else {
+            // 预览 id 存在但当前素材列表里找不到：直接收尾，避免留下透明的全窗遮挡层。
+            if model.previewAssetID != nil { snapClosed() }
+            return
+        }
         displayed = asset
         phase = .opening
         expanded = false
         load(asset)
         DispatchQueue.main.async {
             guard phase == .opening || phase == .open else { return }
-            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.4)) {
+            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.34)) {
                 expanded = true
             }
             phase = .open
@@ -114,11 +122,15 @@ struct PreviewOverlay: View {
                 displayed = asset
                 load(asset)
                 phase = .open
-                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.3)) {
+                withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.24)) {
                     expanded = true
                 }
             }
-        } else if newValue == nil {
+        } else if let newValue {
+            // 预览 id 指向的素材已不在当前结果里（被筛选掉/被删除）：收尾关闭。
+            _ = newValue
+            snapClosed()
+        } else {
             // 外部直接把预览清掉（目前只有 closePreview 在关闭动画结束后调）。
             if displayed != nil, phase == .open || phase == .opening {
                 beginClose()
@@ -133,7 +145,7 @@ struct PreviewOverlay: View {
             // 关闭动画途中再按空格：取消关闭，恢复预览。
             closeToken = UUID()
             phase = .open
-            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.28)) {
+            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.2)) {
                 expanded = true
             }
         }
@@ -144,24 +156,47 @@ struct PreviewOverlay: View {
     }
 
     private func beginClose() {
-        guard displayed != nil, phase == .open || phase == .opening else { return }
+        guard displayed != nil, phase == .open || phase == .opening else {
+            // 没有可播放关闭动画的内容：直接收尾，避免「点不动/关不掉」状态残留。
+            if model.previewAssetID != nil || model.previewCloseRequested || displayed != nil {
+                snapClosed()
+            }
+            return
+        }
         let token = UUID()
         closeToken = token
         phase = .closing
-        withAnimation(.timingCurve(0.5, 0, 0.9, 0.3, duration: 0.24)) {
+        withAnimation(.timingCurve(0.5, 0, 0.9, 0.3, duration: 0.15)) {
             expanded = false
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
             guard token == closeToken else { return }
             let closingID = displayed?.id
             displayed = nil
             phase = .closed
             image = nil
+            placeholder = nil
             if let closingID, model.previewAssetID == closingID {
                 model.closePreview()
             } else if model.previewAssetID == nil {
                 model.previewCloseRequested = false
             }
+        }
+    }
+
+    /// 立即把浮层恢复为关闭态（不走动画），并同步 LibraryModel 的预览状态。
+    private func snapClosed() {
+        closeToken = UUID()
+        displayed = nil
+        phase = .closed
+        image = nil
+        placeholder = nil
+        loadFailed = false
+        expanded = false
+        if model.previewAssetID != nil {
+            model.closePreview()
+        } else {
+            model.previewCloseRequested = false
         }
     }
 
@@ -283,6 +318,16 @@ struct PreviewOverlay: View {
                     }
                     .padding(.horizontal, 40)
                     .padding(.vertical, 12)
+            } else if let placeholder {
+                // 全尺寸图还在解码：先用网格里已经存在的缩略图垫底，避免中间大片空白转圈。
+                Image(decorative: placeholder, scale: 1)
+                    .resizable()
+                    .interpolation(.medium)
+                    .aspectRatio(contentMode: .fit)
+                    .padding(.horizontal, 40)
+                    .padding(.vertical, 12)
+                    .blur(radius: 1.2)
+                    .overlay(ProgressView().controlSize(.small).tint(.white.opacity(0.85)))
             } else if loadFailed {
                 VStack(spacing: 10) {
                     Image(systemName: asset.isVideo ? "film" : "exclamationmark.triangle")
@@ -333,16 +378,28 @@ struct PreviewOverlay: View {
 
     // MARK: 加载
 
+    /// 预览解码尺寸：比全屏 retina 所需略留余量，兼顾清晰度与解码耗时。
+    private static let previewMaxPixel = 2600
+
     private func load(_ asset: Asset) {
         let token = UUID()
         loadToken = token
         image = nil
+        placeholder = nil
         loadFailed = false
         zoom = 1
         zoomBase = 1
         offset = .zero
         offsetBase = .zero
+        // 内存缓存命中（刚看过 / 相邻素材已预取）：立即显示，不再解码。
+        if !asset.isVideo, let cached = PreviewImageCache.shared.image(forPath: asset.path) {
+            image = cached
+            prefetchNeighbors(of: asset)
+            return
+        }
         Task { @MainActor in
+            // 并发：一边取网格里的小缩略图占位，一边解码全尺寸。
+            let quickTask = Task { await ThumbnailStore.shared.image(for: asset, targetSize: 360)?.image }
             var loaded: CGImage?
             if asset.isVideo {
                 // 视频预览显示封面帧；播放交给系统播放器，不再无限转圈。
@@ -350,18 +407,46 @@ struct PreviewOverlay: View {
             } else {
                 let url = asset.fileURL
                 loaded = await Task.detached(priority: .userInitiated) {
-                    ImageLoader.previewImage(at: url, maxPixelSize: 3_000)
+                    ImageLoader.previewImage(at: url, maxPixelSize: 2600)
                 }.value
                 if loaded == nil {
                     loaded = (await ThumbnailStore.shared.image(for: asset, targetSize: 2_000))?.image
                 }
             }
             guard loadToken == token else { return }
+            if let quick = await quickTask.value, image == nil, loadToken == token {
+                placeholder = quick
+            }
             if let loaded {
                 image = loaded
-            } else {
+                placeholder = nil
+                if !asset.isVideo {
+                    PreviewImageCache.shared.store(loaded, forPath: asset.path)
+                }
+            } else if loadToken == token {
+                placeholder = nil
                 loadFailed = true
                 AppLog.error("预览加载失败：\(asset.fileName)（\(asset.path)）")
+            }
+            if loadToken == token { prefetchNeighbors(of: asset) }
+        }
+    }
+
+    /// 后台预取前后相邻素材的全尺寸预览（只预取图片），切图/重开时直接命中内存缓存。
+    private func prefetchNeighbors(of asset: Asset) {
+        guard let index = model.assets.firstIndex(where: { $0.id == asset.id }) else { return }
+        for offset in [-1, 1] {
+            let i = index + offset
+            guard model.assets.indices.contains(i) else { continue }
+            let neighbor = model.assets[i]
+            guard !neighbor.isVideo else { continue }
+            let path = neighbor.path
+            guard PreviewImageCache.shared.beginPrefetch(path) else { continue }
+            let url = neighbor.fileURL
+            Task.detached(priority: .utility) {
+                let decoded = ImageLoader.previewImage(at: url, maxPixelSize: 2600)
+                if let decoded { PreviewImageCache.shared.store(decoded, forPath: path) }
+                PreviewImageCache.shared.endPrefetch(path)
             }
         }
     }

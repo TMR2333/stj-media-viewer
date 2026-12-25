@@ -39,6 +39,9 @@ final class PreviewStageController {
             .store(in: &cancellables)
 
         AppLog.breadcrumb("预览舞台已挂载")
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "uiProbe") { UIProbe.run(window: window) }
+        #endif
     }
 
     private func updateVisibility(_ visible: Bool) {
@@ -90,3 +93,34 @@ struct WindowAccessor: NSViewRepresentable {
         }
     }
 }
+
+#if DEBUG
+/// 诊断用：`-uiProbe YES` 时在窗口里模拟一次点击并打印命中链，不移动真实光标。
+enum UIProbe {
+    static func run(window: NSWindow) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+            let content = window.contentView
+            AppLog.breadcrumb("UIProbe window=\(window.frame) content=\(content?.frame ?? .zero) key=\(window.isKeyWindow) active=\(NSApp.isActive)")
+            let points: [(String, CGFloat, CGFloat)] = [
+                ("sidebar-row", 51, 706), ("sidebar-tool", 90, 432), ("filter-chip", 238, 575),
+                ("grid-card", 200, 465), ("tab-bar", 150, 726), ("toolbar", 1225, 780), ("inspector-star", 1215, 265),
+            ]
+            for (name, x, y) in points {
+                if let hit = content?.hitTest(NSPoint(x: x, y: y)) {
+                    AppLog.breadcrumb("UIProbe hit \(name)(\(Int(x)),\(Int(y))) = \(String(reflecting: type(of: hit))) frame=\(hit.frame)")
+                } else {
+                    AppLog.breadcrumb("UIProbe hit \(name)(\(Int(x)),\(Int(y))) = nil")
+                }
+            }
+            let pointFromTop = NSPoint(x: 51, y: 706)
+            let loc = pointFromTop
+            if let md = NSEvent.mouseEvent(with: .leftMouseDown, location: loc, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1),
+               let mu = NSEvent.mouseEvent(with: .leftMouseUp, location: loc, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime + 0.05, windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0) {
+                NSApp.sendEvent(md)
+                NSApp.sendEvent(mu)
+                AppLog.breadcrumb("UIProbe sent click at window point \(loc) key=\(window.isKeyWindow)")
+            }
+        }
+    }
+}
+#endif
