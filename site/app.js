@@ -55,8 +55,13 @@
 
   // WinUI 顶部导航选中态：跟随滚动所在分区
   const navLinks = [...document.querySelectorAll('.nav a')];
-  const spySections = navLinks
-    .map(a => document.querySelector(a.getAttribute('href')))
+  const navHashLinks = navLinks.filter(a => (a.getAttribute('href') || '').startsWith('#'));
+  const spySections = navHashLinks
+    .map(a => {
+      const href = a.getAttribute('href');
+      if (!href || href === '#') return null;
+      try { return document.querySelector(href); } catch { return null; }
+    })
     .filter(Boolean);
   const scrollSpy = () => {
     const y = window.scrollY + 90;
@@ -64,8 +69,8 @@
     for (const sec of spySections) {
       if (sec.offsetTop <= y) current = sec.id;
     }
-    if (!current && navLinks.length) navLinks[0].classList.add('active');
-    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current));
+    if (!current && navHashLinks.length) navHashLinks[0].classList.add('active');
+    navHashLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current));
   };
   scrollSpy();
   window.addEventListener('scroll', scrollSpy, { passive: true });
